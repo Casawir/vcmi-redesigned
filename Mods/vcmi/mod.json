@@ -145,6 +145,9 @@
 	},
 
 	"polish" : {
+		"name" : "Podstawowe pliki VCMI",
+		"description" : "Pliki niezbędne do prawidłowego działania VCMI",
+		"author" : "Zespół VCMI",
 		"skipValidation" : true,
 		"translations" : [
 			"config/translations/polish.json"
