@@ -828,7 +828,8 @@ public:
 
 		// TODO: Mircea: See how we can get some kind of balance between MAINs in terms of army delivery
 		// See: GatherArmyBehavior::deliverArmyToHero
-		const uint64_t additionalArmyStrength = heroExchange.getReinforcementArmyStrength(evaluationContext.evaluator.aiNk);
+		const uint64_t additionalArmyStrength = heroExchange.getReinforcementArmyStrength(evaluationContext.evaluator.aiNk)
+			+ heroExchange.getArtifactUpgradeValue();
 		// hero with no army would divide by zero, so treat its value as 1
 		const float additionalArmyRatio = static_cast<float>(additionalArmyStrength)
 			/ std::max<uint64_t>(1, heroExchange.hero->estimateCombatValue());

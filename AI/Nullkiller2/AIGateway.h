@@ -187,6 +187,9 @@ public:
 	// TODO: all the routines like recruiting hero or building army should be removed from here and extracted to elementar goals or whatever
 	void recruitCreatures(const CGDwelling * d, const CArmedInstance * recruiter);
 	void pickBestCreatures(const CArmedInstance * army, const CArmedInstance * source); //called when we can't find a slot for new stack
+	/// Gives army and artifacts to one of two own heroes who meet
+	void exchangeArmyAndArtifacts(const CGHeroInstance * firstHero, const CGHeroInstance * secondHero);
+	void giveArmyAndArtifacts(const CGHeroInstance * receiver, const CGHeroInstance * giver);
 
 	void moveCreaturesToHero(const CGTownInstance * t);
 	void performObjectInteraction(const CGObjectInstance * obj, HeroPtr heroPtr);

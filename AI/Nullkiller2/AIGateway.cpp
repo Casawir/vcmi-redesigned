@@ -300,12 +300,6 @@ void AIGateway::heroExchangeStarted(ObjectInstanceID hero1, ObjectInstanceID her
 		"heroExchangeStarted",
 		[this, firstHero, secondHero, question]()
 		{
-			auto transferFrom2to1 = [this](const CGHeroInstance * h1, const CGHeroInstance * h2) -> void
-			{
-				this->pickBestCreatures(h1, h2);
-				pickBestArtifacts(cc, h1, h2);
-			};
-
 			//Do not attempt army or artifacts exchange if we visited ally player
 			//Visits can still be useful if hero have skills like Scholar
 			if(firstHero->tempOwner != secondHero->tempOwner)
@@ -314,15 +308,34 @@ void AIGateway::heroExchangeStarted(ObjectInstanceID hero1, ObjectInstanceID her
 			}
 			else
 			{
-				if(nullkiller->isActive(firstHero))
-					transferFrom2to1(secondHero, firstHero);
-				else
-					transferFrom2to1(firstHero, secondHero);
+				exchangeArmyAndArtifacts(firstHero, secondHero);
 			}
 
 			answerQuestion(question, 0);
 		}
 	);
+}
+
+void AIGateway::exchangeArmyAndArtifacts(const CGHeroInstance * firstHero, const CGHeroInstance * secondHero)
+{
+	const bool firstIsMoving = nullkiller->isActive(firstHero);
+	const auto * moving = firstIsMoving ? firstHero : secondHero;
+	const auto * standing = firstIsMoving ? secondHero : firstHero;
+	// hero chains are planned with the standing hero taking the army, except for a main hero reaching a scout
+	const bool movingReceives = nullkiller->heroManager->getHeroRoleOrDefaultInefficient(moving) == HeroRole::MAIN
+		&& nullkiller->heroManager->getHeroRoleOrDefaultInefficient(standing) == HeroRole::SCOUT;
+
+	if(movingReceives)
+		giveArmyAndArtifacts(moving, standing);
+	else
+		giveArmyAndArtifacts(standing, moving);
+}
+
+void AIGateway::giveArmyAndArtifacts(const CGHeroInstance * receiver, const CGHeroInstance * giver)
+{
+	// the artifacts follow the army, so the hero who fights with it is not stripped of them
+	pickBestCreatures(receiver, giver);
+	pickBestArtifacts(cc, receiver, giver);
 }
 
 void AIGateway::heroExperienceChanged(const CGHeroInstance * hero, si64 val)
@@ -973,10 +986,22 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 {
 	// the garrison may be held by an allied hero
-	if(t->getVisitingHero() && t->armedGarrison() && t->getVisitingHero()->tempOwner == t->getUpperArmy()->tempOwner)
+	const auto * visiting = t->getVisitingHero();
+
+	if(!visiting || !t->armedGarrison() || visiting->tempOwner != t->getUpperArmy()->tempOwner)
+		return;
+
+	const auto * garrisoned = t->getGarrisonHero();
+
+	// as in hero chains, a scout never takes the army of a main hero, e.g. of one who stays when the scout leaves
+	if(garrisoned
+		&& nullkiller->heroManager->getHeroRoleOrDefaultInefficient(garrisoned) == HeroRole::MAIN
+		&& nullkiller->heroManager->getHeroRoleOrDefaultInefficient(visiting) == HeroRole::SCOUT)
 	{
-		pickBestCreatures(t->getVisitingHero(), t->getUpperArmy());
+		return;
 	}
+
+	pickBestCreatures(visiting, t->getUpperArmy());
 }
 
 void AIGateway::pickBestCreatures(const CArmedInstance * destinationArmy, const CArmedInstance * source)

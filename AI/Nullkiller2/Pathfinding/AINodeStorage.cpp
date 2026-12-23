@@ -832,6 +832,10 @@ void HeroChainCalculationTask::calculateHeroChain(
 
 		if(other->actor->isMovable)
 		{
+			// the arriving hero hands its army over, which would leave a main hero's army on a scout
+			if(carrier->actor->heroRole == HeroRole::SCOUT && other->actor->heroRole == HeroRole::MAIN)
+				return;
+
 			bool hasLessMp = carrier->turns > other->turns || (carrier->turns == other->turns && carrier->moveRemains < other->moveRemains);
 			const auto * carrierHero = carrier->actor->hero;
 			const auto * otherHero = other->actor->hero;

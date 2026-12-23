@@ -31,6 +31,8 @@ namespace Goals
 		std::string toString() const override;
 
 		uint64_t getReinforcementArmyStrength(const Nullkiller * aiNk) const;
+		/// Score of the artifacts that the arriving hero has and the receiving hero would wear instead of its own
+		uint64_t getArtifactUpgradeValue() const;
 	};
 }
 

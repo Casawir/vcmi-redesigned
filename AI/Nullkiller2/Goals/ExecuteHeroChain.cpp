@@ -174,6 +174,18 @@ void ExecuteHeroChain::accept(AIGateway * aiGw)
 	aiGw->nullkiller->objectClusterizer->reset();
 
 	auto targetObject = aiGw->cc->tryGetObj(static_cast<ObjectInstanceID>(objid));
+
+	// heroes of one town trade without moving: leaving the garrison would swap them and move the army the wrong way
+	const auto * receiver = dynamic_cast<const CGHeroInstance *>(targetObject);
+	const auto * giver = chainPath.targetHero;
+
+	if(receiver && receiver != giver && receiver->getOwner() == aiGw->playerID
+		&& receiver->getVisitedTown() && receiver->getVisitedTown() == giver->getVisitedTown()
+		&& std::ranges::all_of(chainPath.nodes, [giver](const AIPathNodeInfo & node) { return node.targetHero == giver; }))
+	{
+		aiGw->giveArmyAndArtifacts(receiver, giver);
+		return;
+	}
 	// entrances are terminal path nodes, so only the last tile can hold one
 	const auto * pathEntrance = findObjectOfType(
 		aiGw->cc->getVisitableObjs(chainPath.targetTile()),

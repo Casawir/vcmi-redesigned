@@ -25,6 +25,9 @@ namespace NK2AI
 
 using namespace Goals;
 
+/// Artifact upgrade that is worth a delivery by itself, about one point of a primary skill
+static constexpr uint64_t MIN_ARTIFACT_DELIVERY_VALUE = 1000;
+
 std::string GatherArmyBehavior::toString() const
 {
 	return "Gather army";
@@ -100,12 +103,13 @@ Goals::TGoalVec GatherArmyBehavior::deliverArmyToHero(const Nullkiller * aiNk, c
 		}
 
 		HeroExchange heroExchange(receiverHero, path);
-		// TODO: Mircea: Artifacts (inventory things) aren't considered in this calculation, though they are properly changed in an army exchange, to revisit
 		const uint64_t additionalArmyStrength = heroExchange.getReinforcementArmyStrength(aiNk);
 		const float additionalArmyRatio = static_cast<float>(additionalArmyStrength) / receiverHero->estimateCombatValue();
 
-		// avoid transferring very small amount of army
-		if((additionalArmyRatio < 0.1f && additionalArmyStrength < 20000) || additionalArmyStrength < 500)
+		// avoid transferring very small amount of army, unless better artifacts come with it
+		const bool armyTooSmall = (additionalArmyRatio < 0.1f && additionalArmyStrength < 20000) || additionalArmyStrength < 500;
+
+		if(armyTooSmall && heroExchange.getArtifactUpgradeValue() < MIN_ARTIFACT_DELIVERY_VALUE)
 		{
 #if NK2AI_TRACE_LEVEL >= 2
 			logAi->trace("GatherArmyBehavior::deliverArmyToHero Army value is too small.");
@@ -173,22 +177,15 @@ Goals::TGoalVec GatherArmyBehavior::deliverArmyToHero(const Nullkiller * aiNk, c
 			exchangePath.closestWayRatio = 1;
 			composition.addNext(heroExchange);
 
-			if(receiverHero->isGarrisoned() && path.turn() == 0)
+			if(receiverMustLeaveGarrison)
 			{
 				auto lockReason = aiNk->getHeroLockedReason(receiverHero);
 
-				if(path.targetHero->getVisitedTown() == receiverHero->getVisitedTown())
-				{
-					composition.addNextSequence({sptr(ExchangeSwapTownHeroes(receiverHero->getVisitedTown(), receiverHero, lockReason))});
-				}
-				else
-				{
-					composition.addNextSequence(
-						{sptr(ExchangeSwapTownHeroes(receiverHero->getVisitedTown())),
-						 sptr(exchangePath),
-						 sptr(ExchangeSwapTownHeroes(receiverHero->getVisitedTown(), receiverHero, lockReason))}
-					);
-				}
+				composition.addNextSequence(
+					{sptr(ExchangeSwapTownHeroes(receiverHero->getVisitedTown())),
+					 sptr(exchangePath),
+					 sptr(ExchangeSwapTownHeroes(receiverHero->getVisitedTown(), receiverHero, lockReason))}
+				);
 			}
 			else
 			{
