@@ -129,7 +129,7 @@
     <message>
         <location filename="../aboutProject/aboutproject_moc.cpp" line="281"/>
         <source>Logs saved to %1, please send them to the developers</source>
-        <translation>Logi zapisano w %1, proszę wyślij je do deweloperów</translation>
+        <translation>Logi zapisano w %1. Wyślij je do deweloperów.</translation>
     </message>
 </context>
 <context>
@@ -327,22 +327,22 @@
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="417"/>
         <source>Conflicting mods</source>
-        <translation>Konfliktujące mody</translation>
+        <translation>Kolidujące mody</translation>
     </message>
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="419"/>
         <source>This mod cannot be enabled because it translates into a different language.</source>
-        <translation>Ten mod nie może zostać aktywowany, ponieważ wykorzystuje tłumaczenie na inny język.</translation>
+        <translation>Tego moda nie można włączyć, ponieważ tłumaczy grę na inny język.</translation>
     </message>
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="420"/>
         <source>This mod can not be enabled because the following dependencies are not present</source>
-        <translation>Ten mod nie może zostać aktywowany, ponieważ następujące zależności nie są włączone</translation>
+        <translation>Tego moda nie można włączyć, ponieważ brakuje następujących zależności</translation>
     </message>
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="421"/>
         <source>This mod can not be installed because the following dependencies are not present</source>
-        <translation>Ten mod nie może zostać zainstalowany, ponieważ następujące zależności nie są włączone</translation>
+        <translation>Tego moda nie można zainstalować, ponieważ brakuje następujących zależności</translation>
     </message>
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="422"/>
@@ -441,81 +441,100 @@ Proszę zgłoś ten problem deweloperom</translation>
         <translation>Instalowanie modyfikacji %1</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1251"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1195"/>
+        <source>%1 requires: %2</source>
+        <translation>%1 wymaga: %2</translation>
+    </message>
+    <message>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1198"/>
+        <source>Failed to enable mod</source>
+        <translation>Nie udało się włączyć moda</translation>
+    </message>
+    <message>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1199"/>
+        <source>One or more installed mods could not be enabled:
+
+%1</source>
+        <translation>Nie udało się włączyć co najmniej jednego z zainstalowanych modów:
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1275"/>
         <source>Map exists</source>
         <translation>Mapa istnieje</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1252"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1276"/>
         <source>Map &apos;%1&apos; already exists. Do you want to overwrite it?</source>
         <translation>Mapa &apos;%1&apos; już istnieje. Czy chcesz ją nadpisać?</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1261"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1285"/>
         <source>Yes to All</source>
         <translation>Tak dla wszystkich</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1262"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1286"/>
         <source>No to All</source>
         <translation>Nie dla wszystkich</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1351"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1375"/>
         <source>Import complete</source>
         <translation>Import zakończony</translation>
     </message>
     <message numerus="yes">
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1351"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1375"/>
         <source>%n map(s) successfully imported.</source>
         <translation>
-            <numerusform>%n mapa zaimportowana pomyślnie.</numerusform>
-            <numerusform>%n mapy zaimportowano pomyślnie.</numerusform>
-            <numerusform>%n mapy zaimportowano pomyślnie.</numerusform>
+            <numerusform>Pomyślnie zaimportowano %n mapę.</numerusform>
+            <numerusform>Pomyślnie zaimportowano %n mapy.</numerusform>
+            <numerusform>Pomyślnie zaimportowano %n map.</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1483"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1507"/>
         <source>Uninstall mod</source>
         <translation>Odinstaluj mod</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1483"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1507"/>
         <source>Are you sure you want to uninstall %1?</source>
         <translation>Jesteś pewien, że chcesz odinstalować %1?</translation>
     </message>
     <message>
         <location filename="../modManager/cmodlistview_moc.cpp" line="974"/>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1354"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1378"/>
         <source>Import failed</source>
         <translation>Import nie powiódł się</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1354"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1378"/>
         <source>Failed to import the following maps:
 %1</source>
         <translation>Nie udało się zaimportować następujących map:
 %1</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1380"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1404"/>
         <source>Operation failed</source>
         <translation>Operacja nieudana</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1381"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1405"/>
         <source>Encountered errors:
 </source>
         <translation>Napotkane błędy:
 </translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1433"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1457"/>
         <source>screenshots</source>
         <translation>zrzuty ekranu</translation>
     </message>
     <message>
-        <location filename="../modManager/cmodlistview_moc.cpp" line="1439"/>
+        <location filename="../modManager/cmodlistview_moc.cpp" line="1463"/>
         <source>Screenshot %1</source>
         <translation>Zrzut ekranu %1</translation>
     </message>
@@ -648,7 +667,7 @@ Proszę zgłoś ten problem deweloperom</translation>
     <message>
         <location filename="../settingsView/csettingsview_moc.ui" line="911"/>
         <source>Allow portrait mode</source>
-        <translation>Zezwól na tryb portretowy</translation>
+        <translation>Zezwól na tryb pionowy</translation>
     </message>
     <message>
         <location filename="../settingsView/csettingsview_moc.ui" line="1032"/>
@@ -740,7 +759,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../settingsView/csettingsview_moc.ui" line="1230"/>
         <source>Nearest</source>
-        <translation>Najbliższych</translation>
+        <translation>Najbliższy sąsiad</translation>
     </message>
     <message>
         <location filename="../settingsView/csettingsview_moc.ui" line="1235"/>
@@ -1005,7 +1024,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../settingsView/csettingsview_moc.cpp" line="691"/>
         <source>Not Installed</source>
-        <translation>Nie zainstalowano</translation>
+        <translation>Niezainstalowany</translation>
     </message>
     <message>
         <location filename="../settingsView/csettingsview_moc.cpp" line="692"/>
@@ -1019,12 +1038,12 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
         <location filename="../modManager/chroniclesextractor.cpp" line="100"/>
         <location filename="../modManager/chroniclesextractor.cpp" line="101"/>
         <source>Heroes Chronicles</source>
-        <translation>Heroes Kroniki</translation>
+        <translation>Kroniki Heroes</translation>
     </message>
     <message>
         <location filename="../modManager/chroniclesextractor.cpp" line="149"/>
         <source>Heroes Chronicles %1 - %2</source>
-        <translation>Heroes Kroniki %1 - %2</translation>
+        <translation>Kroniki Heroes %1 - %2</translation>
     </message>
 </context>
 <context>
@@ -1114,7 +1133,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="316"/>
         <source>You can manually copy Maps, Data, and Mp3 folders from the original game directory to the VCMI data directory shown below</source>
-        <translation>Możesz ręcznie skopiować foldery Maps, Data i Mp3 z katalogu oryginalnej gry, do katalogu danych VCMI, wskazanego poniżej</translation>
+        <translation>Możesz ręcznie skopiować foldery Maps, Data i Mp3 z katalogu oryginalnej gry do katalogu danych VCMI wskazanego poniżej</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="335"/>
@@ -1139,7 +1158,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="423"/>
         <source>If you already have Heroes III files on your device, you can select this directory and VCMI will copy the existing data automatically.</source>
-        <translation>Jeśli już posiadasz pliki Heroes III na swoim urządzeniu to możesz wybrać ich lokalizację i VCMI automatycznie skopiuje istniejące dane.</translation>
+        <translation>Jeśli masz już pliki Heroes III na swoim urządzeniu, możesz wskazać ich katalog, a VCMI automatycznie skopiuje istniejące dane.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="465"/>
@@ -1179,7 +1198,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="831"/>
         <source>Descend into the underground realm and uncover Casemate — a new faction where mushrooms, stone and rune magic thrive in the dark, created for VCMI</source>
-        <translation>Zejdź do podziemnego królestwa i odkryj Kazamaty — nową frakcję stworzoną dla VCMI, w której grzyby, magia run i kamieni czyhają w ciemności</translation>
+        <translation>Zejdź do podziemnego królestwa i odkryj Kazamaty — nową frakcję stworzoną dla VCMI, w której grzyby, kamień i magia run rozkwitają w ciemności</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="847"/>
@@ -1194,7 +1213,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="928"/>
         <source>Tides of War</source>
-        <translation type="unfinished">Losy wojny</translation>
+        <translation>Losy wojny</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="966"/>
@@ -1204,7 +1223,7 @@ Tryb pełnoekranowy - gra zajmie cały ekran i będzie korzystać z wybranej roz
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="1004"/>
         <source>Demo support</source>
-        <translation>Wsparcie dla dema</translation>
+        <translation>Obsługa wersji demo</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.ui" line="1065"/>
@@ -1314,7 +1333,7 @@ Instalator offline składa się z dwóch plików: &quot;.exe&quot; i &quot;.bin&
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="417"/>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="617"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="626"/>
         <source>GOG installer</source>
         <translation>Instalator GOG</translation>
     </message>
@@ -1329,12 +1348,12 @@ Wybierz katalog z Heroes III: Complete Edition lub Heroes III: Shadow of Death.<
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="512"/>
         <source>Unknown or unsupported Heroes III version found.
 Please select the directory with Heroes III: Complete Edition or Heroes III: Shadow of Death.</source>
-        <translation>Nieznana lub nieobsługiwana wersja Heroes III została wykryta.
+        <translation>Wykryto nieznaną lub nieobsługiwaną wersję Heroes III.
 Wybierz katalog z Heroes III: Complete Edition lub Heroes III: Shadow of Death.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="433"/>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="630"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="639"/>
         <source>GOG data</source>
         <translation>Dane GOG</translation>
     </message>
@@ -1344,17 +1363,17 @@ Wybierz katalog z Heroes III: Complete Edition lub Heroes III: Shadow of Death.<
         <translation>Nie udało się otworzyć pliku: %1</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="673"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="692"/>
         <source>Hash error!</source>
         <translation>Błąd sumy kontrolnej!</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="677"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="696"/>
         <source>No Heroes III data!</source>
         <translation>Brak danych Heroes III!</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="677"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="696"/>
         <source>Selected files do not contain Heroes III data!</source>
         <translation>Wybrane pliki nie zawierają danych Heroes III!</translation>
     </message>
@@ -1363,8 +1382,8 @@ Wybierz katalog z Heroes III: Complete Edition lub Heroes III: Shadow of Death.<
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="507"/>
         <source>Failed to detect valid Heroes III data in chosen directory.
 Please select the directory with installed Heroes III data.</source>
-        <translation>Nieudane znalezienie poprawnych plików Heroes III w podanej lokalizacji.
-Proszę wybrać folder z zainstalowanymi danymi Heroes III.</translation>
+        <translation>Nie znaleziono poprawnych plików Heroes III w wybranym katalogu.
+Wybierz katalog z zainstalowanymi danymi Heroes III.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="369"/>
@@ -1378,7 +1397,7 @@ Proszę wybrać folder z zainstalowanymi danymi Heroes III.</translation>
         <source>Unknown installer selected.
 You need to select the offline GOG installer.</source>
         <translation>Wybrano nieznany instalator.
-Musisz wybrać instalator GOG w trybie offline.</translation>
+Musisz wybrać instalator offline z GOG.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="389"/>
@@ -1392,7 +1411,7 @@ Musisz wybrać instalator GOG w trybie offline.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="427"/>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="620"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="629"/>
         <source>Invalid file selected</source>
         <translation>Wybrano nieprawidłowy plik</translation>
     </message>
@@ -1404,7 +1423,7 @@ Musisz wybrać instalator GOG w trybie offline.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="454"/>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="633"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="642"/>
         <source>Invalid data file</source>
         <translation>Nieprawidłowy plik danych</translation>
     </message>
@@ -1416,27 +1435,27 @@ Musisz wybrać instalator GOG w trybie offline.</translation>
     </message>
     <message>
         <location filename="../firstLaunch/firstlaunch_moc.cpp" line="549"/>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="685"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="704"/>
         <source>Importing Heroes III data...</source>
         <translation>Importowanie danych Heroes III...</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="582"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="588"/>
         <source>Preparing installer...</source>
         <translation>Przygotowanie instalatora...</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="642"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="651"/>
         <source>Extracting installer...</source>
         <translation>Wyodrębnianie instalatora...</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="669"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="688"/>
         <source>Extracting error!</source>
         <translation>Błąd wypakowywania!</translation>
     </message>
     <message>
-        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="699"/>
+        <location filename="../firstLaunch/firstlaunch_moc.cpp" line="721"/>
         <source>Scanning selected folder...</source>
         <translation>Skanowanie wybranego folderu...</translation>
     </message>
@@ -1474,7 +1493,7 @@ Musisz wybrać instalator GOG w trybie offline.</translation>
     <message>
         <location filename="../modManager/imageviewer_moc.ui" line="20"/>
         <source>Image Viewer</source>
-        <translation>Wyświetlacz obrazków</translation>
+        <translation>Przeglądarka obrazów</translation>
     </message>
     <message>
         <source>&lt;</source>
@@ -1872,7 +1891,7 @@ Bin (%n bajtów):
         <location filename="../modManager/modstatecontroller.cpp" line="348"/>
         <source>Mod is located in a protected directory, please remove it manually:
 </source>
-        <translation>Mod jest umiejscowiony w chronionym folderze, proszę go usunąć ręcznie:
+        <translation>Mod znajduje się w chronionym katalogu, usuń go ręcznie:
 </translation>
     </message>
 </context>
@@ -1906,7 +1925,7 @@ Bin (%n bajtów):
     <message>
         <location filename="../modManager/modstateitemmodel_moc.cpp" line="41"/>
         <source>Music</source>
-        <translation>Muzyczny</translation>
+        <translation>Muzyka</translation>
     </message>
     <message>
         <location filename="../modManager/modstateitemmodel_moc.cpp" line="42"/>
@@ -2064,7 +2083,7 @@ Powód: %2</translation>
     <message>
         <location filename="../startGame/StartGameTab.ui" line="258"/>
         <source>Armaggedon&apos;s Blade campaigns are missing!</source>
-        <translation>Brak kampanii Ostrze Armagedonu!</translation>
+        <translation>Brak kampanii Ostrza Armagedonu!</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.ui" line="331"/>
@@ -2074,7 +2093,7 @@ Powód: %2</translation>
     <message>
         <location filename="../startGame/StartGameTab.ui" line="470"/>
         <source>Activate Translation</source>
-        <translation>Aktywne tłumaczenie</translation>
+        <translation>Włącz tłumaczenie</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.ui" line="353"/>
@@ -2186,7 +2205,7 @@ Powód: %2</translation>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="251"/>
         <source>Gog files</source>
-        <translation>Pliki Gog</translation>
+        <translation>Pliki GOG</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="254"/>
@@ -2292,13 +2311,13 @@ Po instalacji musisz ustawić filtr skalowania na x2 lub wyższy, aby zobaczyć 
         <location filename="../startGame/StartGameTab.cpp" line="442"/>
         <location filename="../startGame/StartGameTab.cpp" line="451"/>
         <source>Preset import failed</source>
-        <translation>Import presetu nie powiódł się</translation>
+        <translation>Import listy modów nie powiódł się</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="442"/>
         <location filename="../startGame/StartGameTab.cpp" line="451"/>
         <source>Failed to import preset - data in clipboard does not looks like mod preset!</source>
-        <translation>Nie udało się zaimportować presetu – dane w schowku nie wyglądają na preset modów!</translation>
+        <translation>Nie udało się zaimportować listy modów – dane w schowku nie wyglądają na listę modów!</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="467"/>
@@ -2336,7 +2355,7 @@ Po instalacji musisz ustawić filtr skalowania na x2 lub wyższy, aby zobaczyć 
     <message>
         <location filename="../updatedialog_moc.cpp" line="101"/>
         <source>Cannot read JSON from URL or incorrect JSON data</source>
-        <translation>Nie można odczytać JSON z url lub JSON ma błędną zawartość</translation>
+        <translation>Nie można odczytać pliku JSON z adresu URL lub ma on błędną zawartość</translation>
     </message>
 </context>
 </TS>

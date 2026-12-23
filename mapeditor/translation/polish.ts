@@ -383,6 +383,31 @@
         <source>Select Entities</source>
         <translation>Wybierz obiekty</translation>
     </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="75"/>
+        <source>Terrain Selector</source>
+        <translation>Wybór terenu</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="79"/>
+        <source>Spell Selector</source>
+        <translation>Wybór zaklęć</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="83"/>
+        <source>Artifact Selector</source>
+        <translation>Wybór artefaktów</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="87"/>
+        <source>Skill Selector</source>
+        <translation>Wybór umiejętności</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="91"/>
+        <source>Hero Type Selector</source>
+        <translation>Wybór typu bohatera</translation>
+    </message>
 </context>
 <context>
     <name>EventSettings</name>
@@ -597,6 +622,29 @@
         <location filename="../inspector/herospellwidget.ui" line="243"/>
         <source>Level 5</source>
         <translation>Poziom 5</translation>
+    </message>
+</context>
+<context>
+    <name>HeroesSettings</name>
+    <message>
+        <location filename="../mapsettings/heroessettings.ui" line="14"/>
+        <source>Form</source>
+        <translation>Okno</translation>
+    </message>
+    <message>
+        <location filename="../mapsettings/heroessettings.h" line="47"/>
+        <source>All heroes</source>
+        <translation>Wszyscy bohaterowie</translation>
+    </message>
+    <message>
+        <location filename="../mapsettings/heroessettings.h" line="48"/>
+        <source>Exclusive heroes</source>
+        <translation>Zarezerwowani bohaterowie</translation>
+    </message>
+    <message>
+        <location filename="../mapsettings/heroessettings.h" line="49"/>
+        <source>Banned Heroes</source>
+        <translation>Zakazani bohaterowie</translation>
     </message>
 </context>
 <context>
@@ -972,7 +1020,7 @@
     <message>
         <location filename="../mainwindow.ui" line="1276"/>
         <source>Recreate obstacles</source>
-        <translation>Powtórnie stwórz przeszkody</translation>
+        <translation>Wygeneruj przeszkody od nowa</translation>
     </message>
     <message>
         <location filename="../mainwindow.ui" line="1287"/>
@@ -1219,7 +1267,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="637"/>
         <source>Map has critical problems and most probably will not be playable. Open Validator from the Map menu to see issues found</source>
-        <translation>Mapa ma problemy krytyczne i prawdopodobnie nie będzie grywalna. Otwórz Walidator z menu Mapy, aby zobaczyć je zobaczyć</translation>
+        <translation>Mapa ma problemy krytyczne i prawdopodobnie nie będzie grywalna. Otwórz Walidator z menu Mapa, aby zobaczyć znalezione problemy</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="639"/>
@@ -1314,7 +1362,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="913"/>
         <source>Wog Objects</source>
-        <translation>Obiekty WOG</translation>
+        <translation>Obiekty WoG</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="914"/>
@@ -1531,7 +1579,7 @@ Czy chcesz to zrobić teraz?</translation>
         <translation>Bohaterowie</translation>
     </message>
     <message>
-        <location filename="../mapsettings/mapsettings.ui" line="322"/>
+        <location filename="../mapsettings/mapsettings.ui" line="306"/>
         <source>Ok</source>
         <translation>Ok</translation>
     </message>
@@ -1713,7 +1761,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="108"/>
         <source>Spell scroll</source>
-        <translation>Zwoje z czarem</translation>
+        <translation>Zwój z zaklęciem</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="109"/>
@@ -1761,7 +1809,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="226"/>
         <source>Count</source>
-        <translation>Policz</translation>
+        <translation>Liczba</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="226"/>
@@ -1824,7 +1872,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../playerparams.ui" line="179"/>
         <source>Generate hero at main</source>
-        <translation>Generuj bohatera w głównym</translation>
+        <translation>Generuj bohatera w głównym mieście</translation>
     </message>
     <message>
         <location filename="../playerparams.ui" line="156"/>
@@ -2503,7 +2551,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questwidget.ui" line="45"/>
         <source>Days passed</source>
-        <translation>Dni minęło</translation>
+        <translation>Minęło dni</translation>
     </message>
     <message>
         <location filename="../inspector/questwidget.ui" line="79"/>
@@ -2866,7 +2914,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="1001"/>
         <source>Days passed</source>
-        <translation>Dni minęło</translation>
+        <translation>Minęło dni</translation>
     </message>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="1457"/>
@@ -3268,7 +3316,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../campaigneditor/startingbonus.ui" line="55"/>
         <location filename="../campaigneditor/startingbonus.ui" line="254"/>
         <source>Spell scroll</source>
-        <translation>Zwoje z czarem</translation>
+        <translation>Zwój z zaklęciem</translation>
     </message>
     <message>
         <location filename="../campaigneditor/startingbonus.ui" line="62"/>
@@ -3803,7 +3851,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../templateeditor/templateeditor.ui" line="1389"/>
         <location filename="../templateeditor/templateeditor.cpp" line="466"/>
         <source>Del</source>
-        <translation>Usuń</translation>
+        <translation>Del</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.ui" line="1394"/>
@@ -4039,7 +4087,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="684"/>
         <source>Connection references non-existing zone(s): %1 - %2</source>
-        <translation>Odniesienie do połączenia zawiera nieistniejące strefy: %1 - %2</translation>
+        <translation>Połączenie odwołuje się do nieistniejących stref: %1 - %2</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="696"/>
@@ -4200,7 +4248,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../inspector/townbuildingswidget.ui" line="53"/>
         <source>Build all</source>
-        <translation>Zbuduj wsyzstkie</translation>
+        <translation>Zbuduj wszystkie</translation>
     </message>
     <message>
         <location filename="../inspector/townbuildingswidget.ui" line="60"/>
@@ -4434,7 +4482,7 @@ Strażnik: %3</translation>
         <location filename="../inspector/townspellswidget.ui" line="231"/>
         <location filename="../inspector/townspellswidget.ui" line="277"/>
         <source>Spell that may appear in mage guild</source>
-        <translation>Zaklecia, które mogą pojawić się w gildii magów</translation>
+        <translation>Zaklęcia, które mogą pojawić się w gildii magów</translation>
     </message>
     <message>
         <location filename="../inspector/townspellswidget.ui" line="100"/>
@@ -4443,7 +4491,7 @@ Strażnik: %3</translation>
         <location filename="../inspector/townspellswidget.ui" line="238"/>
         <location filename="../inspector/townspellswidget.ui" line="284"/>
         <source>Spell that must appear in mage guild</source>
-        <translation>Zaklecia, które muszą pojawić się w gildii magów</translation>
+        <translation>Zaklęcia, które muszą pojawić się w gildii magów</translation>
     </message>
     <message>
         <location filename="../inspector/townspellswidget.ui" line="122"/>
@@ -4557,29 +4605,24 @@ Strażnik: %3</translation>
 <context>
     <name>Ts</name>
     <message>
-        <location filename="../templateeditor/entitiesselector.cpp" line="75"/>
         <source>Terrain Selector</source>
-        <translation>Wybór terenu</translation>
+        <translation type="vanished">Wybór terenu</translation>
     </message>
     <message>
-        <location filename="../templateeditor/entitiesselector.cpp" line="79"/>
         <source>Spell Selector</source>
-        <translation>Wybór zaklęć</translation>
+        <translation type="vanished">Wybór zaklęć</translation>
     </message>
     <message>
-        <location filename="../templateeditor/entitiesselector.cpp" line="83"/>
         <source>Artifact Selector</source>
-        <translation>Wybór artefaktów</translation>
+        <translation type="vanished">Wybór artefaktów</translation>
     </message>
     <message>
-        <location filename="../templateeditor/entitiesselector.cpp" line="87"/>
         <source>Skill Selector</source>
-        <translation>Wybór umiejętności</translation>
+        <translation type="vanished">Wybór umiejętności</translation>
     </message>
     <message>
-        <location filename="../templateeditor/entitiesselector.cpp" line="91"/>
         <source>Hero Type Selector</source>
-        <translation>Wybór typu bohatera</translation>
+        <translation type="vanished">Wybór typu bohatera</translation>
     </message>
 </context>
 <context>
@@ -4612,7 +4655,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="75"/>
         <source>No human players allowed to play this map</source>
-        <translation>Żaden gracz ludzki nie został dozwolony by rozegrać tą mapę</translation>
+        <translation>Żaden gracz ludzki nie został dozwolony, by rozegrać tę mapę</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="95"/>
@@ -4622,7 +4665,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="140"/>
         <source>Spell scroll %1 doesn&apos;t have instance assigned and must be removed</source>
-        <translation>Zaklęcie ze zwoju %1 nie posiada przypisanego obiektu i musi zostać usunięte</translation>
+        <translation>Zwój z zaklęciem %1 nie ma przypisanej instancji i musi zostać usunięty</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="146"/>
@@ -4642,7 +4685,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="89"/>
         <source>Ownable object %1 is UNFLAGGABLE but must have NEUTRAL or player owner</source>
-        <translation>Obiekt możliwy do przejęcia %1 jest NIEOZNACZALNY, ale musi mieć właściciela NEUTRALNEGO lub gracza</translation>
+        <translation>Obiekt z właścicielem %1 jest NIEFLAGOWALNY, a musi należeć do gracza lub być NEUTRALNY</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="113"/>
@@ -4957,7 +5000,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../windownewmap.ui" line="1011"/>
         <source>Custom seed</source>
-        <translation>Własny seed</translation>
+        <translation>Własne ziarno</translation>
     </message>
     <message>
         <location filename="../windownewmap.ui" line="1042"/>
@@ -5010,7 +5053,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mainwindow.cpp" line="109"/>
         <source>Filepath of the map to open.</source>
-        <translation>Lokalizacja pliku mapy do otworzenia.</translation>
+        <translation>Ścieżka mapy do otwarcia.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="112"/>
@@ -5020,7 +5063,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mainwindow.cpp" line="113"/>
         <source>From an extracted archive, it Splits TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 and Un44 into individual PNG&apos;s.</source>
-        <translation>Z wyodrębnionego archiwum, rozdzielenie TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 i Un44 do poszczególnych plików PNG.</translation>
+        <translation>Z wyodrębnionego archiwum rozdziela TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 i Un44 na pojedyncze pliki PNG.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="114"/>
