@@ -417,6 +417,8 @@
 	"vcmi.battleWindow.damageRetaliation.may": "Możliwy odwet ",
 	"vcmi.battleWindow.damageRetaliation.never": "Nie będzie odwetu.",
 	"vcmi.battleWindow.damageRetaliation.will": "Nastąpi odwet ",
+	"vcmi.battleWindow.opportunityAttack.log": "Atak okazyjny! Cel: %s.",
+	"vcmi.battleWindow.opportunityAttack.warning": "Atak okazyjny! Obrażenia: %s, zginie: %s.",
 	"vcmi.battleWindow.positionBonus.backstab": "W plecy +%d%.",
 	"vcmi.battleWindow.positionBonus.defending": "Obrona +%d.",
 	"vcmi.battleWindow.positionBonus.flanking": "Flanka +%d%.",

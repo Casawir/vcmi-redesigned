@@ -453,6 +453,8 @@
 	"vcmi.battleWindow.damageRetaliation.may": "May retaliate ",
 	"vcmi.battleWindow.damageRetaliation.never": "Will not retaliate.",
 	"vcmi.battleWindow.damageRetaliation.will": "Will retaliate ",
+	"vcmi.battleWindow.opportunityAttack.log": "Opportunity attack on the %s!",
+	"vcmi.battleWindow.opportunityAttack.warning": "Opportunity attack! Damage: %s, kills: %s.",
 	"vcmi.battleWindow.positionBonus.backstab": "Backstab +%d%.",
 	"vcmi.battleWindow.positionBonus.defending": "Defense +%d.",
 	"vcmi.battleWindow.positionBonus.flanking": "Flank +%d%.",

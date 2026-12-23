@@ -130,7 +130,9 @@ class BattleActionProcessor : boost::noncopyable
 		bool counter = false;
 	};
 
-	MovementResult moveStack(const CBattleInfoCallback & battle, int stack, BattleHex dest);
+	MovementResult moveStack(const CBattleInfoCallback & battle, int stack, BattleHex dest, bool provokes);
+	/// One free strike at a unit that is about to leave the striker, announced in the battle log
+	void makeOpportunityAttack(const CBattleInfoCallback & battle, const CStack * striker, const CStack * mover);
 	/// Shots of a ranged attack at the hex, with first strike, ranged retaliation and extra shots
 	void makeRangedAttack(const CBattleInfoCallback & battle, const CStack * stack, const BattleHex & destination);
 	void makeAttack(const CBattleInfoCallback & battle, const CStack * attacker, const CStack * defender, const AttackDescriptor & attack);

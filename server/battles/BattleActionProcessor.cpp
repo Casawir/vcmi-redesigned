@@ -132,6 +132,26 @@ void BattleActionProcessor::removeBonuses(const CBattleInfoCallback & battle, co
 	gameHandler->sendAndApply(sse);
 }
 
+void BattleActionProcessor::makeOpportunityAttack(const CBattleInfoCallback & battle, const CStack * striker, const CStack * mover)
+{
+	BattleLogMessage announcement;
+	announcement.battleID = battle.getBattle()->getBattleID();
+	MetaString line;
+	line.appendTextID("vcmi.battleWindow.opportunityAttack.log");
+	mover->addNameReplacement(line);
+	announcement.lines.push_back(line);
+	gameHandler->sendAndApply(announcement);
+
+	const BonusList strikerBonusesToRemove = *striker->getAllBonuses(Bonus::untilAfterAttackSequence);
+	const BonusList moverBonusesToRemove = *mover->getAllBonuses(Bonus::untilAfterAttackSequence);
+
+	// counts as a retaliation: it uses one up and gets no backstab or flanking bonus
+	makeAttack(battle, striker, mover, {.targetHex = mover->getPosition(), .first = true, .counter = true});
+
+	removeBonuses(battle, striker, strikerBonusesToRemove);
+	removeBonuses(battle, mover, moverBonusesToRemove);
+}
+
 void BattleActionProcessor::makeRangedAttack(const CBattleInfoCallback & battle, const CStack * stack, const BattleHex & destination)
 {
 	const CStack * destinationStack = battle.battleGetStackByPos(destination);
@@ -242,7 +262,8 @@ public:
 	{
 		// the action was validated, so moveStack refuses the move only if a BEFORE_MOVE handler changed the battle;
 		// it complains then, and the action still counts as made
-		const auto result = processor.moveStack(battle, unit.unitId(), destination);
+		// the way back after the unit's own strike belongs to that attack and gives no free strike
+		const auto result = processor.moveStack(battle, unit.unitId(), destination, struck != unit.unitId());
 		return {result.distance, !result.obstacleHit && !result.invalidRequest};
 	}
 
@@ -256,6 +277,7 @@ public:
 			logMod->error("Melee attack of %s at %s, one of which is not a living unit, is not made", attacker.getDescription(), defender.getDescription());
 			return;
 		}
+		struck = attacker.unitId();
 		processor.performAttackSequence(battle, attackerStack, defenderStack, targetHex, distance, retaliation);
 	}
 
@@ -300,6 +322,9 @@ public:
 		pack.battleID = battle.getBattle()->getBattleID();
 		processor.gameHandler->sendAndApply(pack);
 	}
+
+private:
+	std::optional<uint32_t> struck; ///< unit that has attacked in this action
 };
 
 bool BattleActionProcessor::makeBattleActionImpl(const CBattleInfoCallback & battle, const BattleAction & requested)
@@ -361,7 +386,7 @@ bool BattleActionProcessor::makeBattleActionImpl(const CBattleInfoCallback & bat
 	return valid;
 }
 
-BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBattleInfoCallback & battle, int stack, BattleHex dest)
+BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBattleInfoCallback & battle, int stack, BattleHex dest, bool provokes)
 {
 	const CStack *currentUnit = battle.battleGetStackByID(stack);
 
@@ -449,6 +474,21 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 		gameHandler->complain(boost::str(boost::format("Given destination is not reachable! %s can not move from %d to %d: distance %d, movement range %d, path from destination: %s")
 			% currentUnit->getDescription() % start.toInt() % dest.toInt() % pathDistance % unitMovementRange % unitPath.toString()));
 		return moveEnded({ 0, false, true });
+	}
+
+	// leaving an enemy gives it a free strike, before the first step is taken
+	const auto strikers = provokes ? battle.battleGetOpportunityAttackers(currentUnit, dest) : battle::Units();
+	for(const auto * unit : strikers)
+	{
+		// an earlier strike may have killed this one: dragon breath also hits the unit behind its target
+		if(!unit->ableToRetaliate())
+			continue;
+
+		makeOpportunityAttack(battle, battle.battleGetStackByID(unit->unitId()), currentUnit);
+
+		// killed, petrified, bound or slowed by the strike, the unit stays where it is
+		if(!currentUnit->alive() || currentUnit->hasBonusOfType(BonusType::NOT_ACTIVE) || currentUnit->getMovementRange(0) < pathDistance)
+			return moveEnded({ 0, true, false });
 	}
 
 	bool hasWideMoat = vstd::contains_if(battle.battleGetAllObstaclesOnPos(BattleHex(BattleHex::GATE_BRIDGE), false), [](const std::shared_ptr<const CObstacleInstance> & obst)

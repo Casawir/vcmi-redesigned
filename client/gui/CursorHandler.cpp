@@ -34,6 +34,8 @@ static ColorRGBA tintColor(Cursor::Tint tint)
 			return ColorRGBA(255, 60, 50);
 		case Cursor::Tint::BACKSTAB_AND_FLANKING:
 			return ColorRGBA(200, 80, 255);
+		case Cursor::Tint::OPPORTUNITY_ATTACK:
+			return ColorRGBA(255, 130, 0);
 		default:
 			return ColorRGBA(255, 255, 255);
 	}

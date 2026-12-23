@@ -71,6 +71,54 @@ static void describeAttackModifiers(ActionPreview & preview, const CBattleInfoCa
 	}
 }
 
+/// warns that the move behind the preview gives enemies a free strike: marks them and says how much it would hurt
+static void describeOpportunityAttack(ActionPreview & preview, const CBattleInfoCallback & battle, const ActionContext & context)
+{
+	if(!context.actor)
+		return;
+
+	const bool attacks = preview.cursor.starts_with("combatHit") && context.approach;
+	BattleHex destination;
+	if(attacks)
+		destination = context.approach->from;
+	else if(preview.cursor == "combatMove" || preview.cursor == "combatFly")
+		destination = battle.toWhichHexMove(context.actor, context.hoveredHex);
+	else
+		return;
+
+	const auto [strikers, total] = battle.battleEstimateOpportunityAttacks(context.actor, destination);
+	if(strikers.empty())
+		return;
+
+	for(const auto * striker : strikers)
+		preview.affectedUnits.push_back(striker->unitId());
+
+	const auto range = [](int64_t min, int64_t max)
+	{
+		return min == max ? std::to_string(max) : std::to_string(min) + " - " + std::to_string(max);
+	};
+
+	MetaString warning;
+	warning.appendTextID("vcmi.battleWindow.opportunityAttack.warning");
+	warning.replaceRawString(range(total.damage.min, total.damage.max));
+	const int64_t count = context.actor->getCount();
+	warning.replaceRawString(range(std::min(total.kills.min, count), std::min(total.kills.max, count)));
+
+	// the status bar shows two lines: an attack estimate fills them, so there the warning goes first
+	if(attacks)
+	{
+		warning.appendRawString(" ");
+		warning.append(preview.statusText);
+		preview.statusText = warning;
+	}
+	else
+	{
+		preview.statusText.appendEOL();
+		preview.statusText.append(warning);
+	}
+	preview.opportunityAttack = true;
+}
+
 LibActionEntry::LibActionEntry(BattleInterface & owner, const CStack * actor, const ActionOption & option)
 	: owner(owner)
 	, actor(actor)
@@ -117,6 +165,7 @@ ActionPreview LibActionEntry::preview(const BattleHex & hex) const
 	const ActionContext context = getContext(hex);
 	ActionPreview result = option.type->preview(*owner.curInt->cb, *owner.getBattle(), option, context);
 	describeAttackModifiers(result, *owner.getBattle(), context);
+	describeOpportunityAttack(result, *owner.getBattle(), context);
 	return result;
 }
 

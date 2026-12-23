@@ -23,6 +23,7 @@
 #include "../GameLibrary.h"
 #include "../battleScripts/IDamageCalculatorScript.h"
 #include "../scripting/ScriptService.h"
+#include "../spells/AbilityCaster.h"
 #include "../spells/ObstacleCasterProxy.h"
 #include "../spells/ISpellMechanics.h"
 #include "../spells/Problem.h"
@@ -1872,6 +1873,15 @@ bool CBattleInfoCallback::isToReverse(const battle::Unit * attacker, const battl
 	return true;
 }
 
+static bool touches(const BattleHexArray & hexes, const BattleHexArray & others)
+{
+	for(const auto & from : hexes)
+		for(const auto & to : others)
+			if(BattleHex::mutualPosition(from, to) != BattleHex::NONE)
+				return true;
+	return false;
+}
+
 AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAttackInfo & info) const
 {
 	AttackPositionBonus bonus;
@@ -1892,17 +1902,8 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 		return bonus;
 
 	const auto & defenderHexes = info.defender->getHexes(defenderHex);
-	const auto isNextToDefender = [&defenderHexes](const BattleHexArray & hexes)
-	{
-		for(const auto & from : defenderHexes)
-			for(const auto & to : hexes)
-				if(BattleHex::mutualPosition(from, to) != BattleHex::NONE)
-					return true;
-		return false;
-	};
-
 	const auto & attackerHexes = info.attacker->getHexes(attackerHex);
-	if(!isNextToDefender(attackerHexes)) // long weapon or breath attack from a distance
+	if(!touches(defenderHexes, attackerHexes)) // long weapon or breath attack from a distance
 		return bonus;
 
 	// the back of a unit is what the other side would call its front
@@ -1924,7 +1925,7 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 			&& unit->getPosition().isValid()
 			&& !unit->hasBonusOfType(BonusType::SIEGE_WEAPON)
 			&& battleGetOwner(unit) == attackerOwner
-			&& isNextToDefender(unit->getHexes());
+			&& touches(defenderHexes, unit->getHexes());
 	});
 
 	bonus.flankingPercent = std::min<int>(flankers.size() * AttackPositionBonus::FLANKING_PERCENT_PER_UNIT, AttackPositionBonus::FLANKING_PERCENT_MAX);
@@ -1937,6 +1938,64 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 	}
 
 	return bonus;
+}
+
+battle::Units CBattleInfoCallback::battleGetOpportunityAttackers(const battle::Unit * mover, const BattleHex & destination) const
+{
+	THROW_IF_NOT_BATTLE();
+
+	// a teleporting unit is never within reach on its way out, and a tactics move happens before the fight
+	if(battleGetTacticDist() > 0 || !destination.isValid() || destination == mover->getPosition()
+		|| mover->hasBonusOfType(BonusType::FLYING, BonusCustomSubtype::movementTeleporting))
+		return {};
+
+	// the same attackers that get no retaliation from this unit get no free strike either
+	if(mover->hasBonusOfType(BonusType::BLOCKS_RETALIATION) || mover->isInvincible())
+		return {};
+
+	const auto & hexesBefore = mover->getHexes();
+	const auto & hexesAfter = mover->getHexes(destination);
+
+	return battleGetUnitsIf([&](const battle::Unit * unit)
+	{
+		return unit->ableToRetaliate()
+			&& !unit->hasBonusOfType(BonusType::NOT_ACTIVE)
+			&& unit->getPosition().isValid()
+			&& battleMatchOwner(mover, unit)
+			&& touches(unit->getHexes(), hexesBefore)
+			&& !touches(unit->getHexes(), hexesAfter);
+	});
+}
+
+OpportunityAttacks CBattleInfoCallback::battleEstimateOpportunityAttacks(const battle::Unit * mover, const BattleHex & destination) const
+{
+	OpportunityAttacks result;
+	THROW_IF_NOT_BATTLE();
+
+	for(const auto * striker : battleGetOpportunityAttackers(mover, destination))
+	{
+		BattleAttackInfo strike(striker, mover, 0, false);
+		strike.retaliation = true;
+		const DamageEstimation estimation = battleEstimateDamage(strike);
+
+		result.strikers.push_back(striker);
+		result.damage.damage.min += estimation.damage.min;
+		result.damage.damage.max += estimation.damage.max;
+		result.damage.kills.min += estimation.kills.min;
+		result.damage.kills.max += estimation.kills.max;
+
+		// a binding strike keeps the unit where it is, so no later enemy gets to strike it
+		if(striker->hasBonusOfType(BonusType::SPELL_AFTER_ATTACK, BonusSubtypeID(SpellID(SpellID::BIND))))
+		{
+			// the server does not bind an immune or resistant unit. Ask only about the target: a player's callback
+			// throws when it is asked whether an enemy caster can cast.
+			spells::AbilityCaster caster(striker, 0);
+			spells::BattleCast bind(this, &caster, spells::Mode::PASSIVE, SpellID(SpellID::BIND).toSpell());
+			if(SpellID(SpellID::BIND).toSpell()->battleMechanics(&bind)->isReceptive(mover))
+				break;
+		}
+	}
+	return result;
 }
 
 ReachabilityInfo::TDistances CBattleInfoCallback::battleGetDistances(const battle::Unit * unit, const BattleHex & assumedPosition) const

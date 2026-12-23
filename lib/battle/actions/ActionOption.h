@@ -77,4 +77,5 @@ struct ActionPreview
 	BattleHexArray shadedHexes;
 	std::vector<uint32_t> affectedUnits; ///< units affected besides the one on the hovered hex
 	AttackPositionBonus positionBonus = {}; ///< backstab and flanking of a melee attack, shown by the cursor colour
+	bool opportunityAttack = false; ///< the move of the actor gives an enemy a free strike, shown by the cursor colour
 };

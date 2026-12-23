@@ -51,6 +51,13 @@ struct DLL_LINKAGE AttackableTiles
 
 using SpellEffectValUptr = std::unique_ptr<spells::effects::SpellEffectValue>;
 
+/// the free strikes that a move provokes and what they would do to the unit
+struct DLL_LINKAGE OpportunityAttacks
+{
+	battle::Units strikers;
+	DamageEstimation damage;
+};
+
 class DLL_LINKAGE CBattleInfoCallback : public virtual CBattleInfoEssentials
 {
 public:
@@ -121,6 +128,11 @@ public:
 
 	/// backstab and flanking bonuses of a melee attack; none for shots and retaliations
 	AttackPositionBonus battleGetPositionBonus(const BattleAttackInfo & info) const;
+	/// enemies that get a free strike at the unit when it walks or flies to the destination: those it stands next to
+	/// now and not there. The strike uses up a retaliation, so only a unit that can retaliate gets one.
+	battle::Units battleGetOpportunityAttackers(const battle::Unit * mover, const BattleHex & destination) const;
+	/// the strikes that the move to the destination provokes and what they would do to the unit
+	OpportunityAttacks battleEstimateOpportunityAttacks(const battle::Unit * mover, const BattleHex & destination) const;
 
 	DamageEstimation calculateDmgRange(const BattleAttackInfo & info) const;
 

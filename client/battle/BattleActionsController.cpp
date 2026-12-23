@@ -43,8 +43,13 @@ bool BattleActionsController::isLibAction(const IBattleActionEntry & entry, Batt
 	return lib && lib->getType() == BattleActionType::find(actionType);
 }
 
-static Cursor::Tint cursorTint(const AttackPositionBonus & bonus)
+static Cursor::Tint cursorTint(const ActionPreview & preview)
 {
+	// what a move costs is shown before what the attack after it gains, which the status bar also names
+	if(preview.opportunityAttack)
+		return Cursor::Tint::OPPORTUNITY_ATTACK;
+
+	const AttackPositionBonus & bonus = preview.positionBonus;
 	if(bonus.backstabPercent != 0)
 		return bonus.flankingPercent != 0 ? Cursor::Tint::BACKSTAB_AND_FLANKING : Cursor::Tint::BACKSTAB;
 
@@ -309,7 +314,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 		preview.statusText = MetaString::createFromTextID("core.genrltxt.156"); // "View arrow tower info."
 	}
 
-	ENGINE->cursor().set(preview.cursor, cursorTint(preview.positionBonus));
+	ENGINE->cursor().set(preview.cursor, cursorTint(preview));
 	const std::string newConsoleMsg = preview.statusText.toString(&GAME->translator());
 
 	if (!currentConsoleMsg.empty())
