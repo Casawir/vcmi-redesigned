@@ -1,0 +1,9 @@
+// icons of the built-in bonus types whose pictures are part of this mod
+{
+	"core:FLANKING_IMMUNITY" : {
+		"graphics" : { "icon" : "vcmi/bonusIcons/flankingImmunity" }
+	},
+	"core:OPPORTUNITY_ATTACK_IMMUNITY" : {
+		"graphics" : { "icon" : "vcmi/bonusIcons/opportunityAttackImmunity" }
+	}
+}

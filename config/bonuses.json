@@ -222,7 +222,6 @@
 
 	"FLANKING_IMMUNITY":
 	{
-		"graphics" : { "icon" : "vcmi/bonusIcons/flankingImmunity" }
 	},
 
 	"HATE":
@@ -449,7 +448,6 @@
 
 	"OPPORTUNITY_ATTACK_IMMUNITY":
 	{
-		"graphics" : { "icon" : "vcmi/bonusIcons/opportunityAttackImmunity" }
 	},
 
 	"RETURN_AFTER_STRIKE":

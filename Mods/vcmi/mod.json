@@ -10,6 +10,7 @@
 	"creatures" : [ "config/towerCreature" ],
 	"spells" : [ "config/spells" ],
 	"battleActions" : [ "config/battleActions" ],
+	"bonuses" : [ "config/bonuses" ],
 
 	"belarusian" : {
 		"skipValidation" : true,
