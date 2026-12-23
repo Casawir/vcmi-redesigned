@@ -56,6 +56,7 @@ struct DLL_LINKAGE OpportunityAttacks
 {
 	battle::Units strikers;
 	DamageEstimation damage;
+	bool stopsMover = false; ///< a binding strike keeps the unit where it is
 };
 
 class DLL_LINKAGE CBattleInfoCallback : public virtual CBattleInfoEssentials

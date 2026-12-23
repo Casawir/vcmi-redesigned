@@ -58,10 +58,13 @@ public:
 	float defenderDamageReduce = 0;
 	float attackerDamageReduce = 0; //usually by counter-attack
 	float positionRiskReduce = 0; // later attacks of adjacent enemies from behind or with allies around
+	float opportunityDamageReduce = 0; // free strikes of the enemies the unit moves away from
 	float collateralDamageReduce = 0; // friendly fire (usually by two-hex attacks)
 	int64_t shootersBlockedDmg = 0;
 	bool defenderDead = false;
 	bool defenderRetaliated = false;
+	bool moveFails = false; // a free strike binds or kills the unit, so it never makes this attack
+	std::vector<uint32_t> opportunityStrikers; // each spends a retaliation on its free strike
 
 	AttackPossibility(const BattleHex & from, const BattleHex & dest, const BattleAttackInfo & attack_);
 

@@ -224,13 +224,14 @@ AttackPossibility::AttackPossibility(const BattleHex & from, const BattleHex & d
 
 float AttackPossibility::damageDiff() const
 {
-	return defenderDamageReduce - attackerDamageReduce - positionRiskReduce - collateralDamageReduce + shootersBlockedDmg;
+	return defenderDamageReduce - attackerDamageReduce - positionRiskReduce - opportunityDamageReduce - collateralDamageReduce
+		+ shootersBlockedDmg;
 }
 
 float AttackPossibility::damageDiff(float positiveEffectMultiplier, float negativeEffectMultiplier) const
 {
 	return positiveEffectMultiplier * (defenderDamageReduce + shootersBlockedDmg)
-		- negativeEffectMultiplier * (attackerDamageReduce + positionRiskReduce + collateralDamageReduce);
+		- negativeEffectMultiplier * (attackerDamageReduce + positionRiskReduce + opportunityDamageReduce + collateralDamageReduce);
 }
 
 float AttackPossibility::attackValue() const
@@ -405,6 +406,15 @@ AttackPossibility AttackPossibility::evaluate(
 	else
 		defenderHex = state->meleeAttackHexes(attacker, defender, hex);
 
+	// enemies left behind strike before the first step, so this happens whatever unit is attacked from the hex
+	OpportunityAttacks strikes;
+	if(!attackInfo.shooting)
+		strikes = state->battleEstimateOpportunityAttacks(attacker, hex);
+
+	const int64_t strikeDamage = std::min<int64_t>(averageDmg(strikes.damage.damage), attacker->getAvailableHealth());
+	// bound or killed by a strike, the unit never gets to the hex it was to attack from
+	const bool stopped = strikes.stopsMover || (!strikes.strikers.empty() && strikeDamage >= attacker->getAvailableHealth());
+
 	for(const BattleHex & defHex : defenderHex)
 	{
 		if(defHex == hex) // should be impossible but check anyway
@@ -412,16 +422,18 @@ AttackPossibility AttackPossibility::evaluate(
 
 		AttackPossibility ap(hex, defHex, attackInfo);
 		ap.attackerState = attacker->acquireState();
+		ap.moveFails = stopped;
 		ap.shootersBlockedDmg = bestAp.shootersBlockedDmg;
 
 		const int totalAttacks = ap.attackerState->getTotalAttacks(attackInfo.shooting);
 
-		if (!attackInfo.shooting)
+		if (!attackInfo.shooting && !stopped)
 			ap.attackerState->setPosition(hex);
 
 		battle::Units defenderUnits;
 		battle::Units retaliatedUnits = {attacker};
 		battle::Units affectedUnits;
+		BattleAttackInfo mainAttack = ap.attack;
 
 		if (attackInfo.shooting)
 			defenderUnits = state->getAttackedBattleUnits(attacker, defender, defHex, true, hex, defender->getPosition());
@@ -438,7 +450,19 @@ AttackPossibility AttackPossibility::evaluate(
 				retaliatedUnits.push_back(attacker);
 			}
 
-			auto obstacleDamage = damageCache.getObstacleDamage(hex, attacker);
+			if(!strikes.strikers.empty())
+			{
+				int64_t damage = strikeDamage; // the attack below is made with what is left after it
+
+				ap.opportunityDamageReduce = calculateDamageReduce(attacker, damage, damageCache);
+				ap.attackerState->damage(damage);
+				mainAttack.attacker = ap.attackerState.get();
+
+				for(const auto * striker : strikes.strikers)
+					ap.opportunityStrikers.push_back(striker->unitId());
+			}
+
+			auto obstacleDamage = stopped ? 0 : damageCache.getObstacleDamage(hex, attacker);
 
 			if(obstacleDamage > 0)
 			{
@@ -470,13 +494,16 @@ AttackPossibility AttackPossibility::evaluate(
 
 			auto defenderState = u->acquireState();
 
+			if(vstd::contains(ap.opportunityStrikers, u->unitId()))
+				defenderState->afterAttack(false, true);
+
 			ap.affectedUnits.push_back(defenderState);
 			defenderStates[u->unitId()] = defenderState;
 		}
 
 		for(int i = 0; i < totalAttacks; i++)
 		{
-			if(!ap.attackerState->alive() || !defenderStates[defender->unitId()]->alive())
+			if(stopped || !ap.attackerState->alive() || !defenderStates[defender->unitId()]->alive())
 				break;
 
 			// as on the server, each shot of a multi-shot attack needs its own ammo
@@ -492,7 +519,7 @@ AttackPossibility AttackPossibility::evaluate(
 				float attackerDamageReduce;
 
 				DamageEstimation retaliation;
-				auto attackDmg = state->battleEstimateDamage(ap.attack, &retaliation);
+				auto attackDmg = state->battleEstimateDamage(mainAttack, &retaliation);
 
 				damageDealt = averageDmg(attackDmg.damage);
 				vstd::amin(damageDealt, defenderState->getAvailableHealth());
@@ -599,7 +626,8 @@ AttackPossibility AttackPossibility::evaluate(
 	}
 
 	// check how much damage we gain from blocking enemy shooters on this hex
-	bestAp.shootersBlockedDmg = evaluateBlockedShootersDmg(attackInfo, hex, damageCache, state);
+	if(!stopped)
+		bestAp.shootersBlockedDmg = evaluateBlockedShootersDmg(attackInfo, hex, damageCache, state);
 
 #if BATTLE_TRACE_LEVEL>=1
 	logAi->trace("BattleAI best AP: %s -> %s at %d from %d, affects %d units: d:%lld a:%lld c:%lld s:%lld",

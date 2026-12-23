@@ -1994,7 +1994,10 @@ OpportunityAttacks CBattleInfoCallback::battleEstimateOpportunityAttacks(const b
 			spells::AbilityCaster caster(striker, 0);
 			spells::BattleCast bind(this, &caster, spells::Mode::PASSIVE, SpellID(SpellID::BIND).toSpell());
 			if(SpellID(SpellID::BIND).toSpell()->battleMechanics(&bind)->isReceptive(mover))
+			{
+				result.stopsMover = true;
 				break;
+			}
 		}
 	}
 	return result;

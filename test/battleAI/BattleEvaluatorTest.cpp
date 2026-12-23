@@ -12,6 +12,7 @@
 #include "../server/battles/BattleTestFixture.h"
 
 #include "AI/BattleAI/BattleEvaluator.h"
+#include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
 #include "lib/ObstacleHandler.h"
 #include "lib/battle/BattleAction.h"
@@ -312,6 +313,103 @@ TEST_F(BattleEvaluatorTest, BlockingAShooterIsWorthTheSameFromEitherSide)
 	damageCache = DamageCache();
 
 	EXPECT_EQ(evaluateMelee(ours, enemy, strikeFrom).shootersBlockedDmg, inFront);
+}
+
+TEST_F(BattleEvaluatorTest, LeavingAnEnemyBehindCostsItsFreeStrike)
+{
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 30);
+	const BattleHex strikeFrom(6, 5);
+	const auto free = evaluateMelee(ours, target, strikeFrom);
+	ASSERT_EQ(free.opportunityDamageReduce, 0);
+
+	const auto * guard = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 20);
+	damageCache = DamageCache();
+
+	const auto attack = evaluateMelee(ours, target, strikeFrom);
+
+	EXPECT_GT(attack.opportunityDamageReduce, 0);
+	EXPECT_EQ(attack.opportunityStrikers, std::vector<uint32_t>{guard->unitId()});
+	EXPECT_LT(attack.attackerState->getAvailableHealth(), free.attackerState->getAvailableHealth());
+	ASSERT_FALSE(attack.affectedUnits.empty());
+	ASSERT_FALSE(free.affectedUnits.empty());
+	EXPECT_GT(attack.affectedUnits[0]->getAvailableHealth(), free.affectedUnits[0]->getAvailableHealth())
+		<< "the attack is weaker after the free strike";
+}
+
+TEST_F(BattleEvaluatorTest, FreeStrikeUsesUpTheRetaliationInTheExchange)
+{
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 30);
+	const auto * guard = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 20);
+	const auto attack = evaluateMelee(ours, target, BattleHex(6, 5));
+	ASSERT_TRUE(hypotheticalBattle->getForUpdate(guard->unitId())->ableToRetaliate());
+
+	BattleExchangeVariant exchange;
+	exchange.trackAttack(attack, hypotheticalBattle, damageCache);
+
+	EXPECT_FALSE(hypotheticalBattle->getForUpdate(guard->unitId())->ableToRetaliate());
+}
+
+TEST_F(BattleEvaluatorTest, BindingStrikeLeavesNoAttack)
+{
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:dendroidGuard"), BattleHex(11, 5), 1);
+
+	const auto attack = evaluateMelee(ours, target, BattleHex(6, 5));
+
+	EXPECT_GT(attack.opportunityDamageReduce, 0);
+	EXPECT_EQ(attack.defenderDamageReduce, 0);
+	EXPECT_EQ(attack.attackerState->getPosition(), ours->getPosition());
+}
+
+TEST_F(BattleEvaluatorTest, MoveStoppedByTheStrikeIsNoCandidate)
+{
+	const auto * far = addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(5, 5), 50);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 100);
+	const auto * dendroid = addStack(BattleSide::ATTACKER, creatureByName("core:dendroidGuard"), BattleHex(11, 5), 20);
+	evaluateAsDefender();
+
+	PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+	ASSERT_FALSE(targets.possibleAttacks.empty());
+	for(const auto & attack : targets.possibleAttacks)
+		EXPECT_EQ(attack.attack.defender->unitId(), dendroid->unitId());
+	ASSERT_EQ(targets.unreachableEnemies.size(), 1);
+	EXPECT_EQ(targets.unreachableEnemies.front()->unitId(), far->unitId());
+
+	BattleExchangeEvaluator exchange(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	EXPECT_TRUE(exchange.findMoveTowardsUnreachable(ours, targets, damageCache, hypotheticalBattle).positions.empty());
+}
+
+TEST_F(BattleEvaluatorTest, UnitKilledByTheFreeStrikeBlocksNoShooter)
+{
+	const BattleHex strikeFrom(6, 5);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), strikeFrom.cloneInDirection(BattleHex::TOP_RIGHT), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(10, 5), 1);
+	ASSERT_GT(evaluateMelee(ours, target, strikeFrom).shootersBlockedDmg, 0);
+
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 100);
+	damageCache = DamageCache();
+
+	const auto attack = evaluateMelee(ours, target, strikeFrom);
+
+	EXPECT_FALSE(attack.attackerState->alive());
+	EXPECT_EQ(attack.shootersBlockedDmg, 0);
+}
+
+TEST_F(BattleEvaluatorTest, ShootingProvokesNoFreeStrike)
+{
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(10, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 20);
+
+	evaluateAsDefender();
+	const auto shot = AttackPossibility::evaluate(BattleAttackInfo(ours, target, 0, true), BattleHex(8, 5), damageCache, hypotheticalBattle);
+
+	EXPECT_EQ(shot.opportunityDamageReduce, 0);
 }
 
 TEST_F(BattleEvaluatorTest, CachedDamageCarriesNoPositionBonus)

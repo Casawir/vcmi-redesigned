@@ -89,7 +89,8 @@ PotentialTargets::PotentialTargets(
 					continue;
 
 				auto bai = GenerateAttackInfo(false, hex);
-				if(!bai.affectedUnits.empty())
+				// such a move would be simulated as if the unit could attack in the following turns
+				if(!bai.affectedUnits.empty() && !bai.moveFails)
 					possibleAttacks.push_back(bai);
 			}
 

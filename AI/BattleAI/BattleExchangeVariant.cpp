@@ -43,11 +43,19 @@ float BattleExchangeVariant::trackAttack(
 	float attackValue = ap.attackValue();
 	auto affectedUnits = ap.affectedUnits;
 
-	dpsScore.ourDamageReduce += ap.attackerDamageReduce + ap.positionRiskReduce + ap.collateralDamageReduce;
+	dpsScore.ourDamageReduce += ap.attackerDamageReduce + ap.positionRiskReduce + ap.opportunityDamageReduce + ap.collateralDamageReduce;
 	dpsScore.enemyDamageReduce += ap.defenderDamageReduce + ap.shootersBlockedDmg;
 	attackerValue[attacker->unitId()].value = attackValue;
 
 	affectedUnits.push_back(ap.attackerState);
+
+	for(const auto unitId : ap.opportunityStrikers)
+	{
+		auto striker = hb->getForUpdate(unitId);
+
+		if(striker->ableToRetaliate())
+			striker->afterAttack(false, true);
+	}
 
 	for(auto affectedUnit : affectedUnits)
 	{
@@ -416,6 +424,9 @@ MoveTarget BattleExchangeEvaluator::findMoveTowardsUnreachable(
 			auto bai = BattleAttackInfo(activeStack, enemy, 0, cb->battleCanShoot(activeStack));
 			auto attack = AttackPossibility::evaluate(bai, hex, damageCache, hb);
 
+			if(attack.moveFails)
+				continue;
+
 			attack.shootersBlockedDmg = 0; // we do not want to count on it, it is not for sure
 
 			auto score = calculateExchange(attack, turnsToReach, targets, damageCache, hb);
@@ -457,6 +468,9 @@ MoveTarget BattleExchangeEvaluator::findMoveTowardsUnreachable(
 								
 								auto baiBypass = BattleAttackInfo(activeStack, defenderToBypass, 0, cb->battleCanShoot(activeStack));
 								auto attackBypass = AttackPossibility::evaluate(baiBypass, attackHex, damageCache, hb);
+
+								if(attackBypass.moveFails)
+									continue;
 
 								auto adjacentStacks = getAdjacentUnits(enemy);
 

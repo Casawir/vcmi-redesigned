@@ -771,7 +771,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 						stackWithBonuses->removeUnitBonus(Bonus::UntilAttack);
 						stackWithBonuses->removeUnitBonus(Bonus::UntilOwnAttack);
 					}
-					if(attackPossibility.attackerDamageReduce > 0)
+					if(attackPossibility.attackerDamageReduce > 0 || attackPossibility.opportunityDamageReduce > 0)
 						stackWithBonuses->removeUnitBonus(Bonus::UntilBeingAttacked);
 
 					for(auto affected : attackPossibility.affectedUnits)
@@ -783,6 +783,16 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 							stackWithBonuses->removeUnitBonus(Bonus::UntilBeingAttacked);
 						if(attackPossibility.attackerDamageReduce > 0 && attackPossibility.attack.defender->unitId() == affected->unitId())
 							stackWithBonuses->removeUnitBonus(Bonus::UntilAttack);
+					}
+
+					// those among the affected units have spent the retaliation in the state copied above
+					for(const auto unitId : attackPossibility.opportunityStrikers)
+					{
+						const bool copied = std::ranges::any_of(attackPossibility.affectedUnits,
+							[unitId](const auto & affected) { return affected->unitId() == unitId; });
+
+						if(!copied && state->getForUpdate(unitId)->ableToRetaliate())
+							state->getForUpdate(unitId)->afterAttack(false, true);
 					}
 				}
 
@@ -947,7 +957,10 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 					BattleExchangeEvaluator innerEvaluator(scoreEvaluator);
 
-					stackActionScore = innerEvaluator.evaluateExchange(updatedAttack, cachedAttack.turn, *targets, innerCache, state);
+					// the exchange would credit a unit that can not get there with attacks in the following turns
+					stackActionScore = updatedAttack.moveFails
+						? updatedAttack.damageDiff(innerEvaluator.getPositiveEffectMultiplier(), innerEvaluator.getNegativeEffectMultiplier())
+						: innerEvaluator.evaluateExchange(updatedAttack, cachedAttack.turn, *targets, innerCache, state);
 				}
 				for(const auto & unit : allUnits)
 				{

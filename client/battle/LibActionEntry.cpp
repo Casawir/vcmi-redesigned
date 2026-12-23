@@ -86,7 +86,7 @@ static void describeOpportunityAttack(ActionPreview & preview, const CBattleInfo
 	else
 		return;
 
-	const auto [strikers, total] = battle.battleEstimateOpportunityAttacks(context.actor, destination);
+	const auto [strikers, total, stopsMover] = battle.battleEstimateOpportunityAttacks(context.actor, destination);
 	if(strikers.empty())
 		return;
 
