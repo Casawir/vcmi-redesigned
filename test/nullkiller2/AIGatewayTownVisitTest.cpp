@@ -15,6 +15,7 @@
 #include "mock/TinyH3MBuilder.h"
 #include "nullkiller2/NullkillerTest.h"
 
+#include "lib/entities/artifact/CArtifact.h"
 #include "lib/gameState/CGameState.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 #include "lib/mapObjects/CGTownInstance.h"
@@ -28,6 +29,27 @@ const PlayerColor ENEMY(1);
 const int3 MAIN_POS(5, 5, 0);
 const int3 SCOUT_POS(7, 5, 0);
 const int3 TOWN_POS(15, 15, 0);
+
+/// Lets an artifact into one more slot for the time of a test, as a mod's war machine would fit there
+class ExtraSlot
+{
+public:
+	ExtraSlot(ArtifactID artifact, ArtifactPosition slot)
+		: slots(const_cast<std::vector<ArtifactPosition> &>(artifact.toArtifact()->getPossibleSlots().at(ArtBearer::HERO)))
+		, original(slots)
+	{
+		slots.push_back(slot);
+	}
+
+	~ExtraSlot()
+	{
+		slots = original;
+	}
+
+private:
+	std::vector<ArtifactPosition> & slots;
+	const std::vector<ArtifactPosition> original;
+};
 
 class Nullkiller2_TownVisit : public NullkillerTest
 {
@@ -80,10 +102,11 @@ protected:
 		moveHero.initiator = PLAYER;
 		gameState()->apply(moveHero);
 
-		SetHeroesInTown setHeroes;
-		setHeroes.tid = town->id;
-		setHeroes.visiting = hero->id;
-		gameState()->apply(setHeroes);
+		HeroVisitCastle visit;
+		visit.startVisit = true;
+		visit.tid = town->id;
+		visit.hid = hero->id;
+		gameState()->apply(visit);
 
 		client = std::make_unique<GameHandlerTestClient>(gameState(), PLAYER);
 		gateway = makeGateway(PLAYER, client.get());
@@ -129,6 +152,7 @@ TEST_F(Nullkiller2_TownVisit, warMachineDoesNotDestroyAnotherOneInItsSlot)
 {
 	// a mod may put its own war machine into the ballista slot, the ammo cart stands in for it here
 	start(FactionID::CASTLE, "angel");
+	const ExtraSlot modWarMachine(ArtifactID::AMMO_CART, ArtifactPosition::MACH1);
 
 	const auto * hero = visitTownWith(MAIN_POS, 20000, ArtifactID(ArtifactID::AMMO_CART));
 
