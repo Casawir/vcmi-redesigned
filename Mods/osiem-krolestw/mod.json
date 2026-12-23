@@ -1,0 +1,10 @@
+{
+	"name" : "Osiem królestw",
+	"description" : "Szablony mapy losowej dla 8 graczy, od rozmiaru L: ze skarbcem w środku albo w pierścieniu.",
+	"author" : "Casawir",
+	"language" : "polish",
+	"version" : "1.0",
+	"modType" : "Templates",
+	"compatibility" : { "min" : "1.7.0" },
+	"templates" : [ "config/rmg/eightKingdoms.json" ]
+}
