@@ -90,7 +90,7 @@ msgstr ""
 #: eu.vcmi.VCMI.metainfo.xml:23
 msgid "If you want help, please check our forum, bug tracker or GitHub page."
 msgstr ""
-"W razie problemów, zapraszamy do naszego forum, systemu zgłaszania błędów "
+"W razie problemów zapraszamy na nasze forum, do systemu zgłaszania błędów "
 "lub na stronę projektu na GitHub."
 
 #: eu.vcmi.VCMI.metainfo.xml:127

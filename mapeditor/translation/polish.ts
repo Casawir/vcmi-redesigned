@@ -471,22 +471,22 @@
     <message>
         <location filename="../mainwindow.ui" line="349"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Szukaj</translation>
     </message>
     <message>
         <location filename="../mainwindow.ui" line="359"/>
         <source>Smaller icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Mniejsze ikony</translation>
     </message>
     <message>
         <location filename="../mainwindow.ui" line="366"/>
         <source>Larger icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Większe ikony</translation>
     </message>
     <message>
         <location filename="../mainwindow.ui" line="373"/>
         <source>Show as list</source>
-        <translation type="unfinished"></translation>
+        <translation>Pokaż jako listę</translation>
     </message>
     <message>
         <location filename="../mainwindow.ui" line="411"/>
@@ -1139,12 +1139,12 @@ Zalecamy używanie edytora map na tablecie (albo z myszką/piórkiem).</translat
     <message>
         <location filename="../mainwindow.cpp" line="1206"/>
         <source>All mods</source>
-        <translation type="unfinished"></translation>
+        <translation>Wszystkie mody</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1207"/>
         <source>Heroes III (core)</source>
-        <translation type="unfinished"></translation>
+        <translation>Heroes III (podstawowa gra)</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1221"/>
@@ -1527,12 +1527,12 @@ Uwaga: po dodaniu, poziomy nie będą mogły zostać usunięte.</translation>
     <message>
         <location filename="../mapsettings/heroessettings.h" line="48"/>
         <source>Exclusive heroes</source>
-        <translation>Ekskluzywni bohaterowie</translation>
+        <translation>Zarezerwowani bohaterowie</translation>
     </message>
     <message>
         <location filename="../mapsettings/heroessettings.h" line="49"/>
         <source>Banned Heroes</source>
-        <translation>Wykluczeni bohaterowie</translation>
+        <translation>Zakazani bohaterowie</translation>
     </message>
 </context>
 <context>
@@ -1593,7 +1593,7 @@ Uwaga: po dodaniu, poziomy nie będą mogły zostać usunięte.</translation>
     <message>
         <location filename="../mapcontroller.cpp" line="668"/>
         <source>Hero cannot be placed at the entrance of this town, because it is the main town of its owner and a hero is generated there on game start. Disable &quot;Generate hero at main&quot; in player settings first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nie można postawić bohatera w wejściu do tego miasta, ponieważ jest to główne miasto jego właściciela i bohater powstaje tam na początku gry. Najpierw wyłącz „Stwórz bohatera w głównym mieście” w ustawieniach gracza.</translation>
     </message>
     <message>
         <location filename="../mapcontroller.cpp" line="685"/>
@@ -1891,7 +1891,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="149"/>
         <source>Spell scroll</source>
-        <translation>Zwoje z czarem</translation>
+        <translation>Zwój z zaklęciem</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="150"/>
@@ -1936,12 +1936,12 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="197"/>
         <source>Banned</source>
-        <translation type="unfinished"></translation>
+        <translation>Zakazane</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="241"/>
         <source>Count</source>
-        <translation>Policz</translation>
+        <translation>Liczba</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="241"/>
@@ -2004,7 +2004,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../playerparams.ui" line="179"/>
         <source>Generate hero at main</source>
-        <translation>Generuj bohatera w głównym</translation>
+        <translation>Generuj bohatera w głównym mieście</translation>
     </message>
     <message>
         <location filename="../playerparams.ui" line="156"/>
@@ -2024,7 +2024,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../playerparams.cpp" line="173"/>
         <source>Hero %1 is already placed at the entrance of this town</source>
-        <translation type="unfinished"></translation>
+        <translation>Bohater %1 stoi już w wejściu do tego miasta</translation>
     </message>
 </context>
 <context>
@@ -2218,7 +2218,7 @@ Czy chcesz to zrobić teraz?</translation>
         <location filename="../inspector/inspector.cpp" line="384"/>
         <location filename="../inspector/inspector.cpp" line="693"/>
         <source>Exclude player&apos;s faction</source>
-        <translation type="unfinished"></translation>
+        <translation>Z wyłączeniem frakcji gracza</translation>
     </message>
     <message>
         <location filename="../inspector/inspector.cpp" line="423"/>
@@ -2833,17 +2833,25 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../inspector/questwidget.cpp" line="623"/>
         <location filename="../inspector/segments/questwidget.cpp" line="604"/>
         <source>Empty Quest</source>
-        <translation type="unfinished"></translation>
+        <translation>Puste zadanie</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.cpp" line="506"/>
         <source>Empty Reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Pusta nagroda</translation>
     </message>
     <message>
         <location filename="../inspector/segments/questwidget.cpp" line="599"/>
         <source>Kill enemy: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Zabij wroga: %1</translation>
+    </message>
+    <message>
+        <source>Confirmation</source>
+        <translation>Potwierdzenie</translation>
+    </message>
+    <message>
+        <source>Unsaved changes will be lost, are you sure?</source>
+        <translation>Niezapisane zmiany zostaną utracone. Czy na pewno?</translation>
     </message>
 </context>
 <context>
@@ -2851,22 +2859,22 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questguardwidget.ui" line="17"/>
         <source>Mission goal</source>
-        <translation type="unfinished">Cel misji</translation>
+        <translation>Cel misji</translation>
     </message>
     <message>
         <location filename="../inspector/questguardwidget.ui" line="47"/>
         <source>First visit</source>
-        <translation type="unfinished"></translation>
+        <translation>Pierwsza wizyta</translation>
     </message>
     <message>
         <location filename="../inspector/questguardwidget.ui" line="57"/>
         <source>Next visit</source>
-        <translation type="unfinished"></translation>
+        <translation>Następna wizyta</translation>
     </message>
     <message>
         <location filename="../inspector/questguardwidget.ui" line="67"/>
         <source>Completed</source>
-        <translation type="unfinished">Ukończony</translation>
+        <translation>Ukończony</translation>
     </message>
     <message>
         <source>Day of week</source>
@@ -2974,17 +2982,17 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questsourcewidget.cpp" line="128"/>
         <source>%1 quest on position %2</source>
-        <translation type="unfinished">%1 zadanie na pozycji %2</translation>
+        <translation>%1 zadanie na pozycji %2</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.cpp" line="212"/>
         <source>Add reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Dodaj nagrodę</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.cpp" line="212"/>
         <source>Remove reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Usuń nagrodę</translation>
     </message>
 </context>
 <context>
@@ -3000,37 +3008,37 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="17"/>
         <source>Missions</source>
-        <translation type="unfinished"></translation>
+        <translation>Misje</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="35"/>
         <source>Reward</source>
-        <translation type="unfinished">Nagroda</translation>
+        <translation>Nagroda</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="52"/>
         <source>Add Reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Dodaj nagrodę</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="59"/>
         <source>Add Quest</source>
-        <translation type="unfinished"></translation>
+        <translation>Dodaj zadanie</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="66"/>
         <source>Delete Quest</source>
-        <translation type="unfinished"></translation>
+        <translation>Usuń zadanie</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="93"/>
         <source>Move up</source>
-        <translation type="unfinished"></translation>
+        <translation>Przesuń w górę</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="100"/>
         <source>Move down</source>
-        <translation type="unfinished"></translation>
+        <translation>Przesuń w dół</translation>
     </message>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="113"/>
@@ -3050,7 +3058,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="199"/>
         <source>Quest</source>
-        <translation type="unfinished">Misja</translation>
+        <translation>Misja</translation>
     </message>
     <message>
         <source>Repeatable</source>
@@ -3059,7 +3067,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="19"/>
         <source>Repetable</source>
-        <translation type="unfinished"></translation>
+        <translation>Powtarzalne</translation>
     </message>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="29"/>
@@ -3074,7 +3082,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="60"/>
         <source>Days passed</source>
-        <translation>Dni minęło</translation>
+        <translation>Minęło dni</translation>
     </message>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="94"/>
@@ -3201,12 +3209,12 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questwidget.cpp" line="516"/>
         <source>Add reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Dodaj nagrodę</translation>
     </message>
     <message>
         <location filename="../inspector/questwidget.cpp" line="516"/>
         <source>Remove reward</source>
-        <translation type="unfinished"></translation>
+        <translation>Usuń nagrodę</translation>
     </message>
 </context>
 <context>
@@ -3214,144 +3222,144 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="19"/>
         <source>Hero level</source>
-        <translation type="unfinished">Poziom bohatera</translation>
+        <translation>Poziom bohatera</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="36"/>
         <source>Hero experience</source>
-        <translation type="unfinished">Doświadczenie bohatera</translation>
+        <translation>Doświadczenie bohatera</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="76"/>
         <source>Spell points</source>
-        <translation type="unfinished">Punkty magii</translation>
+        <translation>Punkty magii</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="99"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="119"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="153"/>
         <source>%</source>
-        <translation type="unfinished">%</translation>
+        <translation>%</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="112"/>
         <source>Overflow</source>
-        <translation type="unfinished">Przepełnienie</translation>
+        <translation>Przepełnienie</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="136"/>
         <source>Movement</source>
-        <translation type="unfinished">Punkty ruchu</translation>
+        <translation>Punkty ruchu</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="179"/>
         <source>Remove object</source>
-        <translation type="unfinished">Usuń obiekt</translation>
+        <translation>Usuń obiekt</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="188"/>
         <source>Primary skills</source>
-        <translation type="unfinished">Umiejętności podstawowe</translation>
+        <translation>Umiejętności podstawowe</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="203"/>
         <source>Attack</source>
-        <translation type="unfinished">Atak</translation>
+        <translation>Atak</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="217"/>
         <source>Defence</source>
-        <translation type="unfinished">Obrona</translation>
+        <translation>Obrona</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="231"/>
         <source>Spell power</source>
-        <translation type="unfinished">Moc</translation>
+        <translation>Moc</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="245"/>
         <source>Knowledge</source>
-        <translation type="unfinished">Wiedza</translation>
+        <translation>Wiedza</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="275"/>
         <source>Resources</source>
-        <translation type="unfinished">Zasoby</translation>
+        <translation>Zasoby</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="324"/>
         <source>Artifacts</source>
-        <translation type="unfinished">Artefakty</translation>
+        <translation>Artefakty</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="356"/>
         <source>Spells</source>
-        <translation type="unfinished">Zaklęcia</translation>
+        <translation>Zaklęcia</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="388"/>
         <source>Skills</source>
-        <translation type="unfinished">Umiejętności</translation>
+        <translation>Umiejętności</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="428"/>
         <source>Creatures</source>
-        <translation type="unfinished">Stworzenia</translation>
+        <translation>Stworzenia</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="477"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="606"/>
         <source>Add</source>
-        <translation type="unfinished">Dodaj</translation>
+        <translation>Dodaj</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="484"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="613"/>
         <source>Remove</source>
-        <translation type="unfinished">Usuń</translation>
+        <translation>Usuń</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="521"/>
         <source>Bonuses</source>
-        <translation type="unfinished">Bonusy</translation>
+        <translation>Bonusy</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="538"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="644"/>
         <source>Duration</source>
-        <translation type="unfinished">Czas trwania</translation>
+        <translation>Czas trwania</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="555"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="649"/>
         <source>Type</source>
-        <translation type="unfinished">Typ</translation>
+        <translation>Typ</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="572"/>
         <location filename="../inspector/segments/rewardwidget.ui" line="654"/>
         <source>Value</source>
-        <translation type="unfinished">Wartość</translation>
+        <translation>Wartość</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="663"/>
         <source>Cast</source>
-        <translation type="unfinished">Rzucenie zaklęcia</translation>
+        <translation>Rzucenie zaklęcia</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="669"/>
         <source>Cast an adventure map spell</source>
-        <translation type="unfinished">Rzucenie zaklęcia mapy przygody</translation>
+        <translation>Rzucenie zaklęcia mapy przygody</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="678"/>
         <source>Spell</source>
-        <translation type="unfinished">Zaklęcie</translation>
+        <translation>Zaklęcie</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="699"/>
         <source>Magic school level</source>
-        <translation type="unfinished">Poziom szkoły czarów</translation>
+        <translation>Poziom szkoły czarów</translation>
     </message>
 </context>
 <context>
@@ -3575,7 +3583,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="307"/>
         <source>Days passed</source>
-        <translation>Dni minęło</translation>
+        <translation>Minęło dni</translation>
     </message>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="763"/>
@@ -4043,7 +4051,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../campaigneditor/startingbonus.ui" line="55"/>
         <location filename="../campaigneditor/startingbonus.ui" line="254"/>
         <source>Spell scroll</source>
-        <translation>Zwoje z czarem</translation>
+        <translation>Zwój z zaklęciem</translation>
     </message>
     <message>
         <location filename="../campaigneditor/startingbonus.ui" line="62"/>
@@ -4579,7 +4587,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../templateeditor/templateeditor.ui" line="1398"/>
         <location filename="../templateeditor/templateeditor.cpp" line="482"/>
         <source>Del</source>
-        <translation>Usuń</translation>
+        <translation>Del</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.ui" line="1403"/>
@@ -4776,7 +4784,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="469"/>
         <source>One-way portal</source>
-        <translation type="unfinished"></translation>
+        <translation>Portal jednokierunkowy</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="471"/>
@@ -4830,7 +4838,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="709"/>
         <source>Connection references non-existing zone(s): %1 - %2</source>
-        <translation>Odniesienie do połączenia zawiera nieistniejące strefy: %1 - %2</translation>
+        <translation>Połączenie odwołuje się do nieistniejących stref: %1 - %2</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="721"/>
@@ -4855,7 +4863,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="806"/>
         <source>Failed to open template</source>
-        <translation type="unfinished"></translation>
+        <translation>Nie udało się otworzyć szablonu</translation>
     </message>
     <message>
         <location filename="../templateeditor/templateeditor.cpp" line="820"/>
@@ -4998,7 +5006,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../inspector/townbuildingswidget.ui" line="53"/>
         <source>Build all</source>
-        <translation>Zbuduj wsyzstkie</translation>
+        <translation>Zbuduj wszystkie</translation>
     </message>
     <message>
         <location filename="../inspector/townbuildingswidget.ui" line="60"/>
@@ -5081,7 +5089,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../inspector/towneventdialog.ui" line="164"/>
         <source>affects neutral town</source>
-        <translation type="unfinished"></translation>
+        <translation>dotyczy miasta neutralnego</translation>
     </message>
     <message>
         <location filename="../inspector/towneventdialog.ui" line="173"/>
@@ -5237,7 +5245,7 @@ Strażnik: %3</translation>
         <location filename="../inspector/townspellswidget.ui" line="231"/>
         <location filename="../inspector/townspellswidget.ui" line="277"/>
         <source>Spell that may appear in mage guild</source>
-        <translation>Zaklecia, które mogą pojawić się w gildii magów</translation>
+        <translation>Zaklęcia, które mogą pojawić się w gildii magów</translation>
     </message>
     <message>
         <location filename="../inspector/townspellswidget.ui" line="100"/>
@@ -5246,7 +5254,7 @@ Strażnik: %3</translation>
         <location filename="../inspector/townspellswidget.ui" line="238"/>
         <location filename="../inspector/townspellswidget.ui" line="284"/>
         <source>Spell that must appear in mage guild</source>
-        <translation>Zaklecia, które muszą pojawić się w gildii magów</translation>
+        <translation>Zaklęcia, które muszą pojawić się w gildii magów</translation>
     </message>
     <message>
         <location filename="../inspector/townspellswidget.ui" line="122"/>
@@ -5362,27 +5370,27 @@ Strażnik: %3</translation>
     <message>
         <location filename="../templateeditor/entitiesselector.cpp" line="77"/>
         <source>Terrain Selector</source>
-        <translation>Selektor terenu</translation>
+        <translation type="vanished">Wybór terenu</translation>
     </message>
     <message>
         <location filename="../templateeditor/entitiesselector.cpp" line="81"/>
         <source>Spell Selector</source>
-        <translation>Selektor zaklęć</translation>
+        <translation type="vanished">Wybór zaklęć</translation>
     </message>
     <message>
         <location filename="../templateeditor/entitiesselector.cpp" line="85"/>
         <source>Artifact Selector</source>
-        <translation>Selektor artefaktów</translation>
+        <translation type="vanished">Wybór artefaktów</translation>
     </message>
     <message>
         <location filename="../templateeditor/entitiesselector.cpp" line="89"/>
         <source>Skill Selector</source>
-        <translation>Selektor umiejętności</translation>
+        <translation type="vanished">Wybór umiejętności</translation>
     </message>
     <message>
         <location filename="../templateeditor/entitiesselector.cpp" line="93"/>
         <source>Hero Type Selector</source>
-        <translation>Selektor typu bohatera</translation>
+        <translation type="vanished">Wybór typu bohatera</translation>
     </message>
 </context>
 <context>
@@ -5415,7 +5423,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="80"/>
         <source>No human players allowed to play this map</source>
-        <translation>Żaden gracz ludzki nie został dozwolony by rozegrać tą mapę</translation>
+        <translation>Żaden gracz ludzki nie został dozwolony, by rozegrać tę mapę</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="91"/>
@@ -5430,7 +5438,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="159"/>
         <source>Spell scroll %1 doesn&apos;t have instance assigned and must be removed</source>
-        <translation>Zaklęcie ze zwoju %1 nie posiada przypisanego obiektu i musi zostać usunięte</translation>
+        <translation>Zwój z zaklęciem %1 nie ma przypisanej instancji i musi zostać usunięty</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="165"/>
@@ -5458,12 +5466,12 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="100"/>
         <source>Ownable object %1 is UNFLAGGABLE but must have NEUTRAL or player owner</source>
-        <translation>Obiekt możliwy do przejęcia %1 jest NIEOZNACZALNY, ale musi mieć właściciela NEUTRALNEGO lub gracza</translation>
+        <translation>Obiekt z właścicielem %1 jest NIEFLAGOWALNY, a musi należeć do gracza lub być NEUTRALNY</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="118"/>
         <source>Hero %1 is placed in main town of player %2, which is set to generate hero at main town. Starting hero will not be generated</source>
-        <translation type="unfinished"></translation>
+        <translation>Bohater %1 stoi w głównym mieście gracza %2, które ma ustawione tworzenie bohatera na starcie. Bohater początkowy nie zostanie utworzony</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="132"/>
@@ -5839,7 +5847,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../windownewmap.ui" line="1012"/>
         <source>Custom seed</source>
-        <translation>Własny seed</translation>
+        <translation>Własne ziarno</translation>
     </message>
     <message>
         <location filename="../windownewmap.ui" line="1049"/>
@@ -5892,7 +5900,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mainwindow.cpp" line="180"/>
         <source>Filepath of the map to open.</source>
-        <translation>Lokalizacja pliku mapy do otworzenia.</translation>
+        <translation>Ścieżka mapy do otwarcia.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="183"/>
@@ -5902,7 +5910,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mainwindow.cpp" line="184"/>
         <source>From an extracted archive, it Splits TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 and Un44 into individual PNG&apos;s.</source>
-        <translation>Z wyodrębnionego archiwum, rozdzielenie TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 i Un44 do poszczególnych plików PNG.</translation>
+        <translation>Z wyodrębnionego archiwum rozdziela TwCrPort, CPRSMALL, FlagPort, ITPA, ITPt, Un32 i Un44 na pojedyncze pliki PNG.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="185"/>
@@ -5917,72 +5925,76 @@ Strażnik: %3</translation>
     <message>
         <location filename="../randommapcli.cpp" line="49"/>
         <source>Generate a random map and save it to &lt;file&gt; (no window).</source>
-        <translation type="unfinished"></translation>
+        <translation>Wygeneruj mapę losową i zapisz ją w &lt;file&gt; (bez okna).</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="50"/>
         <source>Random map template (id, name, or substring).</source>
-        <translation type="unfinished"></translation>
+        <translation>Szablon mapy losowej (identyfikator, nazwa lub jej fragment).</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="51"/>
         <source>Map width in tiles. Must be given together with --height.</source>
-        <translation type="unfinished"></translation>
+        <translation>Szerokość mapy w polach. Musi być podana razem z --height.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="52"/>
         <source>Map height in tiles. Must be given together with --width.</source>
-        <translation type="unfinished"></translation>
+        <translation>Wysokość mapy w polach. Musi być podana razem z --width.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="53"/>
         <source>Number of map levels.</source>
-        <translation type="unfinished"></translation>
+        <translation>Liczba poziomów mapy.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="54"/>
         <source>Human-or-CPU player count.</source>
-        <translation type="unfinished"></translation>
+        <translation>Liczba graczy (ludzie lub komputer).</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="55"/>
         <source>Computer-only player count.</source>
-        <translation type="unfinished"></translation>
+        <translation>Liczba graczy wyłącznie komputerowych.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="56"/>
         <source>Water content: random, none, normal, islands. Default: none, or the template&apos;s choice when it requires water.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ilość wody: random, none, normal, islands. Domyślnie: none albo wybór szablonu, gdy wymaga on wody.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="57"/>
         <source>Monster strength: random, weak, normal, strong.</source>
-        <translation type="unfinished"></translation>
+        <translation>Siła potworów: random, weak, normal, strong.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="58"/>
         <source>RNG seed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ziarno generatora liczb losowych.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="59"/>
         <source>Run the random map generator on one thread.</source>
-        <translation type="unfinished"></translation>
+        <translation>Uruchamia generator map losowych w jednym wątku.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="60"/>
         <source>Write whole-map ASCII dumps after the named generation stages (comma-separated). Unknown names are a warning.</source>
-        <translation type="unfinished"></translation>
+        <translation>Zapisuje zrzuty ASCII całej mapy po wskazanych etapach generowania (rozdzielonych przecinkami). Nieznane nazwy dają ostrzeżenie.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="61"/>
         <source>Set a logger domain to a level for this run (repeatable). Form: domain=level.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ustawia na czas uruchomienia poziom logowania domeny (można powtarzać). Format: domena=poziom.</translation>
     </message>
     <message>
         <location filename="../randommapcli.cpp" line="421"/>
         <source>Generate a random map without opening the editor window.</source>
-        <translation type="unfinished"></translation>
+        <translation>Generuje mapę losową bez otwierania okna edytora.</translation>
+    </message>
+    <message>
+        <source>Random map template pack (id, name, or substring).</source>
+        <translation>Paczka szablonów map losowych (identyfikator, nazwa lub jej fragment).</translation>
     </message>
 </context>
 <context>
