@@ -200,6 +200,45 @@ static BattleHex findAttackFromHex(const BattleInterface & owner, const CStack *
 	return BattleHex::INVALID;
 }
 
+static AttackPositionBonus positionBonusFrom(const BattleInterface & owner, const CStack * attacker, const CStack * defender, const BattleHex & attackFromHex)
+{
+	if(!attacker || !defender || !attackFromHex.isValid())
+		return {};
+
+	BattleAttackInfo attackInfo(attacker, defender, 0, false);
+	attackInfo.attackerPos = attackFromHex;
+	return owner.getBattle()->battleGetPositionBonus(attackInfo);
+}
+
+/// says that the target has taken the Defend action and how much defense that gave it, nothing otherwise
+static std::string defendingNote(const CStack * target)
+{
+	if(!target || !target->hasBonusOfType(BonusType::UNIT_DEFENDING))
+		return "";
+
+	const auto defense = target->getBonuses(Selector::typeSubtype(BonusType::PRIMARY_SKILL, BonusSubtypeID(PrimarySkill::DEFENSE)));
+	BonusList withoutDefend;
+	for(const auto & bonus : *defense)
+	{
+		// the Defend action is what adds defense that lasts until the stack's next turn
+		if(!(bonus->duration & BonusDuration::STACK_GETS_TURN) || bonus->source != BonusSource::OTHER)
+			withoutDefend.push_back(bonus);
+	}
+
+	MetaString text;
+	text.appendTextID("vcmi.battleWindow.positionBonus.defending");
+	text.replaceNumber(defense->totalValue() - withoutDefend.totalValue());
+	return text.toString();
+}
+
+static Cursor::Tint cursorTint(const AttackPositionBonus & bonus)
+{
+	if(bonus.backstabPercent != 0)
+		return bonus.flankingPercent != 0 ? Cursor::Tint::BACKSTAB_AND_FLANKING : Cursor::Tint::BACKSTAB;
+
+	return bonus.flankingPercent != 0 ? Cursor::Tint::FLANKING : Cursor::Tint::NONE;
+}
+
 BattleActionsController::BattleActionsController(BattleInterface & owner):
 	owner(owner),
 	selectedStack(nullptr),
@@ -523,9 +562,13 @@ void BattleActionsController::actionSetCursor(PossiblePlayerBattleAction action,
 
 			auto direction = owner.fieldController->selectAttackDirection(targetHex);
 
+			const auto * attacker = owner.stacksController->getActiveStack();
+			const bool allowLongWeapon = action.get() == PossiblePlayerBattleAction::LONG_WEAPON_ATTACK;
+			const auto bonus = positionBonusFrom(owner, attacker, getStackForHex(targetHex), findAttackFromHex(owner, attacker, targetHex, allowLongWeapon));
+
 			assert(sectorCursor.count(direction) > 0);
 			if (sectorCursor.count(direction))
-				ENGINE->cursor().set(sectorCursor.at(direction));
+				ENGINE->cursor().set(sectorCursor.at(direction), cursorTint(bonus));
 
 			return;
 		}
@@ -629,7 +672,14 @@ std::string BattleActionsController::actionGetStatusMessage(PossiblePlayerBattle
 				estimation.kills.min = std::min<int64_t>(estimation.kills.min, targetStack->getCount());
 				bool enemyMayBeKilled = estimation.kills.max == targetStack->getCount();
 
-				return formatMeleeAttack(estimation, targetStack->getName()) + "\n" + formatRetaliation(retaliation, enemyMayBeKilled);
+				MetaString bonusText;
+				owner.getBattle()->battleGetPositionBonus(attackInfo).addText(bonusText);
+
+				const std::string defending = defendingNote(targetStack);
+
+				// the console shows two lines, so these follow the retaliation estimate: what does not fit is cut from the end
+				return formatMeleeAttack(estimation, targetStack->getName()) + "\n" + formatRetaliation(retaliation, enemyMayBeKilled)
+					+ bonusText.toString() + (defending.empty() ? "" : " " + defending);
 			}
 
 		case PossiblePlayerBattleAction::SHOOT:
@@ -651,7 +701,9 @@ std::string BattleActionsController::actionGetStatusMessage(PossiblePlayerBattle
 			DamageEstimation estimation = owner.getBattle()->battleEstimateDamage(attackInfo, &retaliation);
 			estimation.kills.max = std::min<int64_t>(estimation.kills.max, targetStack->getCount());
 			estimation.kills.min = std::min<int64_t>(estimation.kills.min, targetStack->getCount());
-			return formatRangedAttack(estimation, targetStack->getName(), shooter->shots.available());
+			const std::string shot = formatRangedAttack(estimation, targetStack->getName(), shooter->shots.available());
+			const std::string defending = defendingNote(targetStack);
+			return defending.empty() ? shot : shot + "\n" + defending;
 		}
 
 		case PossiblePlayerBattleAction::AIMED_SPELL_CREATURE:

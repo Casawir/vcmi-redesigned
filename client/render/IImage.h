@@ -105,6 +105,9 @@ public:
 
 	virtual void setAlpha(uint8_t value) = 0;
 
+	//multiplies the colours of the image body while drawing, also for upscaled images that have no palette
+	virtual void setColorMultiplier(const ColorRGBA & color) = 0;
+
 	virtual void setOverlayColor(const ColorRGBA & color) = 0;
 	virtual void setEffectColor(const ColorRGBA & color) = 0;
 

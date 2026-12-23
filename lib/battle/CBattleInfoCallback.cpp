@@ -2002,6 +2002,73 @@ bool CBattleInfoCallback::isToReverse(const battle::Unit * attacker, const battl
 	return true;
 }
 
+AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAttackInfo & info) const
+{
+	AttackPositionBonus bonus;
+	RETURN_IF_NOT_BATTLE(bonus);
+
+	const auto attackerOwner = battleGetOwner(info.attacker);
+
+	if(info.shooting || info.retaliation || battleGetOwner(info.defender) == attackerOwner)
+		return bonus;
+
+	const BattleHex attackerHex = info.attackerPos.isValid() ? info.attackerPos : info.attacker->getPosition();
+	// defenderPos may name either hex of a two-hex defender, only some other hex means that it is assumed to have moved
+	BattleHex defenderHex = info.defender->getPosition();
+	if(info.defenderPos.isValid() && !info.defender->getHexes().contains(info.defenderPos))
+		defenderHex = info.defenderPos;
+
+	if(!attackerHex.isValid() || !defenderHex.isValid()) // turrets stand outside of the battlefield
+		return bonus;
+
+	const auto & defenderHexes = info.defender->getHexes(defenderHex);
+	const auto isNextToDefender = [&defenderHexes](const BattleHexArray & hexes)
+	{
+		for(const auto & from : defenderHexes)
+			for(const auto & to : hexes)
+				if(BattleHex::mutualPosition(from, to) != BattleHex::NONE)
+					return true;
+		return false;
+	};
+
+	const auto & attackerHexes = info.attacker->getHexes(attackerHex);
+	if(!isNextToDefender(attackerHexes)) // long weapon or breath attack from a distance
+		return bonus;
+
+	// the back of a unit is what the other side would call its front
+	const BattleSide backSide = otherSide(info.defender->unitSide());
+	bool fromBehind = true;
+	for(const auto & from : defenderHexes)
+		for(const auto & to : attackerHexes)
+			if(BattleHex::mutualPosition(from, to) != BattleHex::NONE)
+				fromBehind = fromBehind && isHexInFront(from, to, backSide);
+
+	if(fromBehind)
+		bonus.backstabPercent = AttackPositionBonus::BACKSTAB_PERCENT;
+
+	const auto flankers = battleGetUnitsIf([&](const battle::Unit * unit)
+	{
+		return unit->alive()
+			&& unit->unitId() != info.attacker->unitId()
+			&& unit->unitId() != info.defender->unitId()
+			&& unit->getPosition().isValid()
+			&& !unit->hasBonusOfType(BonusType::SIEGE_WEAPON)
+			&& battleGetOwner(unit) == attackerOwner
+			&& isNextToDefender(unit->getHexes());
+	});
+
+	bonus.flankingPercent = std::min<int>(flankers.size() * AttackPositionBonus::FLANKING_PERCENT_PER_UNIT, AttackPositionBonus::FLANKING_PERCENT_MAX);
+
+	if(info.defender->hasBonusOfType(BonusType::UNIT_DEFENDING))
+	{
+		const int kept = 100 - AttackPositionBonus::DEFENDING_REDUCTION_PERCENT;
+		bonus.backstabPercent = bonus.backstabPercent * kept / 100;
+		bonus.flankingPercent = bonus.flankingPercent * kept / 100;
+	}
+
+	return bonus;
+}
+
 ReachabilityInfo::TDistances CBattleInfoCallback::battleGetDistances(const battle::Unit * unit, const BattleHex & assumedPosition) const
 {
 	ReachabilityInfo::TDistances ret;

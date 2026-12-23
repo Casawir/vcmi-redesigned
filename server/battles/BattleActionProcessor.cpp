@@ -1144,6 +1144,15 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 
 	attackerState->afterAttack(ranged, counter);
 
+	// read before the attack is applied, while the primary target is still alive and in place; used by the battle log
+	AttackPositionBonus positionBonus;
+	if(defender)
+	{
+		BattleAttackInfo bai(attacker, defender, 0, ranged);
+		bai.retaliation = counter;
+		positionBonus = battle.battleGetPositionBonus(bai);
+	}
+
 	{
 		UnitChanges info(attackerState->unitId(), UnitChanges::EOperation::RESET_STATE);
 		attackerState->save(info.data);
@@ -1168,6 +1177,7 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 		}
 
 		addGenericDamageLog(blm, attackerState, totalDamage);
+		positionBonus.addText(blm.lines.back());
 
 		if(defender)
 			addGenericKilledLog(blm, defender, totalKills, multipleTargets);
@@ -1569,6 +1579,7 @@ void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battl
 		bai.doubleDamage = bat.ballistaDoubleDmg();
 		bai.luckyStrike  = bat.lucky();
 		bai.unluckyStrike  = bat.unlucky();
+		bai.retaliation = bat.counter();
 
 		auto range = battle.calculateDmgRange(bai);
 		bsa.damageAmount = battle.getBattle()->getActualDamage(range.damage, attackerState->getCount(), gameHandler->getRandomGenerator());

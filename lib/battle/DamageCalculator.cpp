@@ -285,6 +285,11 @@ double DamageCalculator::getAttackFromBackFactor() const
 	return 0;
 }
 
+double DamageCalculator::getAttackPositionFactor() const
+{
+	return callback.battleGetPositionBonus(info).totalPercent() / 100.0;
+}
+
 double DamageCalculator::getAttackHateCreatureFactor() const
 {
 	//assume that unit have only few HATE features and cache them all
@@ -486,6 +491,7 @@ std::vector<double> DamageCalculator::getAttackFactors() const
 		getAttackLuckFactor(),
 		getAttackJoustingFactor(),
 		getAttackFromBackFactor(),
+		getAttackPositionFactor(),
 		getAttackDeathBlowFactor(),
 		getAttackDoubleDamageFactor(),
 		getAttackHateCreatureFactor(),

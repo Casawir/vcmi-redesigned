@@ -1032,3 +1032,140 @@ TEST_F(BattleMatchOwnerTest, hypnotizedToHypnotizedEnemy)
 	EXPECT_TRUE(subject.battleMatchOwner(&unit1, &unit2, boost::logic::indeterminate));
 	EXPECT_FALSE(subject.battleMatchOwner(&unit1, &unit2, false));
 }
+
+class PositionBonusTest : public AttackableHexesTest
+{
+public:
+	const BattleHex center = BattleHex(8, 5);
+
+	UnitFake & addUnit(BattleHex hex, BattleSide side)
+	{
+		UnitFake & unit = addRegularMelee(hex, side);
+		EXPECT_CALL(unit, unitId()).WillRepeatedly(Return(unitsFake.allUnits.size()));
+		unit.expectAnyBonusSystemCall();
+		return unit;
+	}
+
+	void start()
+	{
+		startBattle();
+		redirectUnitsToFake();
+		EXPECT_CALL(battleMock, getSidePlayer(BattleSide::ATTACKER)).WillRepeatedly(Return(PlayerColor(0)));
+		EXPECT_CALL(battleMock, getSidePlayer(BattleSide::DEFENDER)).WillRepeatedly(Return(PlayerColor(1)));
+	}
+
+	AttackPositionBonus bonusOf(const UnitFake & attacker, const UnitFake & defender)
+	{
+		return subject.battleGetPositionBonus(BattleAttackInfo(&attacker, &defender, 0, false));
+	}
+};
+
+TEST_F(PositionBonusTest, backstabComesFromTheSideTheDefenderCameFrom)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	start();
+
+	for(auto direction : {BattleHex::RIGHT, BattleHex::TOP_RIGHT, BattleHex::BOTTOM_RIGHT})
+	{
+		UnitFake & attacker = addUnit(center.cloneInDirection(direction), BattleSide::ATTACKER);
+		EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, 25) << direction;
+		unitsFake.allUnits.pop_back();
+	}
+
+	for(auto direction : {BattleHex::LEFT, BattleHex::TOP_LEFT, BattleHex::BOTTOM_LEFT})
+	{
+		UnitFake & attacker = addUnit(center.cloneInDirection(direction), BattleSide::ATTACKER);
+		EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, 0) << direction;
+		unitsFake.allUnits.pop_back();
+	}
+}
+
+TEST_F(PositionBonusTest, backOfAnAttackingSideUnitIsOnTheLeft)
+{
+	UnitFake & defender = addUnit(center, BattleSide::ATTACKER);
+	UnitFake & behind = addUnit(center.cloneInDirection(BattleHex::LEFT), BattleSide::DEFENDER);
+	start();
+
+	EXPECT_EQ(bonusOf(behind, defender).backstabPercent, 25);
+}
+
+TEST_F(PositionBonusTest, twoHexDefenderIsNotBackstabbedFromItsFlank)
+{
+	// an attacking side unit faces right, so its second hex is on the left of its head
+	UnitFake & defender = addUnit(center, BattleSide::ATTACKER);
+	defender.makeDoubleWide();
+	const BattleHex tail = center.cloneInDirection(BattleHex::LEFT);
+
+	UnitFake & behind = addUnit(tail.cloneInDirection(BattleHex::LEFT), BattleSide::DEFENDER);
+	start();
+	EXPECT_EQ(bonusOf(behind, defender).backstabPercent, 25);
+
+	// touches both halves: behind the head, but in front of the second hex
+	UnitFake & above = addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::DEFENDER);
+	EXPECT_EQ(bonusOf(above, defender).backstabPercent, 0);
+}
+
+TEST_F(PositionBonusTest, flankingCountsOtherAlliesNextToTheTargetUpToTheLimit)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::LEFT), BattleSide::ATTACKER);
+	start();
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 0);
+
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 10);
+
+	// neither an enemy of the attacker, nor a war machine, nor a stack two hexes away counts
+	addUnit(center.cloneInDirection(BattleHex::TOP_RIGHT), BattleSide::DEFENDER);
+	addUnit(center.cloneInDirection(BattleHex::BOTTOM_LEFT), BattleSide::ATTACKER).makeWarMachine();
+	addUnit(center.cloneInDirection(BattleHex::LEFT).cloneInDirection(BattleHex::LEFT), BattleSide::ATTACKER);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 10);
+
+	addUnit(center.cloneInDirection(BattleHex::BOTTOM_RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 30);
+}
+
+TEST_F(PositionBonusTest, noBonusForShotsRetaliationsOrAttacksFromADistance)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	UnitFake & distant = addUnit(center.cloneInDirection(BattleHex::RIGHT).cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	start();
+
+	EXPECT_EQ(bonusOf(attacker, defender).totalPercent(), 35);
+	EXPECT_EQ(subject.battleGetPositionBonus(BattleAttackInfo(&attacker, &defender, 0, true)).totalPercent(), 0);
+	EXPECT_EQ(subject.battleGetPositionBonus(BattleAttackInfo(&defender, &attacker, 0, false).reverse()).totalPercent(), 0);
+	EXPECT_EQ(bonusOf(distant, defender).totalPercent(), 0);
+}
+
+TEST_F(PositionBonusTest, defendingTargetKeepsOnlyHalfOfEachBonus)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	defender.addCreatureAbility(BonusType::UNIT_DEFENDING);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	start();
+
+	EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, 12);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 5);
+}
+
+TEST_F(PositionBonusTest, damageGrowsByTheBonus)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::LEFT), BattleSide::ATTACKER);
+	for(auto subtype : {BonusCustomSubtype::creatureDamageMin, BonusCustomSubtype::creatureDamageMax})
+		attacker.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_DAMAGE, BonusSource::CREATURE_ABILITY, 10, BonusSourceID(), subtype));
+	EXPECT_CALL(attacker, getCount()).WillRepeatedly(Return(10));
+	EXPECT_CALL(defender, getFirstHPleft()).WillRepeatedly(Return(1000));
+	start();
+
+	const BattleAttackInfo fromTheFront(&attacker, &defender, 0, false);
+	EXPECT_EQ(subject.calculateDmgRange(fromTheFront).damage.max, 100);
+
+	BattleAttackInfo fromBehind = fromTheFront;
+	fromBehind.attackerPos = center.cloneInDirection(BattleHex::RIGHT);
+	EXPECT_EQ(subject.calculateDmgRange(fromBehind).damage.max, 125);
+}

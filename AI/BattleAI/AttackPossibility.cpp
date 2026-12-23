@@ -443,7 +443,9 @@ AttackPossibility AttackPossibility::evaluate(
 						}
 						else
 						{
-							auto retaliationCollateral = state->battleEstimateDamage(defender, retaliated, 0);
+							BattleAttackInfo collateral(defender, retaliated, 0, state->battleCanShoot(defender, retaliated->getPosition()));
+							collateral.retaliation = true;
+							auto retaliationCollateral = state->battleEstimateDamage(collateral);
 							int64_t damageReceived = averageDmg(retaliationCollateral.damage);
 
 							vstd::amin(damageReceived, retaliated->getAvailableHealth());

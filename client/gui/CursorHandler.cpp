@@ -20,8 +20,24 @@
 #include "../render/IScreenHandler.h"
 #include "../render/IRenderHandler.h"
 
+#include "../../lib/Color.h"
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/json/JsonUtils.h"
+
+static ColorRGBA tintColor(Cursor::Tint tint)
+{
+	switch(tint)
+	{
+		case Cursor::Tint::FLANKING:
+			return ColorRGBA(255, 210, 40);
+		case Cursor::Tint::BACKSTAB:
+			return ColorRGBA(255, 60, 50);
+		case Cursor::Tint::BACKSTAB_AND_FLANKING:
+			return ColorRGBA(200, 80, 255);
+		default:
+			return ColorRGBA(255, 255, 255);
+	}
+}
 
 std::unique_ptr<ICursor> CursorHandler::createCursor()
 {
@@ -73,12 +89,18 @@ void CursorHandler::init()
 
 void CursorHandler::set(const std::string & index)
 {
+	set(index, Cursor::Tint::NONE);
+}
+
+void CursorHandler::set(const std::string & index, Cursor::Tint tint)
+{
 	assert(dndObject == nullptr);
 
-	if (index == currentCursorID)
+	if (index == currentCursorID && tint == currentTint)
 		return;
 
 	currentCursorID = index;
+	currentTint = tint;
 	currentCursorIndex = 0;
 	frameTime = 0;
 	for (size_t i = 0; i < cursors.size(); ++i)
@@ -94,13 +116,14 @@ void CursorHandler::set(const std::string & index)
 
 	if (currentCursor.image.empty())
 	{
-		if (!loadedAnimations.count(currentCursor.animation))
-			loadedAnimations[currentCursor.animation] = ENGINE->renderHandler().loadAnimation(currentCursor.animation, EImageBlitMode::COLORKEY);
+		auto & animation = loadedAnimations[{currentCursor.animation, tint}];
+		if (!animation)
+			animation = ENGINE->renderHandler().loadAnimation(currentCursor.animation, EImageBlitMode::COLORKEY);
 
 		if (currentCursor.isAnimated)
-			cursorImage = loadedAnimations[currentCursor.animation]->getImage(0);
+			cursorImage = animation->getImage(0);
 		else
-			cursorImage = loadedAnimations[currentCursor.animation]->getImage(currentCursor.animationFrameIndex);
+			cursorImage = animation->getImage(currentCursor.animationFrameIndex);
 	}
 	else
 	{
@@ -109,6 +132,8 @@ void CursorHandler::set(const std::string & index)
 		cursorImage = loadedImages[currentCursor.image];
 	}
 
+	// cursors given as an image file are not loaded per tint, so this has to be set on every change
+	cursorImage->setColorMultiplier(tintColor(tint));
 	cursor->setImage(getCurrentImage(), getPivotOffset());
 }
 
@@ -164,7 +189,7 @@ void CursorHandler::set(Cursor::Map index)
 	set(mapCursorNames.at(static_cast<int>(index)));
 }
 
-void CursorHandler::set(Cursor::Combat index)
+void CursorHandler::set(Cursor::Combat index, Cursor::Tint tint)
 {
 	constexpr std::array combatCursorNames =
 	{
@@ -190,7 +215,7 @@ void CursorHandler::set(Cursor::Combat index)
 		"combatTeleport"
 	};
 
-	set(combatCursorNames.at(static_cast<int>(index)));
+	set(combatCursorNames.at(static_cast<int>(index)), tint);
 }
 
 void CursorHandler::set(Cursor::Spellcast index)
@@ -242,7 +267,7 @@ void CursorHandler::updateAnimatedCursor()
 	frameTime += ENGINE->framerate().getElapsedMilliseconds() / 1000.f;
 	int32_t newFrame = currentFrame;
 	const auto & animationName = cursors.at(currentCursorIndex).animation;
-	const auto & animation = loadedAnimations.at(animationName);
+	const auto & animation = loadedAnimations.at({animationName, currentTint});
 
 	while (frameTime >= frameDisplayDuration)
 	{
@@ -255,6 +280,7 @@ void CursorHandler::updateAnimatedCursor()
 
 	currentFrame = newFrame;
 	cursorImage = animation->getImage(currentFrame);
+	cursorImage->setColorMultiplier(tintColor(currentTint));
 	cursor->setImage(getCurrentImage(), getPivotOffset());
 }
 
