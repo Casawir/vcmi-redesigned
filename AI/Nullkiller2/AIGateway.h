@@ -192,6 +192,8 @@ public:
 	void giveArmyAndArtifacts(const CGHeroInstance * receiver, const CGHeroInstance * giver);
 
 	void moveCreaturesToHero(const CGTownInstance * t);
+	/// Buys the war machines sold in the town the hero is visiting
+	void buyWarMachines(const CGHeroInstance * hero);
 	void performObjectInteraction(const CGObjectInstance * obj, HeroPtr heroPtr);
 	bool makePossibleUpgrades(const CArmedInstance * obj);
 

@@ -45,6 +45,12 @@
 namespace NK2AI
 {
 
+namespace
+{
+// left for recruiting and building after a war machine is paid for
+constexpr int GOLD_KEPT_WHEN_BUYING_WAR_MACHINES = 5000;
+}
+
 AIGateway::AIGateway()
 	:status(this)
 {
@@ -969,17 +975,49 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 			if(!heroPtr->getVisitedTown()->getGarrisonHero() || !nullkiller->isHeroLocked(heroPtr->getVisitedTown()->getGarrisonHero()))
 				moveCreaturesToHero(heroPtr->getVisitedTown());
 
-			if(nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN && !heroPtr->hasSpellbook()
-				&& nullkiller->getFreeGold() >= GameConstants::SPELLBOOK_GOLD_COST)
+			if(nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN)
 			{
-				if(heroPtr->getVisitedTown()->hasBuilt(BuildingID::MAGES_GUILD_1))
+				if(!heroPtr->hasSpellbook()
+					&& nullkiller->getFreeGold() >= GameConstants::SPELLBOOK_GOLD_COST
+					&& heroPtr->getVisitedTown()->hasBuilt(BuildingID::MAGES_GUILD_1))
+				{
 					cc->buyArtifact(heroPtr.get(), ArtifactID::SPELLBOOK);
+				}
+
+				buyWarMachines(heroPtr.get());
 			}
 		}
 		break;
 	case Obj::HILL_FORT:
 		makePossibleUpgrades(heroPtr.get());
 		break;
+	}
+}
+
+void AIGateway::buyWarMachines(const CGHeroInstance * hero)
+{
+	const auto * town = hero->getVisitedTown();
+	const bool hasShooters = std::ranges::any_of(hero->Slots(), [](const auto & slot)
+	{
+		return slot.second->hasBonusOfType(BonusType::SHOOTER);
+	});
+
+	for(const auto & building : town->getBuildings())
+	{
+		const auto warMachine = town->getWarMachineInBuilding(building);
+
+		if(!warMachine.hasValue() || !hero->canRecruitWarMachine(warMachine))
+			continue;
+
+		// the server destroys the war machine of another kind in that slot, e.g. one added by a mod
+		if(hero->getReplacedWarMachine(warMachine).hasValue())
+			continue;
+
+		if(warMachine == ArtifactID::AMMO_CART && !hasShooters)
+			continue;
+
+		if(nullkiller->getFreeGold() >= warMachine.toArtifact()->getPrice() + GOLD_KEPT_WHEN_BUYING_WAR_MACHINES)
+			cc->buyArtifact(hero, warMachine);
 	}
 }
 
