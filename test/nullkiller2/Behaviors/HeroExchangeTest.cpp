@@ -81,9 +81,15 @@ protected:
 
 		SetHeroesInTown setHeroes;
 		setHeroes.tid = town->id;
-		setHeroes.visiting = visiting.id;
+		setHeroes.visiting = ObjectInstanceID::NONE;
 		setHeroes.garrison = garrisoned.id;
 		gameState()->apply(setHeroes);
+
+		HeroVisitCastle visit;
+		visit.startVisit = true;
+		visit.tid = town->id;
+		visit.hid = visiting.id;
+		gameState()->apply(visit);
 	}
 
 	/// Plans and runs the delivery of the gather army behavior to the strong hero
