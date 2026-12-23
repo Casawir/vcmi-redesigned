@@ -190,6 +190,38 @@ TEST_F(BattleEvaluatorTest, DoubleAttackReceivesOnlyOneRetaliation)
 	EXPECT_EQ(attack.attackerState->getAvailableHealth(), crusaders->getAvailableHealth() - retaliationDamage);
 }
 
+TEST_F(BattleEvaluatorTest, AttacksFightingCreaturesInsteadOfAmmoCart)
+{
+	addStack(BattleSide::ATTACKER, creatureByName("core:ammoCart"), BattleHex(9, 5), 1);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	BattleAction action = evaluator.selectStackAction(ours);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+	EXPECT_EQ(action.target[1].hexValue, enemy->getPosition());
+}
+
+TEST_F(BattleEvaluatorTest, AttacksFightingCreaturesInsteadOfBallista)
+{
+	addStack(BattleSide::ATTACKER, creatureByName("core:ballista"), BattleHex(7, 5), 1);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	BattleAction action = evaluator.selectStackAction(ours);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+	EXPECT_EQ(action.target[1].hexValue, enemy->getPosition());
+}
+
 /// Drives the whole hero-spell decision of BattleAI and reports what it chose to cast. Spells are
 /// the one part of the AI that is blind to plain damage numbers, so a scenario grants exactly one
 /// spell and asks whether the AI found it worth casting at all.
