@@ -1296,6 +1296,31 @@ Uwaga: po dodaniu, poziomy nie będą mogły zostać usunięte.</translation>
         <source>Select Entities</source>
         <translation>Wybierz obiekty</translation>
     </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="77"/>
+        <source>Terrain Selector</source>
+        <translation>Wybór terenu</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="81"/>
+        <source>Spell Selector</source>
+        <translation>Wybór zaklęć</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="85"/>
+        <source>Artifact Selector</source>
+        <translation>Wybór artefaktów</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="89"/>
+        <source>Skill Selector</source>
+        <translation>Wybór umiejętności</translation>
+    </message>
+    <message>
+        <location filename="../templateeditor/entitiesselector.cpp" line="93"/>
+        <source>Hero Type Selector</source>
+        <translation>Wybór typu bohatera</translation>
+    </message>
 </context>
 <context>
     <name>EventSettings</name>
