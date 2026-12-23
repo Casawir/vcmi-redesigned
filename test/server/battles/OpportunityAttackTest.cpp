@@ -84,6 +84,18 @@ TEST_F(OpportunityAttackTest, teleportingUnitLeavesFreely)
 	EXPECT_TRUE(striker->ableToRetaliate());
 }
 
+TEST_F(OpportunityAttackTest, unitImmuneToOpportunityAttacksLeavesFreely)
+{
+	auto * walker = mover("core:pikeman", 100);
+	auto * striker = enemy(1);
+	walker->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::OPPORTUNITY_ATTACK_IMMUNITY, BonusSource::OTHER, 0, BonusSourceID()));
+
+	ASSERT_TRUE(move(walker, BattleHex(away, row)));
+
+	EXPECT_EQ(walker->getCount(), 100);
+	EXPECT_TRUE(striker->ableToRetaliate());
+}
+
 TEST_F(OpportunityAttackTest, enemyWithNoRetaliationLeftDoesNotStrike)
 {
 	auto * walker = mover("core:pikeman", 100);

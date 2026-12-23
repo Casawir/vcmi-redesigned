@@ -1889,7 +1889,8 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 
 	const auto attackerOwner = battleGetOwner(info.attacker);
 
-	if(info.shooting || info.retaliation || battleGetOwner(info.defender) == attackerOwner)
+	if(info.shooting || info.retaliation || battleGetOwner(info.defender) == attackerOwner
+		|| info.defender->hasBonusOfType(BonusType::FLANKING_IMMUNITY))
 		return bonus;
 
 	const BattleHex attackerHex = info.attackerPos.isValid() ? info.attackerPos : info.attacker->getPosition();
@@ -1946,7 +1947,8 @@ battle::Units CBattleInfoCallback::battleGetOpportunityAttackers(const battle::U
 
 	// a teleporting unit is never within reach on its way out, and a tactics move happens before the fight
 	if(battleGetTacticDist() > 0 || !destination.isValid() || destination == mover->getPosition()
-		|| mover->hasBonusOfType(BonusType::FLYING, BonusCustomSubtype::movementTeleporting))
+		|| mover->hasBonusOfType(BonusType::FLYING, BonusCustomSubtype::movementTeleporting)
+		|| mover->hasBonusOfType(BonusType::OPPORTUNITY_ATTACK_IMMUNITY))
 		return {};
 
 	// the same attackers that get no retaliation from this unit get no free strike either

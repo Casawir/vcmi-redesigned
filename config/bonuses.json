@@ -220,6 +220,11 @@
 		"blockDescriptionPropagation": true
 	},
 
+	"FLANKING_IMMUNITY":
+	{
+		"graphics" : { "icon" : "vcmi/bonusIcons/flankingImmunity" }
+	},
+
 	"HATE":
 	{
 	},
@@ -440,6 +445,11 @@
 	"RESOURCES_TOWN_MULTIPLYING_BOOST":
 	{
 		"blockDescriptionPropagation": true
+	},
+
+	"OPPORTUNITY_ATTACK_IMMUNITY":
+	{
+		"graphics" : { "icon" : "vcmi/bonusIcons/opportunityAttackImmunity" }
 	},
 
 	"RETURN_AFTER_STRIKE":

@@ -1485,3 +1485,11 @@ Enforce the "week of" to a special creature. If this bonus is existing multiple 
 ### GRANTS_SPELLBOOK
 
 When this bonus is present on a worn artifact, the artifact grants a Spell Book to its hero if the hero does not already have one. Has no effect while the artifact is in the backpack.
+
+### OPPORTUNITY_ATTACK_IMMUNITY
+
+Enemies get no opportunity attack when the affected unit walks or flies away from them.
+
+### FLANKING_IMMUNITY
+
+Attacks on the affected unit get no backstab bonus and no flanking bonus.

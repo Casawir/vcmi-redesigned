@@ -1233,6 +1233,17 @@ TEST_F(PositionBonusTest, noBonusForShotsRetaliationsOrAttacksFromADistance)
 	EXPECT_EQ(bonusOf(distant, defender).totalPercent(), 0);
 }
 
+TEST_F(PositionBonusTest, targetImmuneToFlankingGivesNoBonus)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	defender.addCreatureAbility(BonusType::FLANKING_IMMUNITY);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	start();
+
+	EXPECT_EQ(bonusOf(attacker, defender).totalPercent(), 0);
+}
+
 TEST_F(PositionBonusTest, defendingTargetKeepsOnlyHalfOfEachBonus)
 {
 	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);

@@ -214,6 +214,8 @@ class JsonNode;
 	BONUS_NAME(BLOCK_CREATURE_MAGIC) /*blocks casting of magical spells and abilities by creatures, eg. Cursed Ground*/ \
 	BONUS_NAME(BLOCK_NATIVE_TERRAIN_BONUS) /*blocks bonuses of native terrain for creatures, eg. Cursed Ground*/ \
 	BONUS_NAME(GRANTS_SPELLBOOK) /*equipped artifact grants a Spell Book if hero does not already have one*/\
+	BONUS_NAME(OPPORTUNITY_ATTACK_IMMUNITY) /*enemies get no free strike when this unit moves away from them*/\
+	BONUS_NAME(FLANKING_IMMUNITY) /*attacks on this unit get no flanking and no backstab bonus*/\
 
 	/* end of list */
 
