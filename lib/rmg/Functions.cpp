@@ -559,6 +559,42 @@ bool canJoinTreasurePile(const ObjectInfo & candidate, const std::vector<ObjectI
 	});
 }
 
+bool repeatsBuilding(const ObjectInfo & candidate, const std::vector<ObjectInfo *> & pile)
+{
+	const auto id = candidate.getCompoundID();
+	const bool drawn = std::ranges::any_of(pile, [&id](const ObjectInfo * existing)
+	{
+		return existing->getCompoundID() == id;
+	});
+	return drawn && !LIBRARY->objtypeh->getHandlerFor(id).isRemovable();
+}
+
+bool isReachableInPile(const rmg::Object & pile, const rmg::Object::Instance & member)
+{
+	const auto touches = [&member](const rmg::Object::Instance * other)
+	{
+		return other->getAccessibleArea().contains(member.getVisitablePosition())
+			&& member.getAccessibleArea().contains(other->getVisitablePosition());
+	};
+
+	std::vector<const rmg::Object::Instance *> others;
+	std::vector<const rmg::Object::Instance *> walkable;
+	for(const auto * other : pile.instances())
+	{
+		if(other == &member)
+			continue;
+		others.push_back(other);
+		if(other->isWalkable())
+			walkable.push_back(other);
+	}
+
+	//With nothing to walk on yet, the new member has to be the way to all the others
+	if(walkable.empty())
+		return others.empty() || (member.isWalkable() && std::ranges::all_of(others, touches));
+
+	return std::ranges::any_of(walkable, touches);
+}
+
 std::shared_ptr<CGObjectInstance> createSpellScroll(RmgMap & map, SpellID spell)
 {
 	const auto & factory = LIBRARY->objtypeh->getHandlerFor(Obj::SPELL_SCROLL, 0);

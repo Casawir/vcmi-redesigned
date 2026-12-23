@@ -524,34 +524,23 @@ rmg::Object TreasurePlacer::constructTreasurePile(const std::vector<ObjectInfo*>
 	for(const auto & oi : treasureInfos)
 	{
 		auto blockedArea = rmgObject.getArea();
-		auto entrableArea = rmgObject.getEntrableArea();
-		auto accessibleArea = rmgObject.getAccessibleArea();
-		
+		auto visitableCandidates = rmgObject.getWalkInArea();
+
 		if(rmgObject.instances().empty())
 		{
 			rmgObject.setValue(0);
-			accessibleArea.add(int3());
+			visitableCandidates.add(int3());
 		}
-		
+
 		auto object = generateTreasureObject(*oi);
 		if(!object)
 			continue;
-
-		//Put object in accessible area next to entrable area (excluding blockvis tiles)
-		if (!entrableArea.empty())
-		{
-			auto entrableBorder = entrableArea.getBorderOutside();
-			accessibleArea.erase_if([&](const int3 & tile)
-			{
-				return !entrableBorder.count(tile);
-			});
-		}
 
 		auto & instance = rmgObject.addInstance(object);
 		rmgObject.setValue(rmgObject.getValue() + oi->value);
 		instance.onCleared = oi->destroyObject;
 
-		if(!positionPileInstance(rmgObject, instance, std::move(accessibleArea), blockedArea))
+		if(!positionPileInstance(rmgObject, instance, std::move(visitableCandidates), blockedArea))
 		{
 			//fail - fallback
 			rmgObject.clear();
@@ -590,26 +579,28 @@ std::shared_ptr<CGObjectInstance> TreasurePlacer::generateTreasureObject(const O
 	return object;
 }
 
-bool TreasurePlacer::positionPileInstance(rmg::Object & pile, rmg::Object::Instance & instance, rmg::Area accessibleArea, const rmg::Area & blockedArea)
+bool TreasurePlacer::positionPileInstance(rmg::Object & pile, rmg::Object::Instance & instance, rmg::Area visitableCandidates, const rmg::Area & blockedArea)
 {
-	while(!accessibleArea.empty())
+	// Free tiles of a pile are later covered by obstacles or walled off by its guard,
+	// so each member has to be reached from the visitable tile of another one
+	while(!visitableCandidates.empty())
 	{
-		int3 nextPos = *RandomGeneratorUtil::nextItem(accessibleArea.getTilesVector(), zone.getRand());
-		instance.setPosition(nextPos - pile.getPosition());
-		
-		auto instanceAccessibleArea = instance.getAccessibleArea();
-		if(instance.getBlockedArea().getTilesVector().size() == 1 && instance.object().isVisitableFromTop() && !instance.object().isBlockedVisitable())
-			instanceAccessibleArea.add(instance.getVisitablePosition());
-		
+		int3 nextPos = *RandomGeneratorUtil::nextItem(visitableCandidates.getTilesVector(), zone.getRand());
+
 		//Do not clean up after first object
 		if(pile.instances().size() == 1)
+		{
+			instance.setPosition(nextPos - pile.getPosition());
 			return true;
+		}
 
-		if(!blockedArea.overlap(instance.getBlockedArea()) && accessibleArea.overlap(instanceAccessibleArea))
+		instance.setPosition(nextPos - pile.getPosition() + instance.object().getVisitableOffset());
+
+		if(isReachableInPile(pile, instance) && !blockedArea.overlap(instance.getBlockedArea()))
 			return true;
 
 		//fail - new position
-		accessibleArea.erase(nextPos);
+		visitableCandidates.erase(nextPos);
 	}
 	return false;
 }
@@ -636,7 +627,7 @@ ObjectInfo * TreasurePlacer::getRandomObject(ui32 desiredValue, ui32 currentValu
 		if(!isVisitableFromTop(oi.templates) && !allowLargeObjects)
 			continue;
 
-		if(!canJoinTreasurePile(oi, pile))
+		if(!canJoinTreasurePile(oi, pile) || repeatsBuilding(oi, pile))
 			continue;
 
 		if(oi.value >= minValue && oi.maxPerZone > 0)
@@ -673,7 +664,7 @@ float TreasurePlacer::guardedPileWeight(const ObjectManager & manager, const rmg
 	}
 
 	float bestDistance = manager.placementDistance(pile, minDistance, roads);
-	if (bestDistance < 0)
+	if (bestDistance < 0 || !manager.keepsBuildingDistance(pile))
 		return -1.f;
 
 	// Add huge penalty for objects hiding roads
@@ -712,7 +703,11 @@ bool TreasurePlacer::placePile(ObjectManager & manager, rmg::Object & pile, floa
 		}
 		else
 		{
-			path = manager.placeAndConnectObject(searchArea, pile, minDistance, {.optimizer = ObjectManager::OptimizeType::DISTANCE, .stopDistance = minDistance, .filter = searchFilter});
+			auto weight = [&manager, &pile, minDistance](const int3 &)
+			{
+				return manager.keepsBuildingDistance(pile) ? manager.placementWeight(pile, minDistance) : -1.f;
+			};
+			path = manager.placeAndConnectObject(searchArea, pile, weight, {.optimizer = ObjectManager::OptimizeType::DISTANCE, .stopDistance = minDistance, .filter = searchFilter});
 		}
 	}
 

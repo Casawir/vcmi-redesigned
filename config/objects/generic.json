@@ -246,6 +246,8 @@
 		"index" :92,
 		"handler" : "siren",
 		"base" : {
+			// CGSirens::initObj sets it too, after the random map generator has placed the object
+			"blockVisit" : true,
 			"sounds" : {
 				"ambient" : ["LOOPSIRE"],
 				"visit" : ["DANGER"]

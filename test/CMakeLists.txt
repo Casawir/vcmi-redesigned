@@ -192,6 +192,7 @@ set(test_SRCS
 		rmg/RmgMapDumperTest.cpp
 		rmg/PredictBoatTileTest.cpp
 		rmg/PlayerZoneArrangementTest.cpp
+		rmg/LevelSplitTest.cpp
 		rmg/OneWayConnectionTest.cpp
 		rmg/CRoadRandomizerTest.cpp
 		rmg/PenroseTilingTest.cpp

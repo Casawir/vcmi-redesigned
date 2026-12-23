@@ -394,6 +394,76 @@ void CZonePlacer::applyRandomOrientation(const TZoneMap & zones, vstd::RNG * ran
 	}
 }
 
+void reduceLevelCrossings(std::vector<LevelSplitZone> & zones)
+{
+	std::map<TRmgTemplateZoneId, size_t> indexOf;
+	int64_t totalArea = 0;
+	for(size_t i = 0; i < zones.size(); ++i)
+	{
+		indexOf[zones[i].id] = i;
+		totalArea += static_cast<int64_t>(zones[i].size) * zones[i].size;
+	}
+
+	const auto crossings = [&zones, &indexOf]()
+	{
+		int result = 0;
+		for(const auto & zone : zones)
+		{
+			for(const auto link : zone.links)
+				result += zones[indexOf.at(link)].level != zone.level;
+		}
+		return result;
+	};
+	// Zones are scaled to fill their level, so uneven totals make zones of one level smaller than of another
+	const auto imbalance = [&zones]()
+	{
+		std::map<int, int64_t> areas;
+		for(const auto & zone : zones)
+			areas[zone.level] += static_cast<int64_t>(zone.size) * zone.size;
+
+		const auto [smallest, largest] = std::ranges::minmax(areas | std::views::values);
+		return largest - smallest;
+	};
+
+	if(zones.empty())
+		return;
+
+	const int64_t imbalanceLimit = std::max(imbalance(), totalArea / 5);
+
+	while(true)
+	{
+		std::pair<int, int64_t> best(crossings(), 0);
+		std::optional<std::pair<size_t, size_t>> bestSwap;
+
+		for(size_t i = 0; i < zones.size(); ++i)
+		{
+			for(size_t j = i + 1; j < zones.size(); ++j)
+			{
+				auto & first = zones[i];
+				auto & second = zones[j];
+				if(!first.movable || !second.movable || first.isPlayer != second.isPlayer || first.level == second.level)
+					continue;
+
+				std::swap(first.level, second.level);
+				const std::pair<int, int64_t> swapped(crossings(), imbalance());
+				std::swap(first.level, second.level);
+
+				const bool better = bestSwap ? swapped < best : swapped.first < best.first;
+				if(better && swapped.second <= imbalanceLimit)
+				{
+					best = swapped;
+					bestSwap = {i, j};
+				}
+			}
+		}
+
+		if(!bestSwap)
+			return;
+
+		std::swap(zones[bestSwap->first].level, zones[bestSwap->second].level);
+	}
+}
+
 void CZonePlacer::prepareZones(const TZoneMap & zones, const TZoneVector & zonesVector, const int mapLevels)
 {
 	std::map<int, float> totalSize; //make sure that sum of zone sizes on surface and uderground match size of the map
@@ -542,6 +612,29 @@ void CZonePlacer::prepareZones(const TZoneMap & zones, const TZoneVector & zones
 			addZoneEqually(zone);
 		else
 			levels[zone.first] = 0;
+	}
+
+	if(mapLevels > 1)
+	{
+		std::set<TRmgTemplateZoneId> movable;
+		for(const auto & zone : zonesToPlace)
+			movable.insert(zone.first);
+
+		std::vector<LevelSplitZone> split;
+		for(const auto & zone : zonesVector)
+		{
+			LevelSplitZone info{zone.first, levels[zone.first], zone.second->getSize(), zone.second->getOwner().has_value(), movable.count(zone.first) > 0, {}};
+			for(const auto & connection : zone.second->getConnections())
+			{
+				if(connection.needsPassage())
+					info.links.push_back(connection.getOtherZoneId(zone.first));
+			}
+			split.push_back(std::move(info));
+		}
+
+		reduceLevelCrossings(split);
+		for(const auto & zone : split)
+			levels[zone.id] = zone.level;
 	}
 
 	for(const auto & zone : zonesVector)

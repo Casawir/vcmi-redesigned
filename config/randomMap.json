@@ -17,6 +17,9 @@
 		"extraResourcesLimit" : 3
 	},
 	"minGuardStrength" : 2000,
+	// two buildings of the same type are kept at least this many tiles apart (0 = off);
+	// mines, towns and other required objects are placed closer when their zone has no room
+	"sameBuildingDistance" : 10,
 	"defaultRoadType" : "cobblestoneRoad",
 	"secondaryRoadType": "dirtRoad",
 	"treasureValueLimit" : 20000, //generate pandora with gold for treasure above this limit

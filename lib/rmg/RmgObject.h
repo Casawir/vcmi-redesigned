@@ -38,6 +38,8 @@ public:
 		int3 getVisitablePosition() const;
 		bool isBlockedVisitable() const;
 		bool isRemovable() const;
+		/// A hero can stand on the visitable tile, at least once the object is picked up
+		bool isWalkable() const;
 		const Area & getAccessibleArea() const;
 		const Area & getVisitableArea() const;
 		Area getBorderAbove() const;
@@ -79,10 +81,10 @@ public:
 	
 	int3 getVisitablePosition() const;
 	const Area & getAccessibleArea(bool exceptLast = false) const;
-	const Area & getBlockVisitableArea() const;
 	const Area & getVisitableArea() const;
 	const Area & getRemovableArea() const;
-	const Area getEntrableArea() const;
+	/// Free tiles to step from onto a walkable instance; the accessible area if no instance is walkable
+	Area getWalkInArea() const;
 	const Area & getBorderAbove() const;
 	
 	bool isVisitable() const;
@@ -128,7 +130,6 @@ private:
 	mutable Area dFullAreaCache;
 	mutable Area dAccessibleAreaCache;
 	mutable Area dAccessibleAreaFullCache;
-	mutable Area dBlockVisitableCache;
 	mutable Area dVisitableCache;
 	mutable Area dRemovableAreaCache;
 	mutable Area dBorderAboveCache;

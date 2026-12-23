@@ -13,6 +13,7 @@
 #include "../Zone.h"
 #include "../RmgObject.h"
 #include "../TileDistanceIndex.h"
+#include "../../mapObjects/CompoundMapObjectID.h"
 
 class CGObjectInstance;
 class ObjectTemplate;
@@ -90,10 +91,13 @@ public:
 	size_t getPlacedObjectsCount() const;
 
 	void updateDistances(const rmg::Object & obj);
-	/// Remembers footprint (occupied and entrance tiles) of a placed object for the multi-entrance distance rule
+	/// Remembers footprint (occupied and entrance tiles) of a placed object for the multi-entrance distance rule,
+	/// and the position of each of its instances that stays on the map
 	void addFootprint(const rmg::Object & obj);
 	/// Footprint of candidate keeps minDistance from footprints of placed objects whenever a multi-entrance object is involved
 	bool keepsFootprintDistance(const rmg::Object & candidate, float minDistance) const;
+	/// No instance of `candidate` that stays on the map has one of the same type within sameBuildingDistance tiles
+	bool keepsBuildingDistance(const rmg::Object & candidate) const;
 	/// Shared placement rules for `obj` at its current position:
 	/// - every tile keeps minDistance from other objects, and the multi-entrance footprint rule holds;
 	/// - when `obj` is guarded, no tile the guard must block is a free path, an object entrance or in `extraOpen`.
@@ -128,6 +132,8 @@ protected:
 	/// Occupied and entrance tiles of all placed objects, and of the placed objects with multiple entrances
 	rmg::Area objectsFootprint;
 	rmg::Area multiEntranceFootprint;
+	/// Positions of placed objects that stay on the map, guarded by footprintMutex
+	std::map<CompoundMapObjectID, std::vector<int3>> buildings;
 	mutable std::mutex footprintMutex;
 	/// Written from other zones' threads too (gates, shipyards)
 	std::atomic<size_t> placedObjectsCount = 0;

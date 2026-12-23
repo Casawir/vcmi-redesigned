@@ -283,6 +283,11 @@ std::shared_ptr<const ObjectTemplate> AObjectTypeHandler::getOverride(TerrainId 
 	return std::shared_ptr<const ObjectTemplate>(); //empty
 }
 
+bool AObjectTypeHandler::isRemovable() const
+{
+	return removable;
+}
+
 bool AObjectTypeHandler::isVisitableFromTop() const
 {
 	return visitableFromTop;

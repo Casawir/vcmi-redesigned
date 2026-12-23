@@ -135,6 +135,22 @@ TEST(TreasurePlacerTest, ObjectPoolRefusesZeroRarity)
 	EXPECT_EQ(objects.front().probability, 1);
 }
 
+TEST(TreasurePlacerTest, PileDoesNotRepeatABuildingButRepeatsPickups)
+{
+	/*
+	 * Asserts: a second copy of an object that stays on the map is refused, a second pickup is not.
+	 * Pass: the corpse repeats a pile holding a corpse, the resource does not repeat a pile holding the same resource.
+	 * Fail: piles hold the same building twice, or can no longer hold two resources of one kind.
+	 */
+
+	ObjectInfo corpse(Obj::CORPSE, 0);
+	ObjectInfo resource(Obj::RESOURCE, 0);
+
+	EXPECT_FALSE(repeatsBuilding(corpse, {&resource}));
+	EXPECT_TRUE(repeatsBuilding(corpse, {&resource, &corpse}));
+	EXPECT_FALSE(repeatsBuilding(resource, {&resource}));
+}
+
 TEST(TreasurePlacerTest, TreasureMinDistanceWithoutPreplacedObjects)
 {
 	/*

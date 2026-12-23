@@ -40,6 +40,7 @@ public:
 		int shipyardGuard;
 		int mineExtraResources;
 		int minGuardStrength;
+		int sameBuildingDistance;
 		std::string defaultRoadType;
 		std::string secondaryRoadType;
 		int treasureValueLimit;

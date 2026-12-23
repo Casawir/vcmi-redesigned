@@ -86,6 +86,7 @@ void CMapGenerator::loadConfig()
 	}
 	config.mineExtraResources = randomMapJson["mines"]["extraResourcesLimit"].Integer();
 	config.minGuardStrength = randomMapJson["minGuardStrength"].Integer();
+	config.sameBuildingDistance = randomMapJson["sameBuildingDistance"].Integer();
 	config.defaultRoadType = randomMapJson["defaultRoadType"].String();
 	config.secondaryRoadType = randomMapJson["secondaryRoadType"].String();
 	config.treasureValueLimit = randomMapJson["treasureValueLimit"].Integer();

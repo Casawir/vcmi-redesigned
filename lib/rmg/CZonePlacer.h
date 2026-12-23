@@ -32,6 +32,21 @@ class RmgMap;
 class Zone;
 class Point2D;
 
+struct LevelSplitZone
+{
+	TRmgTemplateZoneId id;
+	int level;
+	int size;
+	bool isPlayer;
+	bool movable;
+	/// Zones it needs a passage to
+	std::vector<TRmgTemplateZoneId> links;
+};
+
+/// Swaps the levels of two movable zones, both players' or both not, while that leaves fewer links between levels.
+/// The number of zones on each level does not change.
+DLL_LINKAGE void reduceLevelCrossings(std::vector<LevelSplitZone> & zones);
+
 class CZonePlacer
 {
 public:

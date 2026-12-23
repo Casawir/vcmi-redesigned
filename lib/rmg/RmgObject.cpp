@@ -186,6 +186,11 @@ bool Object::Instance::isRemovable() const
 	return dObject->isRemovable();
 }
 
+bool Object::Instance::isWalkable() const
+{
+	return !isBlockedVisitable() || isRemovable();
+}
+
 CGObjectInstance & Object::Instance::object()
 {
 	return *dObject;
@@ -347,19 +352,6 @@ const rmg::Area & Object::getAccessibleArea(bool exceptLast) const
 		return dAccessibleAreaFullCache;
 }
 
-const rmg::Area & Object::getBlockVisitableArea() const
-{
-	if(dBlockVisitableCache.empty())
-	{
-		for(const auto & i : dInstances)
-		{
-			if (i.isBlockedVisitable())
-				dBlockVisitableCache.unite(i.getVisitableArea());
-		}
-	}
-	return dBlockVisitableCache;
-}
-
 const rmg::Area & Object::getRemovableArea() const
 {
 	if(dRemovableAreaCache.empty())
@@ -384,20 +376,20 @@ const rmg::Area & Object::getVisitableArea() const
 	return dVisitableCache;
 }
 
-const rmg::Area Object::getEntrableArea() const
+Area Object::getWalkInArea() const
 {
-	// Calculate Area that hero can freely pass
+	Area walkIn;
+	for(const auto & instance : dInstances)
+	{
+		if(instance.isWalkable())
+			walkIn.unite(instance.getAccessibleArea());
+	}
 
-	// Do not use blockVisitTiles, unless they belong to removable objects (resources etc.)
-	// area = accessibleArea - (blockVisitableArea - removableArea)
+	if(walkIn.empty())
+		return getAccessibleArea();
 
-	// FIXME: What does it do? AccessibleArea means area AROUND the object 
-	rmg::Area entrableArea = getVisitableArea();
-	rmg::Area blockVisitableArea = getBlockVisitableArea();
-	blockVisitableArea.subtract(getRemovableArea());
-	entrableArea.subtract(blockVisitableArea);
-
-	return entrableArea;
+	walkIn.subtract(getArea());
+	return walkIn;
 }
 
 void Object::setPosition(const int3 & position)
@@ -406,7 +398,6 @@ void Object::setPosition(const int3 & position)
 
 	dAccessibleAreaCache.translate(shift);
 	dAccessibleAreaFullCache.translate(shift);
-	dBlockVisitableCache.translate(shift);
 	dVisitableCache.translate(shift);
 	dRemovableAreaCache.translate(shift);
 	dFullAreaCache.translate(shift);
@@ -588,7 +579,6 @@ void Object::clearCachedArea() const
 	dFullAreaCache.clear();
 	dAccessibleAreaCache.clear();
 	dAccessibleAreaFullCache.clear();
-	dBlockVisitableCache.clear();
 	dVisitableCache.clear();
 	dRemovableAreaCache.clear();
 	dBorderAboveCache.clear();

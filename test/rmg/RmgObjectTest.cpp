@@ -12,6 +12,8 @@
 
 #include "../../lib/GameLibrary.h"
 #include "../../lib/json/JsonNode.h"
+#include "../../lib/mapObjectConstructors/AObjectTypeHandler.h"
+#include "../../lib/mapObjectConstructors/CObjectClassesHandler.h"
 #include "../../lib/mapObjects/CGObjectInstance.h"
 #include "../../lib/mapObjects/ObjectTemplate.h"
 #include "../../lib/modding/IdentifierResolver.h"
@@ -145,4 +147,75 @@ TEST(RmgObjectTest, nothingPlacedKeepsDistance)
 {
 	const auto oasis = makeObject(R"([ "BB", "AA" ])", int3(10, 10, 0));
 	EXPECT_TRUE(footprintKeepsDistance(oasis.getFootprint(), rmg::Area(), 100.f));
+}
+
+namespace
+{
+std::shared_ptr<CGObjectInstance> makePickup()
+{
+	auto object = std::make_shared<CGObjectInstance>(nullptr);
+	object->ID = Obj::OASIS;
+	object->subID = 0;
+	object->appearance = makeTemplate(R"([ "A" ])");
+	object->blockVisit = true;
+	object->removable = true;
+	return object;
+}
+
+/// A hero visits it from a neighbouring tile and can never stand on it
+std::shared_ptr<CGObjectInstance> makeBlocker()
+{
+	auto object = makePickup();
+	object->removable = false;
+	return object;
+}
+
+bool addedMemberIsReachable(const std::vector<std::pair<std::shared_ptr<CGObjectInstance>, int3>> & members)
+{
+	rmg::Object pile(members.front().first, members.front().second);
+	const rmg::Object::Instance * added = pile.instances().front();
+	for(size_t i = 1; i < members.size(); ++i)
+		added = &pile.addInstance(members[i].first, members[i].second);
+	return isReachableInPile(pile, *added);
+}
+}
+
+TEST(RmgObjectTest, pileMemberNextToAnotherIsReachable)
+{
+	EXPECT_TRUE(addedMemberIsReachable({{makePickup(), int3(10, 10, 0)}, {makePickup(), int3(11, 10, 0)}}));
+}
+
+TEST(RmgObjectTest, pileMemberSharingOnlyAFreeTileIsNotReachable)
+{
+	// Obstacles or the wall around a guard can later cover the tile between them
+	EXPECT_FALSE(addedMemberIsReachable({{makePickup(), int3(10, 10, 0)}, {makePickup(), int3(12, 10, 0)}}));
+}
+
+TEST(RmgObjectTest, pileMemberCannotBeLeftUpwardsWhenNotVisitableFromTop)
+{
+	EXPECT_FALSE(addedMemberIsReachable({{makePickup(), int3(10, 10, 0)}, {makePickup(), int3(10, 11, 0)}}));
+}
+
+TEST(RmgObjectTest, pileMemberOpensTheWayToABlocker)
+{
+	EXPECT_TRUE(addedMemberIsReachable({{makeBlocker(), int3(10, 10, 0)}, {makePickup(), int3(11, 10, 0)}}));
+	EXPECT_FALSE(addedMemberIsReachable({{makeBlocker(), int3(10, 10, 0)}, {makeBlocker(), int3(11, 10, 0)}}));
+}
+
+TEST(RmgObjectTest, pileIsEnteredOnlyThroughWalkableMembers)
+{
+	rmg::Object pile(makePickup(), int3(10, 10, 0));
+	pile.addInstance(makeBlocker(), int3(11, 10, 0));
+
+	EXPECT_TRUE(pile.getWalkInArea().contains(int3(9, 10, 0)));
+	EXPECT_FALSE(pile.getWalkInArea().contains(int3(12, 10, 0)));
+	EXPECT_TRUE(pile.getAccessibleArea().contains(int3(12, 10, 0)));
+}
+
+TEST(RmgObjectTest, sirensCannotBeWalkedOnBeforeTheirInitRuns)
+{
+	const auto sirens = LIBRARY->objtypeh->getHandlerFor(Obj::SIRENS, 0).create(nullptr, nullptr);
+
+	rmg::Object pile(sirens, int3(10, 10, 0));
+	EXPECT_FALSE(pile.instances().front()->isWalkable());
 }

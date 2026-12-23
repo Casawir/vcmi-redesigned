@@ -125,6 +125,35 @@ void ObjectManager::addFootprint(const rmg::Object & obj)
 	objectsFootprint.unite(footprint);
 	if(obj.hasMultipleEntrances())
 		multiEntranceFootprint.unite(footprint);
+
+	for(const auto * instance : obj.instances())
+	{
+		const auto & object = instance->object();
+		if(object.isVisitable() && !object.isRemovable())
+			buildings[CompoundMapObjectID(object.ID.getNum(), object.subID.getNum())].push_back(instance->getVisitablePosition());
+	}
+}
+
+bool ObjectManager::keepsBuildingDistance(const rmg::Object & candidate) const
+{
+	const int minDistance = generator.getConfig().sameBuildingDistance;
+	std::lock_guard lock(footprintMutex);
+	for(const auto * instance : candidate.instances())
+	{
+		const auto & object = instance->object();
+		const auto placed = buildings.find(CompoundMapObjectID(object.ID.getNum(), object.subID.getNum()));
+		if(placed == buildings.end())
+			continue;
+
+		const int3 position = instance->getVisitablePosition();
+		const bool tooClose = std::ranges::any_of(placed->second, [&position, minDistance](const int3 & other)
+		{
+			return other.z == position.z && position.dist2dSQ(other) < static_cast<ui32>(minDistance * minDistance);
+		});
+		if(tooClose)
+			return false;
+	}
+	return true;
 }
 
 bool ObjectManager::keepsFootprintDistance(const rmg::Object & candidate, float minDistance) const
@@ -429,7 +458,8 @@ rmg::Path ObjectManager::placeAndConnectObject(const rmg::Area & searchArea, rmg
 		}
 		tried.insert(pos);
 
-		auto accessibleArea = obj.getAccessibleArea(isGuarded).getSubarea([&areaPossible, &freePaths](const int3 & t)
+		const auto & reachableFrom = isGuarded ? obj.getAccessibleArea(true) : obj.getWalkInArea();
+		auto accessibleArea = reachableFrom.getSubarea([&areaPossible, &freePaths](const int3 & t)
 		{
 			return areaPossible.contains(t) || freePaths.contains(t);
 		});
@@ -521,13 +551,25 @@ bool ObjectManager::placeRequiredObject(const RequiredObjectInfo & info, const P
 	bool guarded = addGuard(rmgObject, info.guardStrength, isMonolith(*info.obj));
 
 	Zone::Lock lock(zone.areaMutex);
-	const auto preferred = [this, &rmgObject, &preference](const int3 & tile)
+	const auto place = [this, &rmgObject, &preference](bool keepApart)
 	{
-		return placementWeight(rmgObject, 3) < 0 ? -1.f : preference(rmgObject, tile);
+		const auto weight = [this, &rmgObject, &preference, keepApart](const int3 & tile)
+		{
+			if(keepApart && !keepsBuildingDistance(rmgObject))
+				return -1.f;
+
+			const float distance = placementWeight(rmgObject, 3);
+			if(!preference || distance < 0)
+				return distance;
+			return preference(rmgObject, tile);
+		};
+		return placeAndConnectObject(zone.areaPossible().get(), rmgObject, weight,
+			{.optimizer = preference ? OptimizeType::WEIGHT : OptimizeType::DISTANCE});
 	};
-	auto path = preference
-		? placeAndConnectObject(zone.areaPossible().get(), rmgObject, preferred, {.optimizer = OptimizeType::WEIGHT})
-		: placeAndConnectObject(zone.areaPossible().get(), rmgObject, 3, {.optimizer = OptimizeType::DISTANCE});
+	// A zone too small to keep identical buildings apart still gets all of them
+	auto path = place(true);
+	if(!path.valid())
+		path = place(false);
 
 	if(!path.valid())
 	{
@@ -917,20 +959,8 @@ bool ObjectManager::addGuard(rmg::Object & object, si32 strength, bool zoneGuard
 	if(!guard)
 		return false;
 	
-	// Prefer non-blocking tiles, if any
-	auto entrableArea = object.getEntrableArea();
-	if (entrableArea.empty())
-	{
-		entrableArea.add(object.getVisitablePosition());
-	}
-
-	rmg::Area entrableBorder = entrableArea.getBorderOutside();
-	
-	auto accessibleArea = object.getAccessibleArea();
-	accessibleArea.erase_if([&](const int3 & tile)
-	{
-		return !entrableBorder.contains(tile);
-	});
+	// The guard has to stand next to a member that can be walked on, if there is any
+	auto accessibleArea = object.getWalkInArea();
 	
 	if(accessibleArea.empty())
 		return false;

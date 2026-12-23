@@ -108,6 +108,9 @@ public:
 	/// returns true if hero can visit objects of this type from tiles above visitable tile
 	bool isVisitableFromTop() const;
 
+	/// returns true if the object disappears from the map once visited
+	bool isRemovable() const;
+
 	std::optional<si32> getAiValue() const;
 
 	/// returns true if this class provides custom text ID's instead of generic per-object name
