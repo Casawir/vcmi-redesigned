@@ -222,6 +222,113 @@ TEST_F(BattleEvaluatorTest, AttacksFightingCreaturesInsteadOfBallista)
 	EXPECT_EQ(action.target[1].hexValue, enemy->getPosition());
 }
 
+TEST_F(BattleEvaluatorTest, EndingTheTurnWithAnEnemyBehindCostsMore)
+{
+	// a unit of the defending side faces left, so its back is on the right
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	EXPECT_EQ(evaluateMelee(ours, enemy, ours->getPosition()).positionRiskReduce, 0);
+
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+	damageCache = DamageCache();
+
+	const auto flanked = evaluateMelee(ours, enemy, ours->getPosition());
+	EXPECT_GT(flanked.positionRiskReduce, 0);
+	EXPECT_LT(flanked.attackValue(), flanked.defenderDamageReduce - flanked.attackerDamageReduce);
+}
+
+TEST_F(BattleEvaluatorTest, EnemyKilledByTheAttackNoLongerFlanks)
+{
+	const BattleHex center(8, 5);
+	const auto * victim = addStack(BattleSide::ATTACKER, creatureByName("core:peasant"), BattleHex(7, 5), 1);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), center.cloneInDirection(BattleHex::TOP_LEFT), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), center, 30);
+
+	const auto attack = evaluateMelee(ours, victim, center);
+
+	ASSERT_TRUE(attack.defenderDead);
+	EXPECT_EQ(attack.positionRiskReduce, 0);
+}
+
+TEST_F(BattleEvaluatorTest, WarMachineBehindIsNoRisk)
+{
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:ballista"), BattleHex(9, 5), 1);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+
+	EXPECT_EQ(evaluateMelee(ours, enemy, ours->getPosition()).positionRiskReduce, 0);
+}
+
+TEST_F(BattleEvaluatorTest, ReturningUnitRisksOnlyTheHexItEndsOn)
+{
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpy"), BattleHex(12, 5), 30);
+
+	EXPECT_EQ(evaluateMelee(harpies, enemy, BattleHex(8, 5)).positionRiskReduce, 0);
+}
+
+TEST_F(BattleEvaluatorTest, RiskOfTheHexDoesNotLookLikeARetaliation)
+{
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:vampireLord"), BattleHex(8, 5), 10);
+	ASSERT_TRUE(ours->hasBonusOfType(BonusType::BLOCKS_RETALIATION));
+
+	const auto attack = evaluateMelee(ours, enemy, ours->getPosition());
+
+	EXPECT_EQ(attack.attackerDamageReduce, 0);
+	EXPECT_GT(attack.positionRiskReduce, 0);
+}
+
+TEST_F(BattleEvaluatorTest, AdjacentShooterThreatensOnlyWithItsMeleeDamage)
+{
+	const BattleHex strikeFrom(8, 5);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(9, 5), 50);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 100);
+	// the value of a creature depends on the board, so the risks are compared as a share of it
+	const float blockedAlready = evaluateMelee(ours, enemy, strikeFrom).positionRiskReduce / damageCache.getOriginalValue(ours);
+
+	// away from the archers they could shoot before this move, but not once the unit stands next to them
+	ours->setPosition(BattleHex(12, 8));
+	damageCache = DamageCache();
+
+	const auto fromAfar = evaluateMelee(ours, enemy, strikeFrom).positionRiskReduce;
+
+	EXPECT_NEAR(fromAfar / damageCache.getOriginalValue(ours), blockedAlready, 0.001);
+}
+
+TEST_F(BattleEvaluatorTest, BlockingAShooterIsWorthTheSameFromEitherSide)
+{
+	const BattleHex strikeFrom(8, 5);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), strikeFrom.cloneInDirection(BattleHex::TOP_LEFT), 20);
+	auto * archers = addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(7, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 30);
+	const auto inFront = evaluateMelee(ours, enemy, strikeFrom).shootersBlockedDmg;
+	ASSERT_GT(inFront, 0);
+
+	archers->setPosition(BattleHex(9, 5));
+	damageCache = DamageCache();
+
+	EXPECT_EQ(evaluateMelee(ours, enemy, strikeFrom).shootersBlockedDmg, inFront);
+}
+
+TEST_F(BattleEvaluatorTest, CachedDamageCarriesNoPositionBonus)
+{
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * behind = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+
+	BattleAttackInfo plain(behind, ours, 0, false);
+	plain.retaliation = true;
+	const auto estimate = battle()->battleEstimateDamage(plain).damage;
+	ASSERT_LT(estimate.min, battle()->battleEstimateDamage(BattleAttackInfo(behind, ours, 0, false)).damage.min);
+
+	evaluateAsDefender();
+
+	EXPECT_NEAR(damageCache.getDamage(behind, ours, hypotheticalBattle), (estimate.min + estimate.max) / 2, 1);
+}
+
 /// Drives the whole hero-spell decision of BattleAI and reports what it chose to cast. Spells are
 /// the one part of the AI that is blind to plain damage numbers, so a scenario grants exactly one
 /// spell and asks whether the AI found it worth casting at all.

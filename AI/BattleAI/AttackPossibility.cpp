@@ -31,7 +31,11 @@ uint64_t averageDmg(const DamageRange & range)
 
 void DamageCache::cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
 {
-	auto damage = averageDmg(hb->battleEstimateDamage(attacker, defender, 0).damage);
+	// without backstab and flanking: retaliations never get them, and where later attacks come from is unknown.
+	// AttackPossibility adds them for the hex it evaluates
+	BattleAttackInfo info(attacker, defender, 0, hb->battleCanShoot(attacker, defender->getPosition()));
+	info.retaliation = true;
+	auto damage = averageDmg(hb->battleEstimateDamage(info).damage);
 
 	damageCache[attacker->unitId()][defender->unitId()] = static_cast<float>(damage) / attacker->getCount();
 }
@@ -220,13 +224,13 @@ AttackPossibility::AttackPossibility(const BattleHex & from, const BattleHex & d
 
 float AttackPossibility::damageDiff() const
 {
-	return defenderDamageReduce - attackerDamageReduce - collateralDamageReduce + shootersBlockedDmg;
+	return defenderDamageReduce - attackerDamageReduce - positionRiskReduce - collateralDamageReduce + shootersBlockedDmg;
 }
 
 float AttackPossibility::damageDiff(float positiveEffectMultiplier, float negativeEffectMultiplier) const
 {
 	return positiveEffectMultiplier * (defenderDamageReduce + shootersBlockedDmg)
-		- negativeEffectMultiplier * (attackerDamageReduce + collateralDamageReduce);
+		- negativeEffectMultiplier * (attackerDamageReduce + positionRiskReduce + collateralDamageReduce);
 }
 
 float AttackPossibility::attackValue() const
@@ -320,6 +324,7 @@ int64_t AttackPossibility::evaluateBlockedShootersDmg(
 
 		BattleAttackInfo meleeAttackInfo(st, attacker, 0, false);
 		meleeAttackInfo.defenderPos = hex;
+		meleeAttackInfo.retaliation = true; // no position bonus: the risk of standing there is counted separately
 
 		auto rangeDmg = state->battleEstimateDamage(rangeAttackInfo);
 		auto meleeDmg = state->battleEstimateDamage(meleeAttackInfo);
@@ -332,6 +337,51 @@ int64_t AttackPossibility::evaluateBlockedShootersDmg(
 	}
 
 	return res;
+}
+
+/// Extra damage the enemies next to a unit would deal it for attacking it from behind or with allies around
+static int64_t estimatePositionRisk(
+	const battle::Unit & unit,
+	const std::map<uint32_t, std::shared_ptr<battle::CUnitState>> & enemyStates,
+	const std::shared_ptr<CBattleInfoCallback> & state)
+{
+	battle::Units enemies; // those still standing after the attack; war machines neither attack nor flank
+
+	for(const auto * enemy : state->battleAdjacentUnits(&unit))
+	{
+		if(!state->battleMatchOwner(&unit, enemy))
+			continue;
+
+		const auto after = enemyStates.find(enemy->unitId());
+		const battle::Unit * current = after == enemyStates.end() ? enemy : after->second.get();
+
+		if(current->alive() && !current->hasBonusOfType(BonusType::SIEGE_WEAPON))
+			enemies.push_back(current);
+	}
+
+	if(enemies.empty())
+		return 0;
+
+	// as in battleGetPositionBonus, which would also count the enemies killed by this attack
+	const int flankingPercent = std::min<int>(
+		(enemies.size() - 1) * AttackPositionBonus::FLANKING_PERCENT_PER_UNIT,
+		AttackPositionBonus::FLANKING_PERCENT_MAX);
+	int64_t risk = 0;
+
+	for(const auto * enemy : enemies)
+	{
+		BattleAttackInfo attack(enemy, &unit, 0, false);
+		attack.defenderPos = unit.getPosition();
+		const int bonusPercent = state->battleGetPositionBonus(attack).backstabPercent + flankingPercent;
+
+		if(bonusPercent == 0)
+			continue;
+
+		attack.retaliation = true; // damage without the bonus, in melee even for a shooter
+		risk += averageDmg(state->battleEstimateDamage(attack).damage) * bonusPercent / 100;
+	}
+
+	return std::min<int64_t>(risk, unit.getAvailableHealth());
 }
 
 AttackPossibility AttackPossibility::evaluate(
@@ -518,6 +568,22 @@ AttackPossibility AttackPossibility::evaluate(
 
 			// one attack uses one shot, however many units it hits
 			ap.attackerState->afterAttack(attackInfo.shooting, false);
+		}
+
+		// ending the turn flanked or with the back to an enemy makes a different hex the better choice
+		if(ap.attackerState->alive())
+		{
+			auto ending = ap.attackerState;
+
+			// such a unit ends the turn where it started, not at the hex it strikes from
+			if(!attackInfo.shooting && attacker->hasBonusOfType(BonusType::RETURN_AFTER_STRIKE))
+			{
+				ending = ap.attackerState->acquireState();
+				ending->setPosition(attacker->getPosition());
+			}
+
+			const auto risk = estimatePositionRisk(*ending, defenderStates, state);
+			ap.positionRiskReduce = calculateDamageReduce(attacker, risk, damageCache);
 		}
 
 #if BATTLE_TRACE_LEVEL>=2

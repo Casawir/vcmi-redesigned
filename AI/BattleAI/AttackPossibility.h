@@ -57,6 +57,7 @@ public:
 
 	float defenderDamageReduce = 0;
 	float attackerDamageReduce = 0; //usually by counter-attack
+	float positionRiskReduce = 0; // later attacks of adjacent enemies from behind or with allies around
 	float collateralDamageReduce = 0; // friendly fire (usually by two-hex attacks)
 	int64_t shootersBlockedDmg = 0;
 	bool defenderDead = false;
