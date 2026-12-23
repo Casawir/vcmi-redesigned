@@ -836,6 +836,15 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 
 	attackerState->afterAttack(attack.ranged, attack.counter);
 
+	// read before the attack is applied, while the primary target is still alive and in place; used by the battle log
+	AttackPositionBonus positionBonus;
+	if(defender)
+	{
+		BattleAttackInfo bai(attacker, defender, 0, attack.ranged);
+		bai.retaliation = attack.counter;
+		positionBonus = battle.battleGetPositionBonus(bai);
+	}
+
 	{
 		UnitChanges info(attackerState->unitId(), UnitChanges::EOperation::UPDATE);
 		info.data = attackerState->save();
@@ -878,6 +887,7 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 		{
 			addGenericDamageLog(blm, attackerState, totalDamage);
 		}
+		positionBonus.addText(blm.lines.back());
 
 		if(defender)
 			addGenericKilledLog(blm, defender, totalKills, multipleTargets);
@@ -1037,6 +1047,7 @@ void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battl
 	// SoD: lucky strike only affects creature that was directly attacked; HotA: affects every target of a multi-target attack
 	bai.luckyStrike  = bat.lucky() && (!secondary || gameHandler->gameInfo().getSettings().getBoolean(EGameSettings::COMBAT_LUCKY_STRIKE_AFFECTS_ALL_TARGETS));
 	bai.unluckyStrike  = bat.unlucky();
+	bai.retaliation = bat.counter();
 
 	auto range = battle.calculateDmgRange(bai);
 	{

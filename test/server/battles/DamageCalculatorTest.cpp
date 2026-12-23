@@ -160,6 +160,23 @@ TEST_F(DamageCalculatorTest, DamageRangeFollowsCreatureDamageRange)
 	EXPECT_EQ(result.kills.max, 20);
 }
 
+// ---- backstab and flanking ----------------------------------------------------------------------
+
+/// The engine works out the percentage, and the damage script has to add it to the other factors.
+TEST_F(DamageCalculatorTest, StrikesFromBehindAndBesideAnAllyDealMoreDamage)
+{
+	auto * striker = attacker(angel);
+	auto * target = defender(angel);
+
+	BattleAttackInfo fromBehind(striker, target, 0, false);
+	fromBehind.attackerPos = BattleHex(behindHex);
+	EXPECT_EQ(battle()->calculateDmgRange(fromBehind).damage.min, 6250); // +25%
+
+	attacker(angel, stackSize, BattleHex(defenderHex).cloneInDirection(BattleHex::TOP_LEFT));
+	EXPECT_EQ(estimate(striker, target).damage.min, 5500); // +10%
+	EXPECT_EQ(battle()->calculateDmgRange(fromBehind).damage.min, 6750); // both add up
+}
+
 // ---- attack and defense ------------------------------------------------------------------------
 
 TEST_F(DamageCalculatorTest, AttackAdvantageAddsFivePercentPerPoint)
@@ -419,8 +436,9 @@ TEST_F(DamageCalculatorTest, VulnerableFromBackAppliesWhenTheAttackerHasToTurnAr
 
 	auto result = estimate(source, target);
 
-	EXPECT_EQ(result.damage.min, 1050);
-	EXPECT_EQ(result.damage.max, 1350);
+	// the far side of a defending unit is also its back, so backstab adds to the ability: +50% and +25%
+	EXPECT_EQ(result.damage.min, 1225);
+	EXPECT_EQ(result.damage.max, 1575);
 }
 
 TEST_F(DamageCalculatorTest, VulnerableFromBackIsIgnoredFromTheFront)

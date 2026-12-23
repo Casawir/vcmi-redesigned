@@ -119,6 +119,9 @@ public:
 	bool battleIsUnitBlocked(const battle::Unit * unit) const; //returns true if there is neighboring enemy stack
 	battle::Units battleAdjacentUnits(const battle::Unit * unit) const;
 
+	/// backstab and flanking bonuses of a melee attack; none for shots and retaliations
+	AttackPositionBonus battleGetPositionBonus(const BattleAttackInfo & info) const;
+
 	DamageEstimation calculateDmgRange(const BattleAttackInfo & info) const;
 
 	/// estimates damage dealt by attacker to defender;

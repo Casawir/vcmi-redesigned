@@ -364,6 +364,11 @@ function Script:getPetrificationFactor(info)
 	}) / 100
 end
 
+--- Backstab and flanking, which depend on where the attacker and its allies stand.
+function Script:getPositionFactor(info)
+	return info.positionBonusPercent / 100
+end
+
 --- Every factor of this attack, by name. A patch adds its own with `addDamageFactor`.
 function Script:getFactors()
 	return self.damageFactors
@@ -447,7 +452,8 @@ for _, factor in ipairs({
 	"getAttackDefenseFactor", "getOffenseArcheryFactor", "getBlessFactor", "getLuckFactor",
 	"getJoustingFactor", "getDeathBlowFactor", "getDoubleDamageFactor", "getHateCreatureFactor",
 	"getArmorerFactor", "getMagicShieldFactor", "getRangePenaltyFactor", "getObstacleFactor",
-	"getBlindParalysisFactor", "getUnluckyFactor", "getForgetfulnessFactor", "getPetrificationFactor"
+	"getBlindParalysisFactor", "getUnluckyFactor", "getForgetfulnessFactor", "getPetrificationFactor",
+	"getPositionFactor"
 }) do
 	Script:addDamageFactor(factor)
 end

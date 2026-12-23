@@ -395,6 +395,11 @@ void ScalableImageInstance::draw(SDL_Surface * where, const Point & pos, const R
 		image->draw(where, pos, src, parameters, scalingFactor);
 }
 
+void ScalableImageInstance::setColorMultiplier(const ColorRGBA & color)
+{
+	parameters.colorMultiplier = color;
+}
+
 void ScalableImageInstance::setOverlayColor(const ColorRGBA & color)
 {
 	parameters.ovelayColorMultiplier = color;

@@ -522,6 +522,11 @@ void ScalableImageInstance::setAlpha(uint8_t value)
 	parameters.alphaValue = value;
 }
 
+void ScalableImageInstance::setColorMultiplier(const ColorRGBA & color)
+{
+	parameters.colorMultiplier = color;
+}
+
 void ScalableImageInstance::draw(SDL_Surface * where, const Point & pos, const Rect * src, int scalingFactor) const
 {
 	if (scaledImage)

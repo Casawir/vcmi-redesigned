@@ -20,7 +20,56 @@
 #include "../../lib/battle/BattleAction.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/battle/actions/BattleActionType.h"
+#include "../../lib/bonuses/BonusList.h"
+#include "../../lib/bonuses/BonusSelector.h"
 #include "../../lib/callback/CCallback.h"
+
+/// says that the unit has taken the Defend action and how much defense that gave it
+static void appendDefendingNote(MetaString & text, const battle::Unit & unit)
+{
+	const auto defense = unit.getBonuses(Selector::typeSubtype(BonusType::PRIMARY_SKILL, BonusSubtypeID(PrimarySkill::DEFENSE)));
+	BonusList withoutDefend;
+	for(const auto & bonus : *defense)
+	{
+		// the Defend action is what adds defense that lasts until the unit's next turn
+		if(!(bonus->duration & BonusDuration::STACK_GETS_TURN) || bonus->source != BonusSource::OTHER)
+			withoutDefend.push_back(bonus);
+	}
+
+	text.appendTextID("vcmi.battleWindow.positionBonus.defending");
+	text.replaceNumber(defense->totalValue() - withoutDefend.totalValue());
+}
+
+/// adds what backstab, flanking and Defend change in the attack that the preview is about
+static void describeAttackModifiers(ActionPreview & preview, const CBattleInfoCallback & battle, const ActionContext & context)
+{
+	const bool melee = preview.cursor.starts_with("combatHit");
+	// the catapult cursor also begins with "combatShoot", but it does not attack the unit on the hex
+	if(!melee && preview.cursor != "combatShoot" && preview.cursor != "combatShootPenalty")
+		return;
+
+	const battle::Unit * target = battle.battleGetUnitByPos(context.hoveredHex, true);
+	if(!context.actor || !target)
+		return;
+
+	if(melee && context.approach)
+	{
+		BattleAttackInfo attackInfo(context.actor, target, 0, false);
+		attackInfo.attackerPos = context.approach->from;
+		preview.positionBonus = battle.battleGetPositionBonus(attackInfo);
+		preview.positionBonus.addText(preview.statusText);
+	}
+
+	if(target->hasBonusOfType(BonusType::UNIT_DEFENDING))
+	{
+		// the status bar shows two lines: a melee estimate has used both, so there the note follows the retaliation
+		if(melee)
+			preview.statusText.appendRawString(" ");
+		else
+			preview.statusText.appendEOL();
+		appendDefendingNote(preview.statusText, *target);
+	}
+}
 
 LibActionEntry::LibActionEntry(BattleInterface & owner, const CStack * actor, const ActionOption & option)
 	: owner(owner)
@@ -65,7 +114,10 @@ bool LibActionEntry::isLegal(const BattleHex & hex) const
 
 ActionPreview LibActionEntry::preview(const BattleHex & hex) const
 {
-	return option.type->preview(*owner.curInt->cb, *owner.getBattle(), option, getContext(hex));
+	const ActionContext context = getContext(hex);
+	ActionPreview result = option.type->preview(*owner.curInt->cb, *owner.getBattle(), option, context);
+	describeAttackModifiers(result, *owner.getBattle(), context);
+	return result;
 }
 
 void LibActionEntry::realize(const BattleHex & hex) const

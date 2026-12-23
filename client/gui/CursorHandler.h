@@ -29,6 +29,14 @@ namespace Cursor
 		HARDWARE
 	};
 
+	/// colour put over a combat cursor to show what an attack from the hovered side gains
+	enum class Tint : int8_t {
+		NONE,
+		FLANKING,              // gold
+		BACKSTAB,              // red
+		BACKSTAB_AND_FLANKING  // purple
+	};
+
 	enum class Combat : int8_t {
 		BLOCKED        = 0,
 		MOVE           = 1,
@@ -125,7 +133,8 @@ class CursorHandler final
 	};
 
 	std::vector<CursorParameters> cursors;
-	std::map<AnimationPath, std::shared_ptr<CAnimation>> loadedAnimations;
+	/// each tint has its own copy, since the colour is a property of the loaded frame
+	std::map<std::pair<AnimationPath, Cursor::Tint>, std::shared_ptr<CAnimation>> loadedAnimations;
 	std::map<ImagePath, std::shared_ptr<IImage>> loadedImages;
 
 	std::shared_ptr<IImage> dndObject; //if set, overrides currentCursor
@@ -133,6 +142,7 @@ class CursorHandler final
 
 	/// Current cursor
 	std::string currentCursorID;
+	Cursor::Tint currentTint {Cursor::Tint::NONE};
 	Point pos;
 	float frameTime;
 	int32_t currentCursorIndex;
@@ -165,7 +175,7 @@ public:
 	void set(Cursor::Map index);
 	void set(Cursor::Combat index);
 	void set(Cursor::Spellcast index);
-	void set(const std::string & index);
+	void set(const std::string & index, Cursor::Tint tint = Cursor::Tint::NONE);
 
 	std::shared_ptr<IImage> getCurrentImage();
 	Point getPivotOffset();

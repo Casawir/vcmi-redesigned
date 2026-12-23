@@ -33,6 +33,8 @@ struct DLL_LINKAGE DamageAttackInfo final : public scripting::ApiSerializable<Da
 	BattleHex defenderHex;
 
 	int chargeDistance = 0;
+	/// backstab and flanking together, in percent
+	int positionBonusPercent = 0;
 	bool shooting = false;
 	bool luckyStrike = false;
 	bool unluckyStrike = false;
@@ -60,6 +62,7 @@ struct DLL_LINKAGE DamageAttackInfo final : public scripting::ApiSerializable<Da
 		s("attackerBonuses", attackerBonuses, "Bonus types the attacker carries.");
 		s("defenderBonuses", defenderBonuses, "Bonus types the defender carries.");
 		s("chargeDistance", chargeDistance, "Hexes crossed to reach the target, which is what jousting scales with.");
+		s("positionBonusPercent", positionBonusPercent, "Extra damage for backstab and flanking, in percent.");
 		s("shooting", shooting, "Whether the attack is a shot.");
 		s("luckyStrike", luckyStrike, "Whether luck struck.");
 		s("unluckyStrike", unluckyStrike, "Whether bad luck struck.");

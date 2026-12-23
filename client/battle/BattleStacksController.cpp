@@ -86,6 +86,7 @@ BattleStacksController::BattleStacksController(BattleInterface & owner):
 	amountPositive   = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowPositive"), EImageBlitMode::COLORKEY);
 	amountNegative   = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowNegative"), EImageBlitMode::COLORKEY);
 	amountEffNeutral = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowNeutral"), EImageBlitMode::COLORKEY);
+	amountDefending  = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowDefending"), EImageBlitMode::COLORKEY);
 
 	std::vector<const CStack*> stacks = owner.getBattle()->battleGetAllStacks(true);
 	for(const CStack * s : stacks)
@@ -271,6 +272,10 @@ bool BattleStacksController::stackNeedsAmountBox(const CStack * stack) const
 
 std::shared_ptr<IImage> BattleStacksController::getStackAmountBox(const CStack * stack)
 {
+	// shown instead of the spell effect colour, as it lasts only until the stack's next turn
+	if(stack->hasBonusOfType(BonusType::UNIT_DEFENDING))
+		return amountDefending;
+
 	std::vector<SpellWithMasteryID> activeSpells = stack->activeSpells();
 
 	if ( activeSpells.empty())

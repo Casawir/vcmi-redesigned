@@ -43,6 +43,14 @@ bool BattleActionsController::isLibAction(const IBattleActionEntry & entry, Batt
 	return lib && lib->getType() == BattleActionType::find(actionType);
 }
 
+static Cursor::Tint cursorTint(const AttackPositionBonus & bonus)
+{
+	if(bonus.backstabPercent != 0)
+		return bonus.flankingPercent != 0 ? Cursor::Tint::BACKSTAB_AND_FLANKING : Cursor::Tint::BACKSTAB;
+
+	return bonus.flankingPercent != 0 ? Cursor::Tint::FLANKING : Cursor::Tint::NONE;
+}
+
 BattleActionsController::BattleActionsController(BattleInterface & owner):
 	owner(owner)
 {
@@ -301,7 +309,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 		preview.statusText = MetaString::createFromTextID("core.genrltxt.156"); // "View arrow tower info."
 	}
 
-	ENGINE->cursor().set(preview.cursor);
+	ENGINE->cursor().set(preview.cursor, cursorTint(preview.positionBonus));
 	const std::string newConsoleMsg = preview.statusText.toString(&GAME->translator());
 
 	if (!currentConsoleMsg.empty())

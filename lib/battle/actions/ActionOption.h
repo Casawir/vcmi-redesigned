@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include "../BattleAttackInfo.h"
 #include "../BattleHexArray.h"
 #include "../BattleSide.h"
 #include "../Destination.h"
@@ -75,4 +76,5 @@ struct ActionPreview
 	MetaString statusText;
 	BattleHexArray shadedHexes;
 	std::vector<uint32_t> affectedUnits; ///< units affected besides the one on the hovered hex
+	AttackPositionBonus positionBonus = {}; ///< backstab and flanking of a melee attack, shown by the cursor colour
 };

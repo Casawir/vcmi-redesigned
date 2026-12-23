@@ -17,6 +17,25 @@ namespace battle
 	class CUnitState;
 }
 
+class MetaString;
+
+/// Extra damage of a melee attack that depends on where the attacker and its allies stand
+struct DLL_LINKAGE AttackPositionBonus
+{
+	static constexpr int BACKSTAB_PERCENT = 25;
+	static constexpr int FLANKING_PERCENT_PER_UNIT = 10;
+	static constexpr int FLANKING_PERCENT_MAX = 30;
+	/// how much of each bonus a target loses once it has taken the Defend action
+	static constexpr int DEFENDING_REDUCTION_PERCENT = 50;
+
+	int backstabPercent = 0;
+	int flankingPercent = 0;
+
+	int totalPercent() const { return backstabPercent + flankingPercent; }
+	/// appends one sentence for each bonus that applies, nothing if neither does
+	void addText(MetaString & text) const;
+};
+
 struct DLL_LINKAGE BattleAttackInfo
 {
 	const battle::Unit * attacker;
@@ -31,6 +50,7 @@ struct DLL_LINKAGE BattleAttackInfo
 	bool unluckyStrike = false;
 	bool deathBlow     = false;
 	bool doubleDamage  = false;
+	bool retaliation   = false;
 
 	BattleAttackInfo(const battle::Unit * Attacker, const battle::Unit * Defender, int chargeDistance, bool Shooting);
 	BattleAttackInfo reverse() const;
