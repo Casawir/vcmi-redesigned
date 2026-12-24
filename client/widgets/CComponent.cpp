@@ -272,6 +272,12 @@ std::string CComponent::getDescription() const
 	}
 }
 
+void CComponent::removeSubtitle()
+{
+	lines.clear();
+	pos = image->pos;
+}
+
 std::string CComponent::getSubtitle() const
 {
 	if (!customSubtitle.empty())

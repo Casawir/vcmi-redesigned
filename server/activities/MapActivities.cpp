@@ -19,6 +19,7 @@
 #include "../../lib/callback/IGameInfoCallback.h"
 #include "../../lib/gameState/CGameState.h"
 #include "../../lib/mapObjects/CGHeroInstance.h"
+#include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/mapObjects/MiscObjects.h"
 #include "../../lib/networkPacks/PacksForServer.h"
 
@@ -262,8 +263,8 @@ TeleportDialogActivity::TeleportDialogActivity(CGameHandler * owner, const Telep
 	addPlayer(gh->gameInfo().getHero(dialog.hero)->getOwner());
 }
 
-LevelUpRoutine::LevelUpRoutine(CGameHandler * owner, const CGHeroInstance * hero)
-	: Activity(owner, TYPE), hero(hero->id)
+LevelUpRoutine::LevelUpRoutine(CGameHandler * owner, const CGHeroInstance * hero, bool afterExperience, ObjectInstanceID townToVisit)
+	: Activity(owner, TYPE), hero(hero->id), afterExperience(afterExperience), townToVisit(townToVisit)
 {
 	addPlayer(hero->tempOwner);
 }
@@ -283,8 +284,23 @@ StepResult LevelUpRoutine::advance()
 	const bool heroLevels = levellingHero->canGainExperience() && levellingHero->gainsLevel();
 	const bool commanderLevels = commander && commander->gainsLevel();
 
+	if(levellingHero->startingSkillPicks > 0)
+	{
+		owner->addActivity(std::make_shared<HeroLevelUpPrompt>(gh, levellingHero, gh->startingSkillChoice(levellingHero)));
+		return StepResult::Continue;
+	}
+
 	if(!heroLevels && !commanderLevels)
-		return StepResult::Done;
+	{
+		if(!townToVisit.hasValue())
+			return StepResult::Done;
+
+		const auto * town = gh->gameInfo().getTown(std::exchange(townToVisit, ObjectInstanceID()));
+		// the hero may have been moved off the town meanwhile
+		if(town && town->visitablePos() == levellingHero->visitablePos() && gh->getVisitingHero(town) == nullptr)
+			gh->objectVisited(town, levellingHero);
+		return StepResult::Continue;
+	}
 
 	// Hero levels first, in the order in which the game applies them
 	if(heroLevels)
@@ -299,7 +315,8 @@ StepResult LevelUpRoutine::advance()
 
 void LevelUpRoutine::notifyObjectAboutRemoval(const IObjectInterface * visitedObject, const CGHeroInstance * visitingHero, const JsonNode & visitState) const
 {
-	visitedObject->experienceApplied(*gh, visitingHero, visitState);
+	if(afterExperience)
+		visitedObject->experienceApplied(*gh, visitingHero, visitState);
 }
 
 HeroLevelUpPrompt::HeroLevelUpPrompt(CGameHandler * owner, const CGHeroInstance * hero, const HeroLevelUp & rolled)
@@ -322,7 +339,8 @@ int HeroLevelUpPrompt::skillChoices() const
 int HeroLevelUpPrompt::primaryChoices() const
 {
 	// 0 keeps the rolled primary skill, further values name the one picked instead
-	const bool canChoose = gh->gameInfo().getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL);
+	// a starting skill comes with no primary one
+	const bool canChoose = levelUp.primskill != PrimarySkill::NONE && gh->gameInfo().getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL);
 	return canChoose ? GameConstants::PRIMARY_SKILLS + 1 : 1;
 }
 

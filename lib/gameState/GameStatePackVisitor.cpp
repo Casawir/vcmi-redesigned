@@ -1397,6 +1397,12 @@ void GameStatePackVisitor::visitHeroLevelUp(HeroLevelUp & pack)
 {
 	auto * hero = gs.getHero(pack.heroId);
 	assert(hero);
+	// a pack without a primary skill is a starting skill pick: the hero's level stays
+	if(pack.primskill == PrimarySkill::NONE)
+	{
+		--hero->startingSkillPicks;
+		return;
+	}
 	// bonuses the hero hands on to other nodes are computed from its level when attached, as on owner change
 	hero->detachFromBonusSystem(gs);
 	hero->levelUp();

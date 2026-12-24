@@ -254,7 +254,11 @@ bool HeroPoolProcessor::hireHero(const ObjectInstanceID & objectID, const HeroTy
 
 	gameHandler->giveResource(player, EGameResID::GOLD, -GameConstants::HERO_GOLD_COST);
 
-	if(town)
+	// A town building can open a window of its own, which must not stack over a starting skill pick:
+	// the town is visited after the picks, so that a picked skill also counts for what the town teaches
+	if(recruitedHero->startingSkillPicks > 0)
+		gameHandler->askStartingSkills(recruitedHero, town);
+	else if(town)
 		gameHandler->objectVisited(town, recruitedHero);
 
 	// If new hero has scouting he might reveal more terrain than we saw before

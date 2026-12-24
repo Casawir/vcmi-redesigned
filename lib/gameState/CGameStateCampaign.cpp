@@ -11,6 +11,7 @@
 #include "CGameStateCampaign.h"
 
 #include "CGameState.h"
+#include "../IGameSettings.h"
 #include "QuestInfo.h"
 
 #include "../campaign/CampaignState.h"
@@ -104,7 +105,7 @@ void CGameStateCampaign::trimCrossoverHeroesParameters(vstd::RNG & randomGenerat
 		//trimming sec skills
 		for(auto & hero : campaignHeroReplacements)
 		{
-			hero.hero->secSkills = hero.hero->getHeroType()->secSkillsInit;
+			hero.hero->resetSecondarySkills(gameState->getSettings().getBoolean(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS));
 			hero.hero->recreateSecondarySkillsBonuses();
 		}
 	}

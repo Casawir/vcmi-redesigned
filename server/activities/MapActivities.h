@@ -125,11 +125,15 @@ class LevelUpRoutine final : public Activity, public IRoutine
 {
 	/// Stored as id: the routine outlives every prompt it pushes.
 	ObjectInstanceID hero;
+	bool afterExperience;
+	ObjectInstanceID townToVisit;
 
 public:
 	static constexpr ActivityType TYPE = ActivityType::HeroLevelUp;
 
-	LevelUpRoutine(CGameHandler * owner, const CGHeroInstance * hero);
+	/// afterExperience: experienceApplied() is called on the object of the visit below the routine.
+	/// townToVisit: the hero visits this town once nothing is left to ask.
+	LevelUpRoutine(CGameHandler * owner, const CGHeroInstance * hero, bool afterExperience = true, ObjectInstanceID townToVisit = ObjectInstanceID());
 
 	IRoutine * asRoutine() final { return this; }
 	StepResult advance() final;

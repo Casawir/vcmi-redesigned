@@ -212,6 +212,10 @@ public:
 	void visitCastleObjects(const CGTownInstance * obj, const std::vector<const CGHeroInstance * > & visitors);
 	/// Grants every pending level without asking. For heroes that have no player to ask.
 	void levelUpHeroAutomatically(const CGHeroInstance * hero);
+	/// Question asking the player for one of the starting secondary skills of the hero
+	HeroLevelUp startingSkillChoice(const CGHeroInstance * hero);
+	/// Asks the owner for the starting skills the hero still lacks, if any, then lets the hero visit the town
+	void askStartingSkills(const CGHeroInstance * hero, const CGTownInstance * townToVisit = nullptr);
 	void levelUpCommanderAutomatically(const CCommanderInstance * c);
 
 	/// Rolls the skills offered by one level and applies the level itself, without asking.

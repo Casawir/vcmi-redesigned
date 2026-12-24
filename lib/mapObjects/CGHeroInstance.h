@@ -110,6 +110,8 @@ public:
 	std::vector<std::pair<SecondarySkill,ui8> > secSkills; //first - ID of skill, second - level of skill (1 - basic, 2 - adv., 3 - expert); if hero has ability (-1, -1) it meansthat it should have default secondary abilities
 	/// Hero level at which each skill with offer cooldown was last gained or upgraded
 	std::map<SecondarySkill, ui32> secSkillsGainedAtLevel;
+	/// Starting secondary skills the player has yet to pick
+	ui8 startingSkillPicks = 0;
 	EHeroGender gender;
 
 	std::string nameCustomTextId;
@@ -230,6 +232,12 @@ public:
 	bool canLearnSkillOnLevelUp(const SecondarySkill & which) const;
 	/// Returns true if campaign rules ban this skill from level-up offers of this hero
 	bool isSkillBannedOnLevelUp(const SecondarySkill & which) const;
+	/// Returns true if the skill was gained too recently to be offered again
+	bool isSkillOnOfferCooldown(const SecondarySkill & which) const;
+	/// Every new or improvable secondary skill the hero's class can gain
+	std::vector<SecondarySkill> skillsToChooseFrom() const;
+	/// Gives the hero the secondary skills of his type, or as many levels of them for the player to pick
+	void resetSecondarySkills(bool pickedByPlayer);
 
 	void setExperience(si64 value, ChangeValueMode mode);
 	void setPrimarySkill(PrimarySkill primarySkill, si64 value, ChangeValueMode mode);
@@ -404,6 +412,8 @@ public:
 		h & secSkills;
 		if (h.hasFeature(Handler::Version::SECONDARY_SKILL_OFFER_COOLDOWN))
 			h & secSkillsGainedAtLevel;
+		if (h.hasFeature(Handler::Version::STARTING_SKILL_PICKS))
+			h & startingSkillPicks;
 		h & movement;
 		h & gender;
 		h & inTownGarrison;

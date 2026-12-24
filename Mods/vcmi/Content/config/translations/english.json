@@ -895,6 +895,9 @@
 	"vcmi.kingdomOverview.secSkillOverflow.help": "{More skills}\n\nThis hero has more skills.\nYou can see all of them in the hero overview.",
 	"vcmi.kingdomOverview.secSkillOverflow.hover": "More skills",
 	"vcmi.list.or": " or ",
+	"vcmi.levelUp.chooseSkill": "Choose a skill",
+	"vcmi.levelUp.startingSkill": "%s picks a starting skill",
+
 	"vcmi.lobby.author": "Author",
 	"vcmi.lobby.backToLobby": "Return to lobby",
 	"vcmi.lobby.battleOnlyMode": "Battle Mode",

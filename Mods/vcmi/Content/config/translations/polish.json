@@ -895,6 +895,9 @@
 	"vcmi.kingdomOverview.secSkillOverflow.help": "{Więcej umiejętności}\n\nTen bohater ma więcej umiejętności.\nMożesz je wszystkie zobaczyć w przeglądzie bohatera.",
 	"vcmi.kingdomOverview.secSkillOverflow.hover": "Więcej umiejętności",
 	"vcmi.list.or": " lub ",
+	"vcmi.levelUp.chooseSkill": "Wybierz umiejętność",
+	"vcmi.levelUp.startingSkill": "%s wybiera umiejętność startową",
+
 	"vcmi.lobby.author": "Autor",
 	"vcmi.lobby.backToLobby": "Powrót do lobby",
 	"vcmi.lobby.battleOnlyMode": "Pojedynek",

@@ -206,7 +206,23 @@ StepResult TurnStartRoutine::advance()
 			DiplomacyActivity::announceBroken(*gh, getPlayers().front());
 			// one offer at a time: the step is repeated until none is left
 			if(!DiplomacyActivity::askOffer(*gh, getPlayers().front()))
-				activeStep = Step::CollectVisits;
+				activeStep = Step::StartingSkills;
+			return StepResult::Continue;
+
+		case Step::StartingSkills:
+			// one hero at a time: the step is repeated until none lacks a skill
+			if(const auto * playerState = gh->gameInfo().tryGetPlayerState(getPlayers().front()))
+			{
+				for(const auto * hero : playerState->getHeroes())
+				{
+					if(hero->startingSkillPicks > 0)
+					{
+						gh->askStartingSkills(hero);
+						return StepResult::Continue;
+					}
+				}
+			}
+			activeStep = Step::CollectVisits;
 			return StepResult::Continue;
 
 		case Step::CollectVisits:

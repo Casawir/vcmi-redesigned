@@ -187,6 +187,62 @@ bool CGHeroInstance::canLearnSkillOnLevelUp(const SecondarySkill & which) const
 	return canLearnSkill(which);
 }
 
+bool CGHeroInstance::isSkillOnOfferCooldown(const SecondarySkill & which) const
+{
+	const auto gainedAt = secSkillsGainedAtLevel.find(which);
+	return gainedAt != secSkillsGainedAtLevel.end() && level < gainedAt->second + static_cast<ui32>(which.toSkill()->offerCooldown);
+}
+
+void CGHeroInstance::resetSecondarySkills(bool pickedByPlayer)
+{
+	secSkills = getHeroType()->secSkillsInit;
+	startingSkillPicks = 0;
+
+	if(pickedByPlayer)
+	{
+		for(const auto & skill : secSkills)
+			startingSkillPicks += skill.second;
+		secSkills.clear();
+	}
+}
+
+std::vector<SecondarySkill> CGHeroInstance::skillsToChooseFrom() const
+{
+	std::vector<SecondarySkill> result;
+	std::vector<SecondarySkill> onCooldown;
+	bool anyImprovable = false;
+	for(int i = 0; i < LIBRARY->skillh->size(); ++i)
+	{
+		const SecondarySkill skill(i);
+		const int known = getSecSkillLevel(skill);
+
+		if(known > 0)
+		{
+			if(known >= MasteryLevel::EXPERT)
+				continue;
+
+			if(isSkillOnOfferCooldown(skill))
+			{
+				onCooldown.push_back(skill);
+				continue;
+			}
+			anyImprovable = true;
+			result.push_back(skill);
+		}
+		else if(canLearnSkill() && canLearnSkillOnLevelUp(skill))
+		{
+			// a skill with no chance for the class belongs to another one
+			const auto chance = getHeroClass()->secSkillProbability.find(skill);
+			if(chance != getHeroClass()->secSkillProbability.end() && chance->second > 0)
+				result.push_back(skill);
+		}
+	}
+	// skills on offer cooldown are offered only if nothing else can be upgraded
+	if(!anyImprovable)
+		result.insert(result.end(), onCooldown.begin(), onCooldown.end());
+	return result;
+}
+
 bool CGHeroInstance::isSkillBannedOnLevelUp(const SecondarySkill & which) const
 {
 	static const std::set<SecondarySkill> yogBannedSkills = {
@@ -477,7 +533,7 @@ void CGHeroInstance::initHero(IGameRandomizer & gameRandomizer, bool isFake)
 		}
 	}
 	if(secSkills.size() == 1 && secSkills[0] == std::pair<SecondarySkill,ui8>(SecondarySkill::NONE, -1)) //set secondary skills to default
-		secSkills = getHeroType()->secSkillsInit;
+		resetSecondarySkills(cb->getSettings().getBoolean(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS));
 
 	setFormation(EArmyFormation::LOOSE);
 	if (!stacksCount()) //standard army//initial army

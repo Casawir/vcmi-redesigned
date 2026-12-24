@@ -1534,6 +1534,76 @@ TEST_F(LevelUpActivityTest, aPrimarySkillCanNotBePickedWithTheSettingOff)
 	EXPECT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 2), ReplyOutcome::RejectedInvalidAnswer);
 }
 
+TEST_F(LevelUpActivityTest, aHeroPicksHisStartingSkillsWithoutGainingALevel)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS, true);
+	overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+	ASSERT_TRUE(hero->secSkills.empty());
+	const int picks = hero->startingSkillPicks;
+	ASSERT_EQ(picks, 2);
+
+	const int level = hero->level;
+	std::array<int, GameConstants::PRIMARY_SKILLS> before{};
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		before[skill.getNum()] = hero->getBasePrimarySkillValue(skill);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.askStartingSkills(hero);
+
+	for(int i = 0; i < picks; ++i)
+	{
+		auto prompt = gameHandler.activities->topActivity(player);
+		ASSERT_NE(prompt, nullptr) << "pick " << i;
+		ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 0), ReplyOutcome::Accepted);
+	}
+
+	EXPECT_EQ(gameHandler.activities->topActivity(player), nullptr);
+	EXPECT_EQ(hero->startingSkillPicks, 0);
+	EXPECT_EQ(hero->level, level);
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		EXPECT_EQ(hero->getBasePrimarySkillValue(skill), before[skill.getNum()]) << "primary skill " << skill.getNum();
+
+	// the same skill picked twice is advanced, so the levels add up however the picks are spread
+	int levels = 0;
+	for(const auto & skill : hero->secSkills)
+		levels += skill.second;
+	EXPECT_EQ(levels, picks);
+}
+
+TEST_F(LevelUpActivityTest, theWholeListIsOfferedWithoutSkillsOfOtherClasses)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_OFFER_ALL_SKILLS, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+
+	const auto offered = hero->skillsToChooseFrom();
+	ASSERT_GT(offered.size(), 3u);
+	// a knight has no chance to learn necromancy
+	EXPECT_FALSE(vstd::contains(offered, SecondarySkill(SecondarySkill::NECROMANCY)));
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000); // exactly one level
+
+	auto prompt = gameHandler.activities->topActivity(player);
+	ASSERT_NE(prompt, nullptr);
+
+	const auto lastOffered = hero->skillsToChooseFrom().back();
+	const int known = hero->getSecSkillLevel(lastOffered);
+	const int answer = static_cast<int>(offered.size()) - 1;
+	ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, answer), ReplyOutcome::Accepted);
+	EXPECT_EQ(hero->getSecSkillLevel(lastOffered), known + 1);
+}
+
 TEST_F(LevelUpActivityTest, answerNamingASupersededQuestionIsIgnored)
 {
 	const PlayerColor player(0);
@@ -2066,6 +2136,47 @@ TEST_F(MapObjectVisitTest, aTownEntryLeavesOneVisitIdentifyingTheObjectAndTheHer
 
 	EXPECT_EQ(gameHandler.activities->findVisit(town->id), nullptr);
 	EXPECT_EQ(gameHandler.getVisitingHero(town), nullptr);
+}
+
+TEST_F(MapObjectVisitTest, aTownIsVisitedOnlyAfterTheStartingSkillsArePicked)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS, true);
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.town(int3(8, 8, 0), FactionID(5), player)  // Dungeon
+		.hero(int3(6, 8, 0), HeroTypeID(0), player); // the town entrance
+	startWithMap(std::move(builder));
+
+	auto * hero = findHeroByOwner(player);
+	auto * town = findFirst<CGTownInstance>();
+	ASSERT_NE(hero, nullptr);
+	ASSERT_NE(town, nullptr);
+	const int level = hero->level;
+
+	// The Battle Scholar Academy grants experience, so the visit opens a level-up of its own
+	ASSERT_TRUE(town->rewardableBuildings.count(BuildingID::SPECIAL_4));
+	town->addBuilding(BuildingID::SPECIAL_4);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.askStartingSkills(hero, town);
+
+	int answered = 0;
+	while(auto pending = gameHandler.activities->topActivity(player))
+	{
+		if(hero->startingSkillPicks > 0)
+		{
+			EXPECT_EQ(gameHandler.activities->findVisit(town->id), nullptr) << "the town was visited before the picks";
+		}
+		ASSERT_EQ(gameHandler.activities->submitReply(pending->getActiveQuestionID(), player, 0),
+			ReplyOutcome::Accepted);
+		ASSERT_LT(++answered, 20) << "the picks and the visit did not finish";
+	}
+
+	EXPECT_EQ(hero->startingSkillPicks, 0);
+	EXPECT_GT(hero->level, level) << "the town was never visited";
 }
 
 TEST_F(MapObjectVisitTest, turnStartVisitsWaitForThePlayerToAcceptTheTurn)

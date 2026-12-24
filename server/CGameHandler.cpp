@@ -167,10 +167,30 @@ HeroLevelUp CGameHandler::rollHeroLevelUp(const CGHeroInstance * hero)
 	hlu.heroId = hero->id;
 	hlu.primskill = primarySkill;
 	hlu.skills = randomizer->rollSecondarySkills(hero);
+	// a player picks from the whole list; a hero without one keeps the weighted roll
+	if(hero->tempOwner.isValidPlayer() && gameInfo().getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_OFFER_ALL_SKILLS))
+		hlu.skills = hero->skillsToChooseFrom();
 	// level is raised only once the pack is applied
 	hlu.moreLevelsFollow = hero->level + 2 <= gameState().getHeroLevelLimit() && hero->exp >= LIBRARY->heroh->reqExp(hero->level + 2);
 
 	return hlu;
+}
+
+HeroLevelUp CGameHandler::startingSkillChoice(const CGHeroInstance * hero)
+{
+	HeroLevelUp hlu;
+	hlu.player = hero->tempOwner;
+	hlu.heroId = hero->id;
+	hlu.primskill = PrimarySkill::NONE;
+	hlu.skills = hero->skillsToChooseFrom();
+	hlu.moreLevelsFollow = hero->startingSkillPicks > 1;
+	return hlu;
+}
+
+void CGameHandler::askStartingSkills(const CGHeroInstance * hero, const CGTownInstance * townToVisit)
+{
+	if(hero->startingSkillPicks > 0 && hero->tempOwner.isValidPlayer())
+		activities->addActivity(std::make_shared<LevelUpRoutine>(this, hero, false, townToVisit ? townToVisit->id : ObjectInstanceID()));
 }
 
 void CGameHandler::levelUpHeroAutomatically(const CGHeroInstance * hero)
@@ -1511,6 +1531,7 @@ void CGameHandler::giveHero(ObjectInstanceID id, PlayerColor player, ObjectInsta
 	//Reveal fow around new hero, especially released from Prison
 	const auto * h = gameInfo().getHero(id);
 	changeFogOfWar(h->getSightCenter(), h->getSightRadius(), player, ETileVisibility::REVEALED);
+	askStartingSkills(h);
 }
 
 void CGameHandler::changeObjPos(ObjectInstanceID objid, int3 newPos, const PlayerColor & initiator)

@@ -373,11 +373,8 @@ std::vector<SecondarySkill> GameRandomizer::rollSecondarySkills(const CGHeroInst
 	// skills on offer cooldown are offered only if nothing else can be upgraded
 	std::set<SecondarySkill> withheld;
 	for(const auto & skill : basicAndAdv)
-	{
-		auto gainedAt = hero->secSkillsGainedAtLevel.find(skill);
-		if(gainedAt != hero->secSkillsGainedAtLevel.end() && hero->level < gainedAt->second + static_cast<ui32>(skill.toSkill()->offerCooldown))
+		if(hero->isSkillOnOfferCooldown(skill))
 			withheld.insert(skill);
-	}
 
 	while (skills.size() < upgradedSkillsToSelect && !basicAndAdv.empty())
 	{

@@ -1414,7 +1414,7 @@ struct DLL_LINKAGE HeroLevelUp : public Question
 	PlayerColor player;
 	ObjectInstanceID heroId;
 
-	PrimarySkill primskill = PrimarySkill::ATTACK;
+	PrimarySkill primskill = PrimarySkill::ATTACK; ///< NONE when a starting skill is asked for and no level is gained
 	std::vector<SecondarySkill> skills;
 	bool moreLevelsFollow = false; ///< hero gains another level after this one, so its window can stay open
 

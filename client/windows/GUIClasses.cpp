@@ -491,8 +491,7 @@ void CSplitWindow::sliderMoved(int to)
 }
 
 CLevelWindow::CLevelWindow(CPlayerInterface * askedInterface, const CGHeroInstance * hero, PrimarySkill pskill, const std::vector<SecondarySkill> & skills, bool moreLevels, QuestionID question)
-	: CWindowObject(PLAYER_COLORED, ImagePath::builtin("LVLUPBKG")),
-	skillViewOffset(0)
+	: CWindowObject(PLAYER_COLORED, ImagePath::builtin("LVLUPBKG"))
 {
 	OBJECT_CONSTRUCTION;
 
@@ -511,7 +510,6 @@ void CLevelWindow::initLevelUpData(CPlayerInterface * askedInterface, const CGHe
 	hero = heroInstance;
 	questionID = question;
 	skills = availableSkills;
-	skillViewOffset = 0;
 	sortedSkills = availableSkills;
 	std::sort(sortedSkills.begin(), sortedSkills.end(), [heroInstance](auto a, auto b) {
 		if(heroInstance->getSecSkillLevel(a) == heroInstance->getSecSkillLevel(b))
@@ -522,8 +520,6 @@ void CLevelWindow::initLevelUpData(CPlayerInterface * askedInterface, const CGHe
 
 void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 {
-	buttonLeft.reset();
-	buttonRight.reset();
 	portrait.reset();
 	ok.reset();
 	mainTitle.reset();
@@ -531,26 +527,13 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	skillIcon.reset();
 	skillValue.reset();
 	primaryBox.reset();
+	primaryFrames.clear();
+	primaryBackground.reset();
+
+	// no primary skill means that a starting skill is asked for and no level was gained
+	startingSkill = pskill == PrimarySkill::NONE;
 
 	createSkillBox();
-
-	if(skills.size() > 3)
-	{
-		buttonLeft = std::make_shared<CButton>(Point(23, 309), AnimationPath::builtin("HSBTNS3"), CButton::tooltip(), [this](){
-			if(skillViewOffset > 0)
-				skillViewOffset--;
-			else
-				skillViewOffset = this->skills.size() - 1;
-			createSkillBox();
-		}, EShortcut::MOVE_LEFT);
-		buttonRight = std::make_shared<CButton>(Point(pos.w - 45, 309), AnimationPath::builtin("HSBTNS5"), CButton::tooltip(), [this](){
-			if(skillViewOffset < this->skills.size() - 1)
-				skillViewOffset++;
-			else
-				skillViewOffset = 0;
-			createSkillBox();
-		}, EShortcut::MOVE_RIGHT);
-	}
 
 	portrait = std::make_shared<CHeroArea>(170, 66, hero);
 	portrait->addClickCallback(nullptr);
@@ -559,7 +542,7 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 
 	//%s has gained a level.
 	MetaString mainTitleText;
-	mainTitleText.appendTextID("core.genrltxt.444");
+	mainTitleText.appendTextID(startingSkill ? "vcmi.levelUp.startingSkill" : "core.genrltxt.444");
 	mainTitleText.replaceTextID(hero->getNameTextID());
 
 	mainTitle = std::make_shared<CLabel>(192, 33, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, mainTitleText.toString(&GAME->translator()));
@@ -573,6 +556,9 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 
 	levelTitle = std::make_shared<CLabel>(192, 162, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, levelTitleText.toString(&GAME->translator()));
 
+	if(startingSkill)
+		return;
+
 	if(hero->cb->getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL))
 	{
 		std::vector<std::shared_ptr<CSelectableComponent>> comps;
@@ -581,8 +567,25 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 			comps.push_back(std::make_shared<CSelectableComponent>(Component(ComponentType::PRIM_SKILL, PrimarySkill(i)), nullptr, CComponent::medium));
 
 		// the window picture has frames for one icon and one caption here, the four choices need the area clean
-		primaryBackground = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(16, 180, pos.w - 32, 100));
+		primaryBackground = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(16, 180, pos.w - 32, 88));
+
+		// the raised frame the window picture has around its one icon, repeated for each choice; created first to lie below
+		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
+			primaryFrames.push_back(std::make_shared<CPicture>(ImagePath::builtin("LVLUPBKG"), Rect(171, 188, 47, 47)));
+
+		// equal widths, so that the box spaces the icons evenly whatever the length of their names
+		int widest = 0;
+		for(const auto & comp : comps)
+			widest = std::max(widest, comp->pos.w);
+		for(auto & comp : comps)
+		{
+			comp->pos.x -= (widest - comp->pos.w) / 2;
+			comp->pos.w = widest;
+		}
+
 		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), nullptr, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
+		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
+			primaryFrames[i]->moveTo(comps[i]->image->pos.topLeft() - Point(3, 2));
 		comps.at(pskill.getNum())->onSelect(); // the rolled skill is preselected
 		// the number keys pick the secondary skill only, one key press must not change both choices
 		for(auto & comp : comps)
@@ -608,34 +611,24 @@ void CLevelWindow::updateLevelUpData(CPlayerInterface * askedInterface, const CG
 	redraw();
 }
 
-std::vector<SecondarySkill> getSkillsToShow(const std::vector<SecondarySkill>& skills, int offset, int count)
-{
-	std::vector<SecondarySkill> result;
-
-	int size = skills.size();
-	if (size == 0 || count <= 0) return result;
-
-	offset = offset % size; // ensure offset is within bounds
-	for (int i = 0; i < std::min(count, size); ++i)
-	{
-		int index = (offset + i) % size; // ring buffer like
-		result.push_back(skills[index]);
-	}
-
-	return result;
-}
-
 void CLevelWindow::createSkillBox()
 {
 	OBJECT_CONSTRUCTION;
 
 	box.reset();
+	skillIcon.reset();
+	skillGrid.clear();
+	skillName.reset();
+	gridSelection = -1;
 
-	std::vector<SecondarySkill> skillsToShow = skills.size() > 3 ? getSkillsToShow(sortedSkills, skillViewOffset, 3) : sortedSkills;
-	if(!skillsToShow.empty())
+	if(skills.size() > 3)
+	{
+		createSkillGrid();
+	}
+	else if(!skills.empty())
 	{
 		std::vector<std::shared_ptr<CSelectableComponent>> comps;
-		for(auto & skill : skillsToShow)
+		for(auto & skill : sortedSkills)
 		{
 			auto comp = std::make_shared<CSelectableComponent>(ComponentType::SEC_SKILL, skill, hero->getSecSkillLevel(SecondarySkill(skill))+1, CComponent::medium);
 			comp->onChoose = std::bind(&CLevelWindow::submitSelection, this);
@@ -649,6 +642,58 @@ void CLevelWindow::createSkillBox()
 	redraw();
 }
 
+void CLevelWindow::createSkillGrid()
+{
+	OBJECT_CONSTRUCTION;
+
+	constexpr int iconSize = 32;
+	constexpr int top = 284;
+	constexpr int rowStep = 33;
+	// four rows fit above the OK button, a longer list gets more columns, closer together
+	const int columns = std::max<int>(10, (sortedSkills.size() + 3) / 4);
+	const int columnStep = std::min(35, (pos.w - 40 - iconSize) / (columns - 1));
+
+	// with no primary skill to show, the name goes into the caption bar of the window picture
+	const int nameHeight = startingSkill ? 253 : 272;
+	skillName = std::make_shared<CLabel>(192, nameHeight, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.levelUp.chooseSkill"));
+
+	for(int i = 0; i < static_cast<int>(sortedSkills.size()); ++i)
+	{
+		const SecondarySkill skill = sortedSkills[i];
+		auto comp = std::make_shared<CSelectableComponent>(ComponentType::SEC_SKILL, skill, hero->getSecSkillLevel(skill) + 1, CComponent::small);
+
+		std::string name = comp->getSubtitle();
+		std::replace(name.begin(), name.end(), '\n', ' ');
+		comp->removeSubtitle();
+
+		const int inRow = std::min<int>(columns, sortedSkills.size() - i / columns * columns);
+		const int left = (pos.w - (inRow - 1) * columnStep - iconSize) / 2;
+		comp->moveTo(pos.topLeft() + Point(left + i % columns * columnStep, top + i / columns * rowStep));
+
+		// a list long enough to overlap the icons must not let the covered one take the click
+		comp->pos.w = std::min(comp->pos.w, columnStep);
+
+		// the number keys can not reach a list of this size
+		comp->assignedKey = EShortcut::NONE;
+		const int level = hero->getSecSkillLevel(skill) + 1;
+		comp->onSelect = [this, i, name, skill, level]()
+		{
+			OBJECT_CONSTRUCTION;
+			if(gridSelection >= 0)
+				skillGrid[gridSelection]->select(false);
+			gridSelection = i;
+			skillGrid[i]->select(true);
+			skillName->setText(name);
+			// and the picked icon into its frame, which is empty without a primary skill
+			if(startingSkill)
+				skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("SECSKILL"), skill.getNum() * 3 + 2 + level, 0, 172, 190);
+			redraw();
+		};
+		comp->onChoose = std::bind(&CLevelWindow::submitSelection, this);
+		skillGrid.push_back(comp);
+	}
+}
+
 void CLevelWindow::submitSelection()
 {
 	if(!selectionSubmitted)
@@ -657,6 +702,8 @@ void CLevelWindow::submitSelection()
 
 		if(box)
 			idx = box->selectedIndex();
+		else if(!skillGrid.empty())
+			idx = gridSelection;
 
 		// the server takes the picked primary skill in the answer: skill + choices * (primary + 1)
 		const int primaryPart = primaryBox ? std::max<int>(1, skills.size()) * (primaryBox->selectedIndex() + 1) : 0;
@@ -677,7 +724,7 @@ void CLevelWindow::submitSelection()
 					return; // require explicit selection
 			}
 
-			const auto & chosen = sortedSkills[(idx + skillViewOffset) % skills.size()];
+			const auto & chosen = sortedSkills.at(idx);
 			auto it = std::find(skills.begin(), skills.end(), chosen);
 
 			answer(primaryPart + std::distance(skills.begin(), it));

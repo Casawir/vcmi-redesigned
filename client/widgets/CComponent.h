@@ -52,6 +52,8 @@ public:
 
 	std::string getDescription() const;
 	std::string getSubtitle() const;
+	/// Leaves only the picture, for lists too dense for names
+	void removeSubtitle();
 
 	CComponent(ComponentType Type, ComponentSubType Subtype, std::optional<int32_t> Val = std::nullopt, ESize imageSize=large, EFonts font = FONT_SMALL);
 	CComponent(ComponentType Type, ComponentSubType Subtype, const std::string & Val, ESize imageSize=large, EFonts font = FONT_SMALL);

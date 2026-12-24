@@ -555,6 +555,12 @@
 			/// If set, the player picks the primary skill gained with a level, the rolled one is preselected
 			"levelupChoosePrimarySkill" : false,
 
+			/// If set, the player is offered every secondary skill the hero's class can gain, instead of a rolled few
+			"levelupOfferAllSkills" : false,
+
+			/// If set, a hero starts without his secondary skills and the player picks the same number of them
+			"chooseStartingSkills" : false,
+
 			/// maximal secondary skills per hero
 			"skillPerHero" : 8,
 

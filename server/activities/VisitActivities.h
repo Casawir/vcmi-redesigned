@@ -110,6 +110,7 @@ class TurnStartRoutine final : public Activity, public IRoutine
 		Pause,
 		Events,
 		Diplomacy,
+		StartingSkills,
 		CollectVisits,
 		Visits
 	};

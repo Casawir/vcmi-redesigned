@@ -33,6 +33,7 @@ class MoraleLuckBox;
 class CHeroArea;
 class CSlider;
 class CComponentBox;
+class CSelectableComponent;
 class CTextInput;
 class CListBox;
 class CLabelGroup;
@@ -154,13 +155,14 @@ class CLevelWindow : public CWindowObject
 	std::shared_ptr<CComponentBox> box; //skills to select
 	std::shared_ptr<CFilledTexture> primaryBackground;
 	std::shared_ptr<CComponentBox> primaryBox; ///< primary skills to select, if the player picks it
+	std::vector<std::shared_ptr<CPicture>> primaryFrames;
+	std::vector<std::shared_ptr<CSelectableComponent>> skillGrid; ///< replaces the box when more skills are offered than it shows
+	std::shared_ptr<CLabel> skillName; ///< of the skill selected in the grid
+	bool startingSkill = false; ///< a starting skill is asked for and no level was gained
+	int gridSelection = -1;
 	QuestionID questionID;
 	CPlayerInterface * owner = nullptr; ///< interface that was asked; in hotseat it may not be the current one
 	bool moreLevelsFollow = false; ///< window stays open for the next level instead of closing on selection
-
-	int skillViewOffset = 0;
-	std::shared_ptr<CButton> buttonLeft;
-	std::shared_ptr<CButton> buttonRight;
 
 	std::vector<SecondarySkill> skills;
 	std::vector<SecondarySkill> sortedSkills;
@@ -170,6 +172,7 @@ class CLevelWindow : public CWindowObject
 	void initLevelUpData(CPlayerInterface * askedInterface, const CGHeroInstance * heroInstance, const std::vector<SecondarySkill> & availableSkills, bool moreLevels, QuestionID question);
 	void createLevelUpControls(PrimarySkill pskill);
 	void createSkillBox();
+	void createSkillGrid();
 	void submitSelection();
 	void answer(ui32 selection);
 
