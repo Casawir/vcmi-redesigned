@@ -219,6 +219,8 @@ public:
 	/// Place a terrain overlay without object data, such as Cursed Ground or Magic Plains
 	TinyH3MBuilder & terrainOverlay(const int3 & pos, MapObjectID id);
 
+	TinyH3MBuilder & magicWell(const int3 & pos);
+
 	/// Specific artifact pickup.
 	TinyH3MBuilder & artifact(const int3 & pos, ArtifactID artifact);
 

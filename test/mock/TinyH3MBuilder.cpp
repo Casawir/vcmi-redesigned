@@ -465,6 +465,11 @@ TinyH3MBuilder & TinyH3MBuilder::terrainOverlay(const int3 & pos, MapObjectID id
 	return *this;
 }
 
+TinyH3MBuilder & TinyH3MBuilder::magicWell(const int3 & pos)
+{
+	return terrainOverlay(pos, Obj::MAGIC_WELL);
+}
+
 TinyH3MBuilder & TinyH3MBuilder::artifact(const int3 & pos, ArtifactID artifact)
 {
 	ObjectSpec spec;
@@ -1370,7 +1375,8 @@ void TinyH3MBuilder::writeObjects(TinyH3MWriter & w) const
 			case Obj::CURSED_GROUND1:
 			case Obj::MAGIC_PLAINS1:
 			case Obj::OBELISK:
-				break; // terrain overlays and obelisks carry no object data
+			case Obj::MAGIC_WELL:
+				break; // terrain overlays, obelisks and the well carry no object data
 
 			default:
 				throw std::runtime_error("TinyH3MBuilder: object body not implemented for id="
