@@ -5,8 +5,20 @@
 		{
 			"urielBossBank" :
 			{
-				// Boss Encounters 1.0.0 gives the 4th guard set 40-60, the range of the 3rd, so a roll of 60-79 selects no set
-				"rewards" : { "modify@4" : { "appearChance" : { "min" : 60, "max" : 80 } } }
+				// one guard army and reward in place of the five random ones of Boss Encounters
+				"rewards" :
+				[
+					{
+						"message" : 34,
+						"guards" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+						],
+						"creatures" : [ { "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" } ],
+						"artifacts" : [ { "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" } ]
+					}
+				]
 			}
 		}
 	}
