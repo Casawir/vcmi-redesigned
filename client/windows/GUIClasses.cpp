@@ -647,7 +647,7 @@ void CLevelWindow::createSkillGrid()
 	OBJECT_CONSTRUCTION;
 
 	constexpr int iconSize = 32;
-	constexpr int top = 284;
+	constexpr int top = 280;
 	constexpr int rowStep = 33;
 	// four rows fit above the OK button, a longer list gets more columns, closer together
 	const int columns = std::max<int>(10, (sortedSkills.size() + 3) / 4);
