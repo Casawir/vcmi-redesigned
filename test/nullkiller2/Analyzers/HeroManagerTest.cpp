@@ -113,6 +113,14 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEconomyAndMove
 	EXPECT_EQ(chosen(support, {SecondarySkill::OFFENCE}, {SecondarySkill::EAGLE_EYE, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroKeepsTheRolledPrimarySkill)
+{
+	startGame();
+
+	const NK2AI::HeroPtr heroPtr(support, callback.get());
+	EXPECT_EQ(gateway->nullkiller->heroManager->selectPrimarySkill(heroPtr, PrimarySkill::ATTACK), std::nullopt);
+}
+
 TEST(Nullkiller2_Analyzers_HeroManager, armyCarrierBeatsBetterHeroProfileForMainRole)
 {
 	constexpr uint64_t strongestArmy = 10000;

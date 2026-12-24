@@ -292,7 +292,7 @@ static float scoreLevelUp(const CGHeroInstance * hero, SecondarySkill skill, flo
 	return score >= worthASlot ? score + 3 : score - 2;
 }
 
-int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const
+bool HeroManager::isFighter(const HeroPtr & heroPtr) const
 {
 	const auto * hero = heroPtr.getUnverified();
 	// the hero with the biggest army fights even while sitting in a town, other heroes sitting there do not
@@ -300,8 +300,33 @@ int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector
 	{
 		return other->getArmyStrength() > hero->getArmyStrength();
 	});
-	const bool fighter = biggestArmy || (getHeroRoleOrDefault(heroPtr) == MAIN && !hero->isGarrisoned());
-	const auto & evaluator = fighter ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
+	return biggestArmy || (getHeroRoleOrDefault(heroPtr) == MAIN && !hero->isGarrisoned());
+}
+
+std::optional<PrimarySkill> HeroManager::selectPrimarySkill(const HeroPtr & heroPtr, PrimarySkill rolled) const
+{
+	if(!isFighter(heroPtr))
+		return std::nullopt;
+
+	const auto * hero = heroPtr.getUnverified();
+	// the server raises the rolled skill before it asks
+	const auto before = [hero, rolled](PrimarySkill skill)
+	{
+		return hero->getBasePrimarySkillValue(skill) - (skill == rolled ? 1 : 0);
+	};
+	// a might hero needs his army to hit hard and last, a magic hero needs strong spells and the mana for them
+	// Yog of the campaign is a wizard who has given up magic
+	const bool magic = hero->getHeroClass()->affinity == CHeroClass::MAGIC && !hero->isCampaignYog();
+	const PrimarySkill first = magic ? PrimarySkill::SPELL_POWER : PrimarySkill::ATTACK;
+	const PrimarySkill second = magic ? PrimarySkill::KNOWLEDGE : PrimarySkill::DEFENSE;
+
+	return before(second) < before(first) ? second : first;
+}
+
+int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const
+{
+	const auto * hero = heroPtr.getUnverified();
+	const auto & evaluator = isFighter(heroPtr) ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
 	const bool wholeList = offersEverySkill(hero, skills);
 	int result = 0;
 	float resultScore = -100;
