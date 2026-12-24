@@ -90,6 +90,7 @@ Goals::TGoalVec BuildingBehavior::decompose(const Nullkiller * aiNk) const
 	auto isGoldPressureLow = !aiNk->buildAnalyzer->isGoldPressureOverMax();
 	// under gold pressure other buildings wait for the income ones; with none left they would never be built
 	const bool holdForIncome = !isGoldPressureLow && isIncomeBuildingPending(*aiNk);
+	const bool isSaving = aiNk->getLockedResources().marketValue() > 0;
 
 	// Simplification: Moved this call before getting into the decomposer
 	// aiNk->dangerHitMap->updateHitMap();
@@ -119,7 +120,10 @@ Goals::TGoalVec BuildingBehavior::decompose(const Nullkiller * aiNk) const
 		{
 			for (auto& buildingInfo : developmentInfo.toBuild)
 			{
-				if (!holdForIncome || buildingInfo.dailyIncome[EGameResID::GOLD] > 0)
+				// a building that does not postpone the saved one costs the income nothing
+				const bool isFree = isSaving && !buildingInfo.isMissingResources && aiNk->keepsSavingsOnSchedule(buildingInfo.buildCost);
+
+				if (!holdForIncome || isFree || buildingInfo.dailyIncome[EGameResID::GOLD] > 0)
 				{
 					if (buildingInfo.isMissingResources)
 					{

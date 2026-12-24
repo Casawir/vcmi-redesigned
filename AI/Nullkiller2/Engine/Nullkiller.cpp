@@ -320,6 +320,7 @@ void Nullkiller::resetState()
 	std::unique_lock lockGuard(aiStateMutex);
 
 	lockedResources = TResources();
+	savings.clear();
 	scanDepth = ScanDepth::MAIN_FULL;
 	lockedHeroes.clear();
 	failedHeroPaths.clear();
@@ -1109,6 +1110,29 @@ TResources Nullkiller::getFreeResources() const
 void Nullkiller::lockResources(const TResources & res)
 {
 	lockedResources += res;
+	savings.push_back(res);
+}
+
+bool Nullkiller::keepsSavingsOnSchedule(const TResources & cost) const
+{
+	const auto stock = cc->getResourceAmount();
+	const auto income = buildAnalyzer->getDailyIncome();
+	const auto keepsDay = [&](const TResources & saving)
+	{
+		const auto daysWith = [&](const TResources & available)
+		{
+			auto missing = saving - available;
+			missing.removeNegative();
+			return missing.turnsToAccumulate(income);
+		};
+		const int days = daysWith(stock);
+
+		// a saving out of reach of the income allows no spending at all
+		return days != INT_MAX && daysWith(stock - cost) == days;
+	};
+
+	// the sum alone would hide one saving behind a rare resource of another, the savings alone would count gold twice
+	return stock.canAfford(cost) && keepsDay(lockedResources) && std::ranges::all_of(savings, keepsDay);
 }
 
 std::shared_ptr<const CPathsInfo> Nullkiller::getPathsInfo(const CGHeroInstance * h) const
