@@ -151,6 +151,21 @@ TEST(TreasurePlacerTest, PileDoesNotRepeatABuildingButRepeatsPickups)
 	EXPECT_FALSE(repeatsBuilding(resource, {&resource}));
 }
 
+TEST(TreasurePlacerTest, PileDoesNotHoldTwoPrisons)
+{
+	/*
+	 * Asserts: a second prison is refused although a prison leaves the map once its hero is freed.
+	 * Pass: a prison repeats a pile that holds a prison, not a pile that holds a resource.
+	 * Fail: one pile holds several prisons next to each other.
+	 */
+
+	ObjectInfo prison(Obj::PRISON, 0);
+	ObjectInfo resource(Obj::RESOURCE, 0);
+
+	EXPECT_FALSE(repeatsBuilding(prison, {&resource}));
+	EXPECT_TRUE(repeatsBuilding(prison, {&resource, &prison}));
+}
+
 TEST(TreasurePlacerTest, TreasureMinDistanceWithoutPreplacedObjects)
 {
 	/*
