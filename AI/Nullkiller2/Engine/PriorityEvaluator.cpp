@@ -1764,9 +1764,13 @@ float PriorityEvaluator::evaluate(
 				// TODO: Mircea: What's the point of this check for ::BUILDINGS? Isn't the priority itself just for buildings? To test
 				if(maxWillingToLoseForTask - evaluationContext.armyLossRatio < 0)
 					return 0;
-				//If we already have locked resources, we don't look at other buildings
+				// with resources saved for a building or a boat, only build what does not postpone it
 				if(aiNk->getLockedResources().marketValue() > 0)
-					return 0;
+				{
+					const auto * build = dynamic_cast<const Goals::BuildThis *>(task.get());
+					if(!build || build->buildingInfo.isMissingResources || !aiNk->keepsSavingsOnSchedule(build->buildingInfo.buildCost))
+						return 0;
+				}
 
 				// TODO: Mircea: See if evaluateConquestValue can be reused here as well, to test, don't want to disturb building logic
 				score += evaluationContext.conquestValue * 1000;

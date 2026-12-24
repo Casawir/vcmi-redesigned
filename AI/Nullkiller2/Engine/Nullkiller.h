@@ -104,6 +104,7 @@ private:
 	std::unique_ptr<PathfinderCache> pathfinderCache;
 	ScanDepth scanDepth;
 	TResources lockedResources;
+	std::vector<TResources> savings; ///< each lockResources call of the turn, lockedResources is their sum
 	bool useHeroChain;
 	bool openMap;
 	bool useObjectGraph;
@@ -177,6 +178,8 @@ public:
 	int32_t getFreeGold() const { return getFreeResources()[EGameResID::GOLD]; }
 	void lockResources(const TResources & res);
 	const TResources & getLockedResources() const { return lockedResources; }
+	/// Whether spending cost now leaves each of the savings, and all of them together, affordable on the same day as before
+	bool keepsSavingsOnSchedule(const TResources & cost) const;
 	ScanDepth getScanDepth() const { return scanDepth; }
 	bool isOpenMap() const { return openMap; }
 	bool isObjectGraphAllowed() const { return useObjectGraph; }
