@@ -24,7 +24,6 @@
 #include "../../lib/battle/BattleAction.h"
 #include "../../lib/battle/BattleStateInfoForRetreat.h"
 #include "../../lib/battle/CObstacleInstance.h"
-#include "../../lib/StartInfo.h"
 #include "../../lib/CStack.h" // TODO: remove
                               // Eventually only IBattleInfoCallback and battle::Unit should be used,
                               // CUnitState should be private and CStack should be removed completely
@@ -94,10 +93,7 @@ float CBattleAI::getStrengthRatio(std::shared_ptr<CBattleInfoCallback> cb, Battl
 	return enemy == 0 ? 1.0f : static_cast<float>(our) / enemy;
 }
 
-int getSimulationTurnsCount(const StartInfo * startInfo)
-{
-	return startInfo->difficulty < 4 ? 2 : 10;
-}
+constexpr int SIMULATION_TURNS_COUNT = 2;
 
 void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 {
@@ -133,7 +129,7 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	BattleEvaluator evaluator(
 		env, cb, stack, playerID, battleID, state.side,
 		getStrengthRatio(cb->getBattle(battleID), state.side),
-		getSimulationTurnsCount(env->game()->getStartInfo()));
+		SIMULATION_TURNS_COUNT);
 
 	result = evaluator.selectStackAction(stack);
 
