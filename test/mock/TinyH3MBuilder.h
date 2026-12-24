@@ -108,6 +108,8 @@ public:
 	TinyH3MBuilder & name(std::string s);
 	TinyH3MBuilder & description(std::string s);
 	TinyH3MBuilder & difficulty(EMapDifficulty d);
+	/// Puts a player into a team; once any player has one, the others stay in teams of their own
+	TinyH3MBuilder & team(PlayerColor color, TeamID id);
 	/// HotA-only bitmask of difficulties player may choose
 	TinyH3MBuilder & allowedDifficulties(uint8_t mask);
 	/// Maximum hero level, 0 for no limit. Written only for AB+ formats.
@@ -428,6 +430,7 @@ private:
 	int32_t        mapCombatRoundLimit = -1;
 
 	std::array<bool, 8> playerEnabled{};
+	std::array<std::optional<TeamID>, 8> playerTeams{};
 	std::array<uint32_t, 8> playerFactionMask = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	struct MainTown
 	{
