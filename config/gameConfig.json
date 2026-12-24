@@ -552,6 +552,9 @@
 			/// movement points hero can get on start of the turn when on sea, depending on speed of slowest creature (0-based list)
 			"movementPointsSea" : [ 1500 ],
 
+			/// If set, the player picks the primary skill gained with a level, the rolled one is preselected
+			"levelupChoosePrimarySkill" : false,
+
 			/// maximal secondary skills per hero
 			"skillPerHero" : 8,
 

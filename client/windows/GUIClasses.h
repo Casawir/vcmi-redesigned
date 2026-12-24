@@ -152,6 +152,8 @@ class CLevelWindow : public CWindowObject
 	std::shared_ptr<CLabel> skillValue;
 
 	std::shared_ptr<CComponentBox> box; //skills to select
+	std::shared_ptr<CFilledTexture> primaryBackground;
+	std::shared_ptr<CComponentBox> primaryBox; ///< primary skills to select, if the player picks it
 	QuestionID questionID;
 	CPlayerInterface * owner = nullptr; ///< interface that was asked; in hotseat it may not be the current one
 	bool moreLevelsFollow = false; ///< window stays open for the next level instead of closing on selection

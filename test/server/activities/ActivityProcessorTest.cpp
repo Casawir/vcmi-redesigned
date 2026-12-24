@@ -1482,6 +1482,58 @@ TEST_F(LevelUpActivityTest, severalLevelsAreAskedAboutByOneRoutineThatStaysOnThe
 	EXPECT_EQ(gameHandler.activities->topActivity(player), nullptr);
 }
 
+TEST_F(LevelUpActivityTest, thePickedPrimarySkillReplacesTheRolledOne)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+
+	std::array<int, GameConstants::PRIMARY_SKILLS> before{};
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		before[skill.getNum()] = hero->getBasePrimarySkillValue(skill);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000); // exactly one level
+
+	auto prompt = gameHandler.activities->topActivity(player);
+	ASSERT_NE(prompt, nullptr);
+
+	int rolled = -1;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		if(hero->getBasePrimarySkillValue(skill) != before[skill.getNum()])
+			rolled = skill.getNum();
+	ASSERT_GE(rolled, 0);
+
+	const int picked = (rolled + 1) % GameConstants::PRIMARY_SKILLS;
+	const int skillChoices = 2;
+	ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, skillChoices * (picked + 1)), ReplyOutcome::Accepted);
+
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		EXPECT_EQ(hero->getBasePrimarySkillValue(skill), before[skill.getNum()] + (skill.getNum() == picked ? 1 : 0))
+			<< "primary skill " << skill.getNum();
+}
+
+TEST_F(LevelUpActivityTest, aPrimarySkillCanNotBePickedWithTheSettingOff)
+{
+	const PlayerColor player(0);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000);
+
+	auto prompt = gameHandler.activities->topActivity(player);
+	ASSERT_NE(prompt, nullptr);
+	EXPECT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 2), ReplyOutcome::RejectedInvalidAnswer);
+}
+
 TEST_F(LevelUpActivityTest, answerNamingASupersededQuestionIsIgnored)
 {
 	const PlayerColor player(0);
