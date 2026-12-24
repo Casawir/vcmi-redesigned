@@ -224,12 +224,17 @@ bool GameEventCallbackMock::eraseStack(const StackLocation & sl, bool /*forceRem
 
 void GameEventCallbackMock::removeAfterVisit(const ObjectInstanceID & id)
 {
-	// CGameHandler defers the removal until the matching MapObjectVisitQuery
-	// ends. The test infrastructure has no query system — visits are
-	// synchronous, the interaction is already "over" by the time this
-	// override runs — so route straight to RemoveObject.
-	RemoveObject ro(id, PlayerColor::UNFLAGGABLE);
-	sendAndApply(ro);
+	// The object is still running its own code here. CGameHandler removes it when the visit ends
+	objectsToRemove.push_back(id);
+}
+
+void GameEventCallbackMock::finishVisit()
+{
+	for(const auto & id : std::exchange(objectsToRemove, {}))
+	{
+		RemoveObject ro(id, PlayerColor::UNFLAGGABLE);
+		sendAndApply(ro);
+	}
 }
 
 void GameEventCallbackMock::removeArtifact(const ArtifactLocation & al)

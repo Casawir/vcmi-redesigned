@@ -40,6 +40,7 @@ public:
 	std::vector<Component>              questHintComponents; ///< components of the last setQuestHint()
 	JsonNode                            visitState; ///< last setVisitState(), handed back by QuestTest::answerDialog
 	bool                                experienceGranted = false; ///< giveExperience() owes the object experienceApplied()
+	std::vector<ObjectInstanceID>       objectsToRemove; ///< removeAfterVisit() calls waiting for finishVisit()
 
 	// ---- captured mutations inspected by MapScriptTest -------------------
 	std::vector<std::pair<ObjectInstanceID, int>>        manaPointsSet;
@@ -69,6 +70,8 @@ public:
 	void giveCreatures(const CGHeroInstance * hero, const CCreatureSet & creatures) override;
 	void giveCreatures(const CArmedInstance * obj, const CGHeroInstance * hero, const CCreatureSet & creatures, bool remove) override;
 	void removeAfterVisit(const ObjectInstanceID & id) override;
+	/// Removes what removeAfterVisit() was called for, to be run once the object's callback has returned
+	void finishVisit();
 	bool isObjectBeingVisited(const ObjectInstanceID &) const override { return false; }
 	void removeArtifact(const ArtifactLocation & al) override;
 	void sendAndApply(CPackForClient & pack) override;

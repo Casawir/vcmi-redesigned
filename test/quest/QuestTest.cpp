@@ -37,6 +37,7 @@ void QuestTest::visit(CGHeroInstance * hero, CGObjectInstance * obj)
 	visitedObject = obj;
 	obj->onHeroVisit(gameEvents(), hero);
 	finishExperienceGrants(hero);
+	gameEvents().finishVisit();
 }
 
 void QuestTest::answerDialog(CGHeroInstance * hero, int32_t answer)
@@ -51,6 +52,7 @@ void QuestTest::answerDialog(CGHeroInstance * hero, int32_t answer)
 	ASSERT_NE(visitedObject, nullptr) << "answerDialog called before any visit";
 	visitedObject->blockingDialogAnswered(gameEvents(), hero, answer, std::exchange(gameEvents().visitState, {}));
 	finishExperienceGrants(hero);
+	gameEvents().finishVisit();
 }
 
 void QuestTest::finishExperienceGrants(CGHeroInstance * hero)
