@@ -770,7 +770,8 @@ bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGO
 		break;
 	}
 	case Obj::MAGIC_WELL:
-		return hero->mana < hero->manaLimit();
+		// restores mana once a day
+		return hero->mana < hero->manaLimit() && !obj->wasVisited(hero);
 	case Obj::PRISON:
 		return !aiNk->heroManager->heroCapReached();
 	case Obj::TAVERN:

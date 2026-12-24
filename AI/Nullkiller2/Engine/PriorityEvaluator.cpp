@@ -45,6 +45,8 @@ namespace NK2AI
 {
 
 constexpr float MAX_CRITICAL_VALUE = 2.0f;
+/// Value of a full mana pool of a hero with combat spells, as a share of the hero's army strength
+constexpr float combatManaArmyShare = 0.1f;
 
 float evaluateEnemyTownConquestValue(float baseValue, int visibleEnemyTownCount)
 {
@@ -458,7 +460,20 @@ uint64_t RewardEvaluator::townArmyGrowth(const CGTownInstance * town) const
 
 float RewardEvaluator::getManaRecoveryArmyReward(const CGHeroInstance * hero) const
 {
-	return aiNk->heroManager->getMagicStrength(hero) * 10000 * (1.0f - std::sqrt(static_cast<float>(hero->mana) / hero->manaLimit()));
+	// Magic Spring can raise mana above the limit, and the uint64_t reward of a map object must not get a negative value
+	if(hero->mana >= hero->manaLimit())
+		return 0;
+
+	float fullPoolValue = aiNk->heroManager->getMagicStrength(hero) * 10000; // adventure spells only
+
+	const bool castsInBattle = hero->hasSpellbook() && std::ranges::any_of(hero->getSpellsInSpellbook(), [](const SpellID & spell)
+	{
+		return spell.toSpell()->isCombat();
+	});
+	if(castsInBattle)
+		fullPoolValue = std::max(fullPoolValue, hero->getArmyStrength() * combatManaArmyShare);
+
+	return fullPoolValue * (1.0f - std::sqrt(static_cast<float>(hero->mana) / hero->manaLimit()));
 }
 
 /// @return between 0-1.0f

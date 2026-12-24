@@ -9,6 +9,7 @@
 #include "StdInc.h"
 
 #include "AI/Nullkiller2/Analyzers/ArmyManager.h"
+#include "AI/Nullkiller2/Behaviors/CaptureObjectsBehavior.h"
 #include "AI/Nullkiller2/Engine/PriorityEvaluator.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
 #include "AI/Nullkiller2/Goals/Composition.h"
@@ -42,7 +43,84 @@ TinyH3M::TinyH3MBuilder makePlannedArmyEvaluationMap()
 	return builder;
 }
 
+TinyH3M::TinyH3MBuilder makeSpellCasterMap(std::vector<SpellID> spells)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2ManaRecovery")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 100}})
+		.heroPrimary(1, 1, 5, 5)
+		.heroEquipped({{ArtifactPosition::SPELLBOOK, ArtifactID::SPELLBOOK}})
+		.heroSpells(std::move(spells));
+
+	return builder;
+}
+
 using Nullkiller2_Engine_PriorityEvaluatorMap = NullkillerTest;
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithCombatSpellsValuesRestoringMana)
+{
+	startWithMap(makeSpellCasterMap({SpellID::MAGIC_ARROW}));
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	const NK2AI::RewardEvaluator evaluator(gateway->nullkiller.get());
+
+	hero->mana = 0;
+	EXPECT_FLOAT_EQ(evaluator.getManaRecoveryArmyReward(hero), hero->getArmyStrength() * 0.1f);
+
+	// a Magic Spring raises mana above the limit
+	hero->mana = hero->manaLimit() * 2;
+	EXPECT_FLOAT_EQ(evaluator.getManaRecoveryArmyReward(hero), 0.0f);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroOutOfManaPlansToVisitMagicWell)
+{
+	auto builder = makeSpellCasterMap({SpellID::MAGIC_ARROW});
+	builder.magicWell({8, 5, 0});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	hero->mana = 0;
+	hero->setMovementPoints(2000);
+
+	const auto wellPriority = [&]()
+	{
+		preparePlanning(*gateway);
+		gateway->nullkiller->dangerHitMap->updateHitMap();
+		gateway->nullkiller->objectClusterizer->clusterize();
+
+		float priority = 0;
+		for(const auto & goal : NK2AI::Goals::CaptureObjectsBehavior().decompose(gateway->nullkiller.get()))
+			priority = std::max(priority, gateway->nullkiller->priorityEvaluator->evaluate(goal, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER));
+		return priority;
+	};
+
+	EXPECT_GT(wellPriority(), 0.0f);
+
+	// the bonus of a visit: the well gives nothing more that day
+	hero->addNewBonus(std::make_shared<Bonus>(BonusDuration::ONE_DAY, BonusType::NONE, BonusSource::OBJECT_TYPE, 0, BonusSourceID(MapObjectID(Obj::MAGIC_WELL))));
+	EXPECT_FLOAT_EQ(wellPriority(), 0.0f);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithoutSpellsDoesNotValueMana)
+{
+	startWithMap(makeSpellCasterMap({}));
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	const NK2AI::RewardEvaluator evaluator(gateway->nullkiller.get());
+
+	hero->mana = 0;
+	EXPECT_FLOAT_EQ(evaluator.getManaRecoveryArmyReward(hero), 0.0f);
 }
 
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArmyShare)
