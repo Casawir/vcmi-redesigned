@@ -128,6 +128,34 @@ bool BattleEvaluator::hasWorkingTowers() const
 	return ::hasWorkingTowers(*cb->getBattle(battleID));
 }
 
+bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
+{
+	if(stack->canShoot() || cb->getBattle(battleID)->battleGetFortifications().wallsHealth > 0)
+		return false;
+
+	const auto fighters = hb->getUnitsIf([](const battle::Unit * unit)
+		{
+			return unit->alive() && !unit->isTurret() && !unit->hasBonusOfType(BonusType::SIEGE_WEAPON);
+		});
+	const auto owner = hb->battleGetOwner(stack); // differs from the side of a hypnotized unit
+	bool shootingSupport = false;
+
+	for(const auto * unit : fighters)
+	{
+		if(hb->battleGetOwner(unit) != owner)
+		{
+			if(unit->canShoot())
+				return false;
+		}
+		else if(unit->canMove() && hb->battleCanShoot(unit)) // a blinded shooter fires nothing
+		{
+			shootingSupport = true;
+		}
+	}
+
+	return shootingSupport;
+}
+
 float BattleEvaluator::scoreBonusEffects(const battle::Units & units, const DamageCache & cache) const
 {
 	float result = 0;
@@ -346,6 +374,10 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 
 		if(stack->waited())
 		{
+			// meeting it half way would give up the shots it takes while walking
+			if(targets->possibleAttacks.empty() && enemyHasToApproach(stack))
+				return BattleAction::makeDefend(stack);
+
 			logAi->debug(
 				"Moving %s towards hex %s[%d], score: %2f",
 				stack->getDescription(),
