@@ -40,6 +40,7 @@
 #include "../../lib/CPlayerState.h"
 
 #include "AIGateway.h"
+#include "Engine/TeamChampion.h"
 #include "Goals/Goals.h"
 
 namespace NK2AI
@@ -935,6 +936,7 @@ void AIGateway::makeTurn()
 
 		const auto start = std::chrono::high_resolution_clock::now();
 		nullkiller->makeTurn();
+		TeamChampion::sendSpareResources(*nullkiller);
 		saveOneWayPortalState();
 		const auto timeElapsedMs = timeElapsed(start);
 		if(timeElapsedMs > 5000)

@@ -189,6 +189,12 @@ TinyH3MBuilder & TinyH3MBuilder::difficulty(EMapDifficulty d)
 	return *this;
 }
 
+TinyH3MBuilder & TinyH3MBuilder::team(PlayerColor color, TeamID id)
+{
+	playerTeams.at(color.getNum()) = id;
+	return *this;
+}
+
 TinyH3MBuilder & TinyH3MBuilder::allowedDifficulties(uint8_t mask)
 {
 	mapAllowedDifficulties = mask;
@@ -964,7 +970,29 @@ void TinyH3MBuilder::writeStandardVictoryLoss(TinyH3MWriter & w) const
 void TinyH3MBuilder::writeTeamInfo(TinyH3MWriter & w) const
 {
 	// howManyTeams == 0 skips the per-player team table.
-	w.writeUInt8(0);
+	if(std::ranges::none_of(playerTeams, [](const auto & team) { return team.has_value(); }))
+	{
+		w.writeUInt8(0);
+		return;
+	}
+
+	w.writeUInt8(playerTeams.size());
+	uint8_t own = 0;
+
+	for(const auto & team : playerTeams)
+	{
+		if(team)
+		{
+			w.writeUInt8(team->getNum());
+			continue;
+		}
+
+		// the next number no set team uses, so the player stays alone
+		while(std::ranges::any_of(playerTeams, [own](const auto & used) { return used && used->getNum() == own; }))
+			++own;
+
+		w.writeUInt8(own++);
+	}
 }
 
 void TinyH3MBuilder::writeAllowedHeroes(TinyH3MWriter & w) const

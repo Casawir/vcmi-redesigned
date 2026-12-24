@@ -53,6 +53,7 @@ set(Nullkiller2_SRCS
 		Engine/DeepDecomposer.cpp
 		Engine/PriorityEvaluator.cpp
 		Engine/ResourceTrader.cpp
+		Engine/TeamChampion.cpp
 		Analyzers/DangerHitMapAnalyzer.cpp
 		Analyzers/BuildAnalyzer.cpp
 		Analyzers/ObjectClusterizer.cpp
@@ -135,6 +136,7 @@ set(Nullkiller2_HEADERS
 		Engine/DeepDecomposer.h
 		Engine/PriorityEvaluator.h
 		Engine/ResourceTrader.h
+		Engine/TeamChampion.h
 		Analyzers/DangerHitMapAnalyzer.h
 		Analyzers/BuildAnalyzer.h
 		Analyzers/ObjectClusterizer.h
