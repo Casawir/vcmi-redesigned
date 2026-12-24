@@ -19,6 +19,7 @@
 #include "../../lib/modding/IdentifierResolver.h"
 #include "../../lib/rmg/Functions.h"
 #include "../../lib/rmg/RmgObject.h"
+#include "../mock/mock_IGameInfoCallback.h"
 
 namespace
 {
@@ -214,7 +215,8 @@ TEST(RmgObjectTest, pileIsEnteredOnlyThroughWalkableMembers)
 
 TEST(RmgObjectTest, sirensCannotBeWalkedOnBeforeTheirInitRuns)
 {
-	const auto sirens = LIBRARY->objtypeh->getHandlerFor(Obj::SIRENS, 0).create(nullptr, nullptr);
+	IGameInfoCallbackMock cb; // Debug builds assert that an object is created with a callback
+	const auto sirens = LIBRARY->objtypeh->getHandlerFor(Obj::SIRENS, 0).create(&cb, nullptr);
 
 	rmg::Object pile(sirens, int3(10, 10, 0));
 	EXPECT_FALSE(pile.instances().front()->isWalkable());
