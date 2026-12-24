@@ -1,9 +1,9 @@
 {
 	"name" : "Osiem królestw: Świątynia Uriela",
-	"description" : "Poprawka Świątyni Uriela z Tears of Ashan: zawsze ma strażników i nagrodę. Wymaga dodatku Boss Encounters.",
+	"description" : "Lżejsza Świątynia Uriela: broni jej Strzelec i Pretorianin Uriela, a zwycięzca dostaje Strzelca Uriela do armii i 3 relikty. Wymaga dodatku Boss Encounters z Tears of Ashan.",
 	"author" : "Casawir",
 	"language" : "polish",
-	"version" : "1.0",
+	"version" : "1.1",
 	"modType" : "Mechanics",
 	"depends" : [ "tears-of-ashan.toa-boss-encounters" ],
 	"compatibility" : { "min" : "1.8.0" },
