@@ -236,6 +236,17 @@ void ApplyClientNetPackVisitor::visitSetResearchedSpells(SetResearchedSpells & p
 		win->updateSpells(pack.tid);
 }
 
+void ApplyClientNetPackVisitor::visitChangeAlliance(ChangeAlliance & pack)
+{
+	if(pack.action != ChangeAlliance::EAction::ACCEPT && pack.action != ChangeAlliance::EAction::BREAK)
+		return;
+
+	// what each player sees and who is an enemy changed for both sides at once
+	callAllInterfaces(cl, &CGameInterface::invalidatePaths);
+	if(adventureInt)
+		adventureInt->onMapTilesChanged(std::nullopt);
+}
+
 void ApplyClientNetPackVisitor::visitFoWChange(FoWChange & pack)
 {
 	for(auto &i : cl.playerint)

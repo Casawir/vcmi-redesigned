@@ -48,6 +48,7 @@
 		"adventureToggleMapLevel":  "U",
 		"adventureToggleSleep":     [],
 		"adventureTrackHero":       "F5",
+		"adventureAlliances":       "Ctrl+A",
 		"adventureViewPuzzle":      "P",
 		"adventureViewScenario":    "I",
 		"adventureViewSelected":    [ "Return", "Keypad Enter"],

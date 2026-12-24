@@ -443,6 +443,32 @@ struct DLL_LINKAGE SetMovePoints : public CPackForClient
 	}
 };
 
+/// A step of the alliance talks of two human players
+struct DLL_LINKAGE ChangeAlliance : public CPackForClient
+{
+	enum class EAction : uint8_t
+	{
+		OFFER, ///< player offers other an alliance
+		ACCEPT, ///< player accepts the offer of other
+		DECLINE, ///< player declines the offer of other
+		BREAK, ///< player leaves its alliance, other is not used
+		NOTICE_SEEN ///< player was sent the notice that other broke the alliance
+	};
+
+	EAction action = EAction::OFFER;
+	PlayerColor player;
+	PlayerColor other;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & action;
+		h & player;
+		h & other;
+	}
+};
+
 struct DLL_LINKAGE FoWChange : public CPackForClient
 {
 	FowTilesType tiles;

@@ -171,6 +171,11 @@ void SetMovePoints::visitTyped(ICPackVisitor & visitor)
 	visitor.visitSetMovePoints(*this);
 }
 
+void ChangeAlliance::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitChangeAlliance(*this);
+}
+
 void FoWChange::visitTyped(ICPackVisitor & visitor)
 {
 	visitor.visitFoWChange(*this);

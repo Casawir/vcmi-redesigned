@@ -178,6 +178,7 @@ set(test_SRCS
 		mapObjects/CGCreatureJoiningTest.cpp
 		server/ArmyManagementTest.cpp
 		server/NeutralTownEventsTest.cpp
+		server/DiplomacyTest.cpp
 		server/TavernRumorsTest.cpp
 
 		texts/TextOperationsTest.cpp

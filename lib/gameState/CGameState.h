@@ -135,6 +135,15 @@ public:
 	/// Returns false if both players are still playing simultaneous turns without contact,
 	/// which means that interaction between them is not allowed yet
 	bool isContactAllowed(PlayerColor color1, PlayerColor color2) const;
+
+	/// Whether the two may become allies: both still play, are not allied yet and neither team has a computer player
+	bool canFormAlliance(PlayerColor first, PlayerColor second) const;
+	/// Whether the player has human allies and no hero of one of them is inside a town of the other
+	bool canLeaveAlliance(PlayerColor player) const;
+	/// Moves everybody in the team of joining into the team of host and merges their fog of war and scouted objects
+	void formAlliance(PlayerColor host, PlayerColor joining);
+	/// Moves the player into a new team of its own with the fog of war, scouted objects and obelisk visits of the old one
+	void leaveAlliance(PlayerColor player);
 	void calculatePaths(const std::shared_ptr<PathfinderConfig> & config) const override;
 	std::vector<const CGObjectInstance*> guardingCreatures (int3 pos) const;
 
@@ -296,6 +305,8 @@ private:
 
 	void buildBonusSystemTree();
 	void buildGlobalTeamPlayerTree();
+	void movePlayerToTeam(PlayerColor player, TeamState & team);
+	void recountObelisks(const TeamState & team);
 	void restoreBonusSystemTree();
 
 	// ---- misc helpers -----

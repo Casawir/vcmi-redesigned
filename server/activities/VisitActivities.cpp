@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 #include "VisitActivities.h"
+#include "DiplomacyActivity.h"
 
 #include "../../lib/CPlayerState.h"
 #include "../../lib/gameState/CGameState.h"
@@ -196,8 +197,16 @@ StepResult TurnStartRoutine::advance()
 		case Step::Events:
 			// The step is left before the events run: a script that opens a dialog suspends
 			// the routine, which must then continue with the visits and not run them again
-			activeStep = Step::CollectVisits;
+			activeStep = Step::Diplomacy;
 			gh->newTurnProcessor->handleTurnStartEvents(getPlayers().front());
+			return StepResult::Continue;
+
+		case Step::Diplomacy:
+			// broken alliances are reported ahead of new offers
+			DiplomacyActivity::announceBroken(*gh, getPlayers().front());
+			// one offer at a time: the step is repeated until none is left
+			if(!DiplomacyActivity::askOffer(*gh, getPlayers().front()))
+				activeStep = Step::CollectVisits;
 			return StepResult::Continue;
 
 		case Step::CollectVisits:

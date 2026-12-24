@@ -1258,6 +1258,142 @@ PlayerRelations CGameState::getPlayerRelations( PlayerColor color1, PlayerColor 
 	return PlayerRelations::ENEMIES;
 }
 
+bool CGameState::canFormAlliance(PlayerColor first, PlayerColor second) const
+{
+	for(const auto color : {first, second})
+	{
+		const auto player = players.find(color);
+		if(player == players.end() || player->second.status != EPlayerStatus::INGAME)
+			return false;
+	}
+
+	const TeamState * firstTeam = getPlayerTeam(first);
+	const TeamState * secondTeam = getPlayerTeam(second);
+
+	const auto onlyHumansPlay = [this](const TeamState * team)
+	{
+		return std::ranges::all_of(team->players, [this](PlayerColor member)
+		{
+			const auto & state = players.at(member);
+			return state.human || state.status != EPlayerStatus::INGAME;
+		});
+	};
+
+	return firstTeam != secondTeam && onlyHumansPlay(firstTeam) && onlyHumansPlay(secondTeam);
+}
+
+bool CGameState::canLeaveAlliance(PlayerColor player) const
+{
+	const auto state = players.find(player);
+	if(state == players.end() || state->second.status != EPlayerStatus::INGAME || !state->second.human)
+		return false;
+
+	const TeamState * team = getPlayerTeam(player);
+	bool hasAlly = false;
+
+	for(const auto member : team->players)
+	{
+		const auto & mate = players.at(member);
+		if(member == player || mate.status != EPlayerStatus::INGAME)
+			continue;
+
+		if(!mate.human)
+			return false;
+		hasAlly = true;
+	}
+
+	if(!hasAlly)
+		return false;
+
+	// a hero left inside the town of a former ally would be an enemy standing in the town
+	for(const auto & townID : map->getAllTowns())
+	{
+		const auto * town = getTown(townID);
+		const PlayerColor owner = town->getOwner();
+
+		for(const auto * hero : {town->getVisitingHero(), town->getGarrisonHero()})
+		{
+			if(!hero || hero->getOwner() == owner || (hero->getOwner() != player && owner != player))
+				continue;
+
+			if(team->players.contains(hero->getOwner()) && team->players.contains(owner))
+				return false;
+		}
+	}
+
+	return true;
+}
+
+void CGameState::formAlliance(PlayerColor host, PlayerColor joining)
+{
+	TeamState & team = teams.at(players.at(host).team);
+	TeamState & old = teams.at(players.at(joining).team);
+	assert(&team != &old);
+
+	std::ranges::transform(team.fogOfWarMap, old.fogOfWarMap, team.fogOfWarMap.begin(), [](uint8_t mine, uint8_t theirs)
+	{
+		return std::max(mine, theirs);
+	});
+	team.scoutedObjects.insert(old.scoutedObjects.begin(), old.scoutedObjects.end());
+
+	const auto joiners = old.players;
+	for(const auto member : joiners)
+		movePlayerToTeam(member, team);
+
+	for(const auto member : team.players)
+		for(const auto other : team.players)
+		{
+			players.at(member).allianceOffers.erase(other);
+			players.at(member).brokenAlliances.erase(other);
+		}
+
+	recountObelisks(team);
+}
+
+void CGameState::leaveAlliance(PlayerColor player)
+{
+	TeamState & old = teams.at(players.at(player).team);
+
+	// teams are never removed, pointers to them are held elsewhere
+	const TeamID id(teams.rbegin()->first.getNum() + 1);
+	TeamState & team = teams[id];
+	team.id = id;
+	team.fogOfWarMap = old.fogOfWarMap;
+	team.scoutedObjects = old.scoutedObjects;
+	team.attachTo(globalEffects);
+
+	// a visit counts for the teams of the players listed on the obelisk, so list everybody before the split
+	for(auto * obelisk : map->getObjects<CGObelisk>())
+		if(obelisk->wasVisited(old.id))
+			obelisk->players.insert(old.players.begin(), old.players.end());
+
+	movePlayerToTeam(player, team);
+	recountObelisks(team);
+	recountObelisks(old);
+}
+
+void CGameState::movePlayerToTeam(PlayerColor player, TeamState & team)
+{
+	PlayerState & state = players.at(player);
+	TeamState & old = teams.at(state.team);
+
+	old.players.erase(player);
+	state.detachFrom(old);
+	team.players.insert(player);
+	state.team = team.id;
+	state.attachTo(team);
+}
+
+void CGameState::recountObelisks(const TeamState & team)
+{
+	const auto obelisks = map->getObjects<CGObelisk>();
+
+	map->obelisksVisited[team.id] = std::ranges::count_if(obelisks, [&team](const CGObelisk * obelisk)
+	{
+		return obelisk->wasVisited(team.id);
+	});
+}
+
 bool CGameState::isContactAllowed(PlayerColor color1, PlayerColor color2) const
 {
 	if (color1 == color2)

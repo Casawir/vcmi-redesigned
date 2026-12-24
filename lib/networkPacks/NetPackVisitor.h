@@ -49,6 +49,7 @@ public:
 	virtual void visitSetResearchedSpells(SetResearchedSpells & pack) {}
 	virtual void visitSetMana(SetMana & pack) {}
 	virtual void visitSetMovePoints(SetMovePoints & pack) {}
+	virtual void visitChangeAlliance(ChangeAlliance & pack) {}
 	virtual void visitFoWChange(FoWChange & pack) {}
 	virtual void visitSetAvailableHero(SetAvailableHero & pack) {}
 	virtual void visitGiveBonus(GiveBonus & pack) {}

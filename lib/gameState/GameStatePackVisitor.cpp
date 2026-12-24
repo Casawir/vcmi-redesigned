@@ -249,6 +249,35 @@ void GameStatePackVisitor::visitSetMovePoints(SetMovePoints & pack)
 	hero->setMovementPoints(pack.val);
 }
 
+void GameStatePackVisitor::visitChangeAlliance(ChangeAlliance & pack)
+{
+	switch(pack.action)
+	{
+		case ChangeAlliance::EAction::OFFER:
+			gs.players.at(pack.other).allianceOffers.insert(pack.player);
+			break;
+		case ChangeAlliance::EAction::ACCEPT:
+			gs.players.at(pack.player).allianceOffers.erase(pack.other);
+			gs.formAlliance(pack.other, pack.player);
+			break;
+		case ChangeAlliance::EAction::DECLINE:
+			gs.players.at(pack.player).allianceOffers.erase(pack.other);
+			break;
+		case ChangeAlliance::EAction::BREAK:
+		{
+			const auto mates = gs.getPlayerTeam(pack.player)->players;
+			gs.leaveAlliance(pack.player);
+			for(const auto mate : mates)
+				if(mate != pack.player)
+					gs.players.at(mate).brokenAlliances.insert(pack.player);
+			break;
+		}
+		case ChangeAlliance::EAction::NOTICE_SEEN:
+			gs.players.at(pack.player).brokenAlliances.erase(pack.other);
+			break;
+	}
+}
+
 void GameStatePackVisitor::visitFoWChange(FoWChange & pack)
 {
 	TeamState * team = gs.getPlayerTeam(pack.player);

@@ -250,6 +250,7 @@ EShortcut ShortcutHandler::findShortcut(const std::string & identifier ) const
 		{"adventureViewScenario",    EShortcut::ADVENTURE_VIEW_SCENARIO   },
 		{"adventureDigGrail",        EShortcut::ADVENTURE_DIG_GRAIL       },
 		{"adventureViewPuzzle",      EShortcut::ADVENTURE_VIEW_PUZZLE     },
+		{"adventureAlliances",       EShortcut::ADVENTURE_ALLIANCES       },
 		{"adventureViewWorld",       EShortcut::ADVENTURE_VIEW_WORLD      },
 		{"adventureViewWorld1",      EShortcut::ADVENTURE_VIEW_WORLD_X1   },
 		{"adventureViewWorld2",      EShortcut::ADVENTURE_VIEW_WORLD_X2   },

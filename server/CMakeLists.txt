@@ -7,6 +7,7 @@ set(vcmiservercommon_SRCS
 		battles/BattleResultProcessor.cpp
 
 		activities/BattleActivities.cpp
+		activities/DiplomacyActivity.cpp
 		activities/Activity.cpp
 		activities/LuaScriptActivity.cpp
 		activities/MapActivities.cpp
@@ -43,6 +44,7 @@ set(vcmiservercommon_HEADERS
 		battles/BattleResultProcessor.h
 
 		activities/BattleActivities.h
+		activities/DiplomacyActivity.h
 		activities/Activity.h
 		activities/LuaScriptActivity.h
 		activities/MapActivities.h

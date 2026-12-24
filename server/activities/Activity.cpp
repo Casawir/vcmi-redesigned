@@ -36,6 +36,7 @@ std::string Activity::typeName() const
 		case ActivityType::TimerPause:             return "TimerPause";
 		case ActivityType::TownSelection:          return "TownSelection";
 		case ActivityType::ScriptDialog:           return "ScriptDialog";
+		case ActivityType::Diplomacy:              return "Diplomacy";
 		case ActivityType::LuaScript:              return "LuaScript";
 		default:                                return "Unknown";
 	}

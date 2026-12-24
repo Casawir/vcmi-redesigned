@@ -74,6 +74,10 @@ public:
 	bool enteredWinningCheatCode, enteredLosingCheatCode; //if true, this player has entered cheat codes for loss / victory
 	EPlayerStatus status;
 	std::optional<ui8> daysWithoutCastle;
+	/// players whose alliance offer to this player awaits an answer
+	std::set<PlayerColor> allianceOffers;
+	/// players that left an alliance with this player, kept until the notice window is sent
+	std::set<PlayerColor> brokenAlliances;
 	TurnTimerInfo turnTimer;
 
 	PlayerState(IGameInfoCallback *cb);
@@ -142,6 +146,11 @@ public:
 		h & destroyedObjects;
 		if(h.hasFeature(Handler::Version::CONTROL_LOSS_TRACKING))
 			h & everControlledObjects;
+		if(h.hasFeature(Handler::Version::ALLIANCES))
+		{
+			h & allianceOffers;
+			h & brokenAlliances;
+		}
 	}
 
 	private:

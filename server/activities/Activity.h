@@ -44,6 +44,7 @@ enum class ActivityType : uint8_t
 	TownSelection,
 	ScriptDialog,
 	LuaScript,
+	Diplomacy,
 	Unknown
 };
 
