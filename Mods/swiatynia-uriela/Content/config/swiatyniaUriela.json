@@ -5,12 +5,14 @@
 		{
 			"urielBossBank" :
 			{
-				// one guard army and reward in place of the five random ones of Boss Encounters
+				// One of four sets of assembled artifacts, in place of the five random rewards of Boss Encounters.
+				// They are named: a random artifact roll never picks an assembled one.
 				// Uriel stays third: the combat layout puts the third stack where a two-hex unit fits
 				"rewards" :
 				[
 					{
 						"message" : 34,
+						"appearChance" : { "min" : 0, "max" : 25 },
 						"guards" :
 						[
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
@@ -23,11 +25,58 @@
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
 						],
-						"artifacts" :
+						"artifacts" : [ "core:powerOfTheDragonFather", "core:statueOfLegion", "core:bowOfTheSharpshooter" ]
+					},
+					{
+						"message" : 34,
+						"appearChance" : { "min" : 25, "max" : 50 },
+						"guards" :
 						[
-							{ "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" },
-							{ "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" }
-						]
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
+						],
+						"resources" : { "gold" : 100000 },
+						"creatures" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+						],
+						"artifacts" : [ "tears-of-ashan:archmagesCodex", "tears-of-ashan:bookOfPower", "core:titansThunder" ]
+					},
+					{
+						"message" : 34,
+						"appearChance" : { "min" : 50, "max" : 75 },
+						"guards" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
+						],
+						"resources" : { "gold" : 100000 },
+						"creatures" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+						],
+						"artifacts" : [ "core:angelicAlliance", "core:elixirOfLife", "core:statueOfLegion" ]
+					},
+					{
+						"message" : 34,
+						"appearChance" : { "min" : 75, "max" : 100 },
+						"guards" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
+						],
+						"resources" : { "gold" : 100000 },
+						"creatures" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+						],
+						"artifacts" : [ "core:armageddonsBlade", "core:cloakOfTheUndeadKing", "core:bowOfTheSharpshooter" ]
 					}
 				]
 			}
