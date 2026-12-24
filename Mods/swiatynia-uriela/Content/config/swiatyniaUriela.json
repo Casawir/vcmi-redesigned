@@ -1,0 +1,13 @@
+{
+	"core:creatureBank" :
+	{
+		"types" :
+		{
+			"urielBossBank" :
+			{
+				// Boss Encounters 1.0.0 gives the 4th guard set 40-60, the range of the 3rd, so a roll of 60-79 selects no set
+				"rewards" : { "modify@4" : { "appearChance" : { "min" : 60, "max" : 80 } } }
+			}
+		}
+	}
+}

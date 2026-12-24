@@ -1,0 +1,11 @@
+{
+	"name" : "Osiem królestw: Świątynia Uriela",
+	"description" : "Poprawka Świątyni Uriela z Tears of Ashan: zawsze ma strażników i nagrodę. Wymaga dodatku Boss Encounters.",
+	"author" : "Casawir",
+	"language" : "polish",
+	"version" : "1.0",
+	"modType" : "Mechanics",
+	"depends" : [ "tears-of-ashan.toa-boss-encounters" ],
+	"compatibility" : { "min" : "1.8.0" },
+	"objects" : [ "config/swiatyniaUriela.json" ]
+}
