@@ -36,7 +36,7 @@ namespace NK2AI
 		bool openMap;
 
 	public:
-		explicit Settings(int difficultyLevel);
+		Settings();
 
 		int getMaxPass() const { return maxPass; }
 		int getMaxPriorityPass() const { return maxPriorityPass; }

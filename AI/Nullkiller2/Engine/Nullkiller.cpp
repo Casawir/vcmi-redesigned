@@ -115,7 +115,7 @@ void Nullkiller::init(const std::shared_ptr<CCallback> & cbInput, AIGateway * ai
 	aiGw = aiGwInput;
 	playerID = aiGwInput->playerID;
 
-	settings = std::make_unique<Settings>(cc->getStartInfo()->difficulty);
+	settings = std::make_unique<Settings>();
 
 	PathfinderOptions pathfinderOptions(*cc);
 	pathfinderOptions.useTeleportTwoWay = true;

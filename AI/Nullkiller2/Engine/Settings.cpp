@@ -12,7 +12,6 @@
 
 #include "Settings.h"
 
-#include "../../../lib/constants/StringConstants.h"
 #include "../../../lib/mapObjectConstructors/AObjectTypeHandler.h"
 #include "../../../lib/mapObjectConstructors/CObjectClassesHandler.h"
 #include "../../../lib/mapObjects/MapObjects.h"
@@ -23,7 +22,7 @@
 
 namespace NK2AI
 {
-	Settings::Settings(int difficultyLevel):
+	Settings::Settings():
 		maxRoamingHeroes(8),
 		maxRoamingHeroesPerTown(0),
 		mainHeroTurnDistanceLimit(10),
@@ -42,9 +41,7 @@ namespace NK2AI
 		updateHitmapOnTileReveal(false),
 		openMap(true)
 	{
-		const char * difficultyName = GameConstants::DIFFICULTY_NAMES[difficultyLevel];
-		const JsonNode & rootNode = JsonUtils::assembleFromFiles("config/ai/nk2ai/nk2ai-settings");
-		const JsonNode & node = rootNode[difficultyName];
+		const JsonNode & node = JsonUtils::assembleFromFiles("config/ai/nk2ai/nk2ai-settings");
 
 		maxRoamingHeroes = node["maxRoamingHeroes"].Integer();
 		maxRoamingHeroesPerTown = node["maxRoamingHeroesPerTown"].Integer();

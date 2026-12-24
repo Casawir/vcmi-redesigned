@@ -1,7 +1,8 @@
 {
+	// The AI plays the same on every difficulty. Difficulty changes only the resources it gets.
 	// maxRoamingHeroes: static number of heroes.
 	// maxRoamingHeroesPerTown: adds over the static number for each owned town
-	// - the formula doesn't go over perPlayerOnMapCap in gameConfig.json. Bump that to 16 or more for higher difficulty
+	// - the formula doesn't go over perPlayerOnMapCap in gameConfig.json
 	// - example: 3 + 2 * towns (owned towns = 3) = 8 (would have been 9, but 8 is the default perPlayerOnMapCap, so 8)
 	// maxPass: number of cycles (find, prioritize and execute) for map activities within a turn
 	// maxPriorityPass: number of cycles within each pass of maxPass for town management mostly, including buying heroes
@@ -36,110 +37,23 @@
 	// - this is an approximation and doesn't guarantee winning the battle due to many army particularities and battle styles
 	// - this becomes 100% if AI player loses all towns, it's willing to risk it all
 	// - example: the higher the value, the higher the chance it will die in a battle
-	// - example: beginners are more likely to loose their heroes, thus pawn level also has a higher percentage here
 
-	"pawn" : {
-		"maxRoamingHeroes" : 3, //H3 value: 3,
-		"maxRoamingHeroesPerTown" : 0,
-		"maxPass" : 5,
-		"maxPriorityPass" : 2,
-		"mainHeroTurnDistanceLimit" : 20,
-		"scoutHeroTurnDistanceLimit" : 15,
-		"threatTurnDistanceLimit" : 1,
-		"maxGoldPressure" : 0.3,
-		"updateHitmapOnTileReveal" : true,
-		"useTroopsFromGarrisons" : true,
-		"openMap": false,
-		"allowObjectGraph": false,
-		"pathfinderBucketsCount" : 1,
-		"pathfinderBucketSize" : 8,
-		"retreatThresholdRelative" : 0.1,
-		"retreatThresholdAbsolute" : 2000,
-		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.65
-	},
-
-	"knight" : {
-		"maxRoamingHeroes" : 2, //H3 value: 3,
-		"maxRoamingHeroesPerTown" : 1,
-		"maxPass" : 10,
-		"maxPriorityPass" : 5,
-		"mainHeroTurnDistanceLimit" : 20,
-		"scoutHeroTurnDistanceLimit" : 15,
-		"threatTurnDistanceLimit" : 3,
-		"maxGoldPressure" : 0.3,
-		"updateHitmapOnTileReveal" : true,
-		"useTroopsFromGarrisons" : true,
-		"openMap": false,
-		"allowObjectGraph": false,
-		"pathfinderBucketsCount" : 1,
-		"pathfinderBucketSize" : 16,
-		"retreatThresholdRelative" : 0.1,
-		"retreatThresholdAbsolute" : 5000,
-		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.50
-	},
-
-	"rook" : {
-		"maxRoamingHeroes" : 2, //H3 value: 4
-		"maxRoamingHeroesPerTown" : 2,
-		"maxPass" : 40,
-		"maxPriorityPass" : 40,
-		"mainHeroTurnDistanceLimit" : 20,
-		"scoutHeroTurnDistanceLimit" : 15,
-		"threatTurnDistanceLimit" : 5,
-		"maxGoldPressure" : 0.3,
-		"updateHitmapOnTileReveal" : true,
-		"useTroopsFromGarrisons" : true,
-		"openMap": false,
-		"allowObjectGraph": false,
-		"pathfinderBucketsCount" : 1,
-		"pathfinderBucketSize" : 32,
-		"retreatThresholdRelative" : 0.3,
-		"retreatThresholdAbsolute" : 10000,
-		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.2
-	},
-
-	"queen" : {
-		"maxRoamingHeroes" : 3, //H3 value: 5
-		"maxRoamingHeroesPerTown" : 2,
-		"maxPass" : 40,
-		"maxPriorityPass" : 40,
-		"mainHeroTurnDistanceLimit" : 20,
-		"scoutHeroTurnDistanceLimit" : 15,
-		"threatTurnDistanceLimit" : 5,
-		"maxGoldPressure" : 0.3,
-		"updateHitmapOnTileReveal" : true,
-		"useTroopsFromGarrisons" : true,
-		"openMap": false,
-		"allowObjectGraph": false,
-		"pathfinderBucketsCount" : 1,
-		"pathfinderBucketSize" : 32,
-		"retreatThresholdRelative" : 0.3,
-		"retreatThresholdAbsolute" : 10000,
-		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.2
-	},
-
-	"king" : {
-		"maxRoamingHeroes" : 4, //H3 value: 6
-		"maxRoamingHeroesPerTown" : 2,
-		"maxPass" : 40,
-		"maxPriorityPass" : 40,
-		"mainHeroTurnDistanceLimit" : 20,
-		"scoutHeroTurnDistanceLimit" : 15,
-		"threatTurnDistanceLimit" : 5,
-		"maxGoldPressure" : 0.3,
-		"updateHitmapOnTileReveal" : true,
-		"useTroopsFromGarrisons" : true,
-		"openMap": false,
-		"allowObjectGraph": false,
-		"pathfinderBucketsCount" : 1,
-		"pathfinderBucketSize" : 32,
-		"retreatThresholdRelative" : 0.3,
-		"retreatThresholdAbsolute" : 10000,
-		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.2
-	}
+	"maxRoamingHeroes" : 4,
+	"maxRoamingHeroesPerTown" : 2,
+	"maxPass" : 40,
+	"maxPriorityPass" : 40,
+	"mainHeroTurnDistanceLimit" : 20,
+	"scoutHeroTurnDistanceLimit" : 15,
+	"threatTurnDistanceLimit" : 5,
+	"maxGoldPressure" : 0.3,
+	"updateHitmapOnTileReveal" : true,
+	"useTroopsFromGarrisons" : true,
+	"openMap": false,
+	"allowObjectGraph": false,
+	"pathfinderBucketsCount" : 1,
+	"pathfinderBucketSize" : 32,
+	"retreatThresholdRelative" : 0.3,
+	"retreatThresholdAbsolute" : 10000,
+	"safeAttackRatio" : 1.1,
+	"maxArmyLossTarget" : 0.2
 }
