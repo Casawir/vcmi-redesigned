@@ -11,6 +11,7 @@
 
 #include "../server/battles/BattleTestFixture.h"
 
+#include "AI/BattleAI/BattleAI.h"
 #include "AI/BattleAI/BattleEvaluator.h"
 #include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
@@ -19,10 +20,32 @@
 #include "lib/battle/CObstacleInstance.h"
 #include "lib/battle/CPlayerBattleCallback.h"
 #include "lib/callback/CBattleCallback.h"
+#include "lib/callback/IClient.h"
+#include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/networkPacks/PacksForServer.h"
 #include "server/CGameHandler.h"
 
 namespace test
 {
+/// Records the actions BattleAI sends to the server
+class ActionRecordingClient : public IClient
+{
+public:
+	std::vector<BattleAction> actions;
+
+	std::optional<BattleAction> makeSurrenderRetreatDecision(PlayerColor, const BattleID &, const BattleStateInfoForRetreat &) override
+	{
+		return std::nullopt;
+	}
+
+	int sendRequest(const CPackForServer & request, PlayerColor, bool) override
+	{
+		if(const auto * action = dynamic_cast<const MakeAction *>(&request))
+			actions.push_back(action->ba);
+		return static_cast<int>(actions.size());
+	}
+};
+
 class BattleEvaluatorTest : public BattleTestFixture
 {
 public:
@@ -840,5 +863,34 @@ TEST_F(BattleEvaluatorSiegeTest, BlockedShooterHitsItsBlockerInsteadOfWithdrawin
 
 	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
 	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
+}
+
+TEST_F(BattleEvaluatorTest, CastsASecondSpellBeforeTheSameUnit)
+{
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, BonusSource::OTHER, 1, BonusSourceID()));
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 50);
+	beginCombat();
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	for(int i = 0; i < 2; ++i)
+	{
+		ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+		battleAI.activeStack(BattleID(0), pikemen);
+		ASSERT_EQ(client.actions.size(), i + 1u);
+		ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL) << "cast " << i + 1;
+		ASSERT_TRUE(act(client.actions.back()));
+	}
+
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 3u);
+	EXPECT_NE(client.actions.back().actionType, BattleActionID::HERO_SPELL);
 }
 }
