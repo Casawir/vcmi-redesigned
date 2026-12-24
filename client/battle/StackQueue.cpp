@@ -15,6 +15,7 @@
 #include "BattleInterface.h"
 #include "BattleSiegeController.h"
 #include "BattleStacksController.h"
+#include "CreatureAnimation.h"
 
 #include "../GameEngine.h"
 #include "../gui/WindowHandler.h"
@@ -152,6 +153,9 @@ StackQueue::StackBox::StackBox(StackQueue * owner)
 		waitIcon->setEnabled(false);
 	}
 	roundRect->disable();
+
+	commanderFrame = std::make_shared<TransparentFilledRectangle>(Rect(0, 0, pos.w, pos.h), ColorRGBA(0, 0, 0, 0), AnimationControls::getCommanderBorder(), 2);
+	commanderFrame->disable();
 }
 
 void StackQueue::StackBox::setUnit(const battle::Unit * unit, size_t turn, std::optional<ui32> currentTurn)
@@ -172,6 +176,7 @@ void StackQueue::StackBox::setUnit(const battle::Unit * unit, size_t turn, std::
 			icon->setFrame(owner->getSiegeShooterIconID(), 1);
 
 		roundRect->setEnabled(currentTurn.has_value());
+		commanderFrame->setEnabled(unit->isCommander());
 		if(!owner->embedded)
 			round->setEnabled(currentTurn.has_value());
 
@@ -202,6 +207,7 @@ void StackQueue::StackBox::setUnit(const battle::Unit * unit, size_t turn, std::
 		icon->visible = false;
 		icon->setFrame(0);
 		amount->setText("");
+		commanderFrame->setEnabled(false);
 		if(!owner->embedded)
 		{
 			defendIcon->setEnabled(false);

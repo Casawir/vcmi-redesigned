@@ -38,6 +38,7 @@ class StackQueue : public CIntObject
 		std::shared_ptr<CPicture> defendIcon;
 		std::shared_ptr<CLabel> round;
 		std::shared_ptr<TransparentFilledRectangle> roundRect;
+		std::shared_ptr<TransparentFilledRectangle> commanderFrame;
 
 		void show(Canvas & to) override;
 		void showAll(Canvas & to) override;

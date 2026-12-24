@@ -104,6 +104,8 @@ class BattleStacksController
 	std::shared_ptr<IImage> getDisplayedStackAmountBox(const CStack * stack);
 
 	std::shared_ptr<IImage> getStackAmountBox(const CStack * stack);
+	/// border of a unit that is neither active nor hovered
+	ColorRGBA getRestingBorder(const CStack * stack) const;
 
 	void removeExpiredColorFilters();
 

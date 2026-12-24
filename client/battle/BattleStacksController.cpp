@@ -218,6 +218,7 @@ void BattleStacksController::stackAdded(const CStack * stack, bool instant)
 	stackAnimation[stack->unitId()]->pos.x = coords.x;
 	stackAnimation[stack->unitId()]->pos.y = coords.y;
 	stackAnimation[stack->unitId()]->setType(ECreatureAnimType::HOLDING);
+	stackAnimation[stack->unitId()]->setBorderColor(getRestingBorder(stack));
 
 	if (!instant)
 	{
@@ -236,7 +237,7 @@ void BattleStacksController::stackAdded(const CStack * stack, bool instant)
 void BattleStacksController::setActiveStack(const CStack *stack)
 {
 	if (activeStack) // update UI
-		stackAnimation[activeStack->unitId()]->setBorderColor(AnimationControls::getNoBorder());
+		stackAnimation[activeStack->unitId()]->setBorderColor(getRestingBorder(activeStack));
 
 	activeStack = stack;
 	owner.fieldController->activeStackChanged();
@@ -268,6 +269,11 @@ bool BattleStacksController::stackNeedsAmountBox(const CStack * stack) const
 		return false;
 
 	return true;
+}
+
+ColorRGBA BattleStacksController::getRestingBorder(const CStack * stack) const
+{
+	return stack->isCommander() ? AnimationControls::getCommanderBorder() : AnimationControls::getNoBorder();
 }
 
 std::shared_ptr<IImage> BattleStacksController::getStackAmountBox(const CStack * stack)
@@ -885,7 +891,7 @@ void BattleStacksController::updateHoveredStacks()
 		if (stack == activeStack)
 			stackAnimation[stack->unitId()]->setBorderColor(AnimationControls::getGoldBorder());
 		else
-			stackAnimation[stack->unitId()]->setBorderColor(AnimationControls::getNoBorder());
+			stackAnimation[stack->unitId()]->setBorderColor(getRestingBorder(stack));
 	}
 
 	for(const auto * stack : newStacks)

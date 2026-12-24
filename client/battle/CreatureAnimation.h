@@ -25,6 +25,8 @@ namespace AnimationControls
 	ColorRGBA getBlueBorder();
 	ColorRGBA getGoldBorder();
 	ColorRGBA getNoBorder();
+	/// marks a commander, whose sprite may be that of an ordinary creature
+	ColorRGBA getCommanderBorder();
 
 	/// returns animation speed factor according to game settings,
 	/// slow speed is considered to be "base speed" and will return 1.0
