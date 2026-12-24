@@ -11,6 +11,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
+		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
+		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
 		{
 			"1" :
@@ -86,7 +88,8 @@
 					{ "min" : 40000, "max" : 60000, "density" : 5 },
 					{ "min" : 25000, "max" : 40000, "density" : 10 },
 					{ "min" : 10000, "max" : 25000, "density" : 12 }
-				]
+				],
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } } } }
 			}
 		},
 		"connections" :
@@ -128,6 +131,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
+		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
+		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
 		{
 			"1" :
@@ -181,7 +186,8 @@
 					{ "min" : 35000, "max" : 55000, "density" : 4 },
 					{ "min" : 18000, "max" : 35000, "density" : 10 },
 					{ "min" : 8000, "max" : 18000, "density" : 12 }
-				]
+				],
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } } } }
 			},
 			"14" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13 },
 			"15" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13 },
