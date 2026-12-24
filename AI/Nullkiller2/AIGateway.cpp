@@ -307,11 +307,15 @@ void AIGateway::heroExchangeStarted(ObjectInstanceID hero1, ObjectInstanceID her
 		"heroExchangeStarted",
 		[this, firstHero, secondHero, question]()
 		{
-			//Do not attempt army or artifacts exchange if we visited ally player
+			//With an ally's hero the champion is supplied and nothing is taken
 			//Visits can still be useful if hero have skills like Scholar
 			if(firstHero->tempOwner != secondHero->tempOwner)
 			{
-				logAi->debug("Heroes owned by different players. Do not exchange army or artifacts.");
+				// the first hero is the one that moved, and only its owner gets the exchange
+				if(firstHero->tempOwner == playerID && TeamChampion::heroToFeed(*cc, playerID) == secondHero)
+					TeamChampion::feed(*nullkiller, secondHero, firstHero);
+				else
+					logAi->debug("Heroes owned by different players. Do not exchange army or artifacts.");
 			}
 			else
 			{

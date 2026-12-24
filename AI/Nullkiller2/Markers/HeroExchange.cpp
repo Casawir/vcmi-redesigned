@@ -13,6 +13,7 @@
 #include "../Engine/Nullkiller.h"
 #include "../AIUtility.h"
 #include "../Analyzers/ArmyManager.h"
+#include "../Engine/TeamChampion.h"
 #include "../../../lib/entities/artifact/ArtifactUtils.h"
 #include "../../../lib/entities/artifact/CArtifact.h"
 #include "../../../lib/entities/artifact/CArtifactInstance.h"
@@ -37,17 +38,38 @@ uint64_t HeroExchange::getReinforcementArmyStrength(const Nullkiller * aiNk) con
 {
 	assert(exchangePath.targetHero && exchangePath.heroArmy);
 
-	return aiNk->armyManager->howManyReinforcementsCanGet(
+	const uint64_t gain = aiNk->armyManager->howManyReinforcementsCanGet(
 		hero,
 		hero,
 		exchangePath.heroArmy,
 		aiNk->cc->getTile(exchangePath.targetTile())->getTerrainID());
+
+	// a hero of an ally gets only what the giver can hand over
+	if(hero->getOwner() != aiNk->playerID)
+	{
+		const auto terrain = aiNk->cc->getTile(exchangePath.targetTile())->getTerrainID();
+		return std::min(gain, TeamChampion::handOverStrength(*aiNk, hero, *exchangePath.heroArmy, terrain));
+	}
+
+	return gain;
 }
 
 uint64_t HeroExchange::getArtifactUpgradeValue() const
 {
 	const CGHeroInstance * receiver = hero;
 	const CGHeroInstance * giver = exchangePath.targetHero;
+
+	// a hero of an ally gets only what the giver would hand over
+	if(receiver->getOwner() != giver->getOwner())
+	{
+		uint64_t result = 0;
+
+		for(const auto & handOver : TeamChampion::artifactsToHandOver(receiver, giver))
+			result += handOver.gain;
+
+		return result;
+	}
+
 	std::vector<std::pair<int64_t, const CArtifactInstance *>> offered;
 
 	const auto offer = [&](const CArtifactInstance * artifact)
