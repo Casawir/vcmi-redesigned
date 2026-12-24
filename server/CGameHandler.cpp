@@ -1653,8 +1653,8 @@ void CGameHandler::heroExchange(ObjectInstanceID hero1, ObjectInstanceID hero2)
 	{
 		auto exchange = std::make_shared<GarrisonDialogActivity>(this, h1->getOwner(), h1, h2);
 
-		// An AI does not trade with allies, nor should it make a human wait in a window that only
-		// the AI can close, and in hotseat both windows would share one screen.
+		// An AI partner has no use for the window, nor should an AI make a human wait in one that
+		// only the AI can close, and in hotseat both windows would share one screen.
 		// An ally busy with something else, e.g. their own garrison window, is left out, since
 		// an exchange above it would block it until the initiator closes the window.
 		const PlayerColor partner = h2->getOwner();

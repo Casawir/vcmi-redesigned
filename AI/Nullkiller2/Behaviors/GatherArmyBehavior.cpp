@@ -19,6 +19,7 @@
 #include "../Markers/HeroExchange.h"
 #include "CaptureObjectsBehavior.h"
 #include "GatherArmyBehavior.h"
+#include "../Engine/TeamChampion.h"
 
 namespace NK2AI
 {
@@ -49,6 +50,10 @@ Goals::TGoalVec GatherArmyBehavior::decompose(const Nullkiller * aiNk) const
 			vstd::concatenate(tasks, deliverArmyToHero(aiNk, hero));
 		}
 	}
+
+	// the hero of the ally that this player supplies, if any
+	if(const auto * champion = TeamChampion::heroToFeed(*aiNk->cc, aiNk->playerID))
+		vstd::concatenate(tasks, deliverArmyToHero(aiNk, champion));
 
 	auto towns = aiNk->cc->getTownsInfo();
 	for(const CGTownInstance * town : towns)
@@ -135,7 +140,8 @@ Goals::TGoalVec GatherArmyBehavior::deliverArmyToHero(const Nullkiller * aiNk, c
 			}
 		}
 
-		if(hasOtherMainInPath)
+		// an ally is supplied also by a hero that scores higher than the receiver
+		if(hasOtherMainInPath && receiverHero->getOwner() == aiNk->playerID)
 		{
 #if NK2AI_TRACE_LEVEL >= 2
 			logAi->trace("GatherArmyBehavior::deliverArmyToHero Avoid trying to move bigger army to the weaker one");
