@@ -484,6 +484,7 @@
 	"vcmi.broadcast.gameSavedAs": "gra zapisana jako",
 	"vcmi.broadcast.gameTerminated": "gra została zamknięta",
 	"vcmi.broadcast.help.alliance": "'!sojusz' - zaproponuj sojusz innemu graczowi albo zerwij swój (Ctrl+A)",
+	"vcmi.alliance.title": "Sojusze",
 	"vcmi.alliance.menu": "Sojusze. Wybranie sojusznika zrywa sojusz, wybranie innego gracza wysyła mu propozycję:",
 	"vcmi.alliance.status.ally": "twój sojusznik",
 	"vcmi.alliance.status.enemy": "wróg",

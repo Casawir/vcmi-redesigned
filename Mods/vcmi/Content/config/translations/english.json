@@ -491,6 +491,7 @@
 	"vcmi.broadcast.gameSavedAs": "game saved as",
 	"vcmi.broadcast.gameTerminated": "game was terminated",
 	"vcmi.broadcast.help.alliance": "'!alliance' - offer another human player an alliance or leave yours (Ctrl+A)",
+	"vcmi.alliance.title": "Alliances",
 	"vcmi.alliance.menu": "Alliances. Choosing an ally leaves your alliance, choosing another player offers one:",
 	"vcmi.alliance.status.ally": "your ally",
 	"vcmi.alliance.status.enemy": "enemy",
