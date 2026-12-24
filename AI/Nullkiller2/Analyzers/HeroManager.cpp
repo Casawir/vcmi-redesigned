@@ -75,6 +75,71 @@ const SecondarySkillEvaluator HeroManager::scoutSkillsEvaluator = SecondarySkill
 		std::make_shared<LevelUpGrantingSkillRule>()
 	});
 
+// the hero who fights the big battles; Resistance and the skills mods add are not listed and count as middling
+const SecondarySkillEvaluator HeroManager::fighterLevelUpEvaluator = SecondarySkillEvaluator(
+	{
+		std::make_shared<SecondarySkillScoreMap>(
+			std::map<SecondarySkill, float>
+			{
+				{SecondarySkill::EARTH_MAGIC, 10},
+				{SecondarySkill::NECROMANCY, 10},
+				{SecondarySkill::LOGISTICS, 9},
+				{SecondarySkill::OFFENCE, 9},
+				{SecondarySkill::ARMORER, 8},
+				{SecondarySkill::WISDOM, 8},
+				{SecondarySkill::AIR_MAGIC, 7},
+				{SecondarySkill::ARCHERY, 6},
+				{SecondarySkill::TACTICS, 6},
+				{SecondarySkill::LEADERSHIP, 4},
+				{SecondarySkill::LUCK, 3},
+				{SecondarySkill::FIRE_MAGIC, 3},
+				{SecondarySkill::WATER_MAGIC, 3},
+				{SecondarySkill::INTELLIGENCE, 3},
+				{SecondarySkill::BALLISTICS, 2},
+				{SecondarySkill::SORCERY, 2},
+				{SecondarySkill::PATHFINDING, 2},
+				{SecondarySkill::DIPLOMACY, 2},
+				{SecondarySkill::ARTILLERY, 1},
+				{SecondarySkill::SCOUTING, 1},
+				{SecondarySkill::ESTATES, 0},
+				{SecondarySkill::EAGLE_EYE, 0},
+				{SecondarySkill::SCHOLAR, 0},
+				{SecondarySkill::LEARNING, 0},
+				{SecondarySkill::FIRST_AID, 0},
+				{SecondarySkill::NAVIGATION, 0},
+				{SecondarySkill::MYSTICISM, 0}
+			},
+			4),
+		std::make_shared<NewSkillSlotRule>(),
+		std::make_shared<LevelUpGrantingSkillRule>()
+	});
+
+// scouts, couriers and heroes sitting in a town
+const SecondarySkillEvaluator HeroManager::supportLevelUpEvaluator = SecondarySkillEvaluator(
+	{
+		std::make_shared<SecondarySkillScoreMap>(
+			std::map<SecondarySkill, float>
+			{
+				{SecondarySkill::LOGISTICS, 9},
+				{SecondarySkill::ESTATES, 9},
+				{SecondarySkill::PATHFINDING, 7},
+				{SecondarySkill::DIPLOMACY, 6},
+				{SecondarySkill::NECROMANCY, 6},
+				{SecondarySkill::SCOUTING, 4},
+				{SecondarySkill::SCHOLAR, 4},
+				{SecondarySkill::EARTH_MAGIC, 3},
+				{SecondarySkill::WISDOM, 3},
+				{SecondarySkill::OFFENCE, 2},
+				{SecondarySkill::ARMORER, 2},
+				{SecondarySkill::ARCHERY, 2},
+				{SecondarySkill::LEADERSHIP, 2},
+				{SecondarySkill::LUCK, 2},
+				{SecondarySkill::TACTICS, 1}
+			}),
+		std::make_shared<NewSkillSlotRule>(),
+		std::make_shared<LevelUpGrantingSkillRule>()
+	});
+
 float HeroManager::evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const
 {
 	auto role = getHeroRoleOrDefaultInefficient(hero);
@@ -189,14 +254,20 @@ HeroRole HeroManager::getHeroRoleOrDefault(const HeroPtr & heroPtr) const
 
 int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const
 {
-	const auto role = getHeroRoleOrDefault(heroPtr);
-	const auto & evaluator = role == MAIN ? mainSkillsEvaluator : scoutSkillsEvaluator;
+	const auto * hero = heroPtr.getUnverified();
+	// the hero with the biggest army fights even while sitting in a town, other heroes sitting there do not
+	const bool biggestArmy = std::ranges::none_of(cc->getHeroesInfo(), [hero](const CGHeroInstance * other)
+	{
+		return other->getArmyStrength() > hero->getArmyStrength();
+	});
+	const bool fighter = biggestArmy || (getHeroRoleOrDefault(heroPtr) == MAIN && !hero->isGarrisoned());
+	const auto & evaluator = fighter ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
 	int result = 0;
 	float resultScore = -100;
 
 	for(int i = 0; i < skills.size(); i++)
 	{
-		const auto score = evaluator.evaluateSecSkill(heroPtr.getUnverified(), skills[i]);
+		const auto score = evaluator.evaluateSecSkill(hero, skills[i]);
 		if(score > resultScore)
 		{
 			resultScore = score;
@@ -343,19 +414,15 @@ const CGHeroInstance * HeroManager::findWeakHeroToDismiss(uint64_t armyLimit, co
 	return weakestHero;
 }
 
-SecondarySkillScoreMap::SecondarySkillScoreMap(std::map<SecondarySkill, float> scoreMap)
-	:scoreMap(scoreMap)
+SecondarySkillScoreMap::SecondarySkillScoreMap(std::map<SecondarySkill, float> scoreMap, float unlistedScore)
+	:scoreMap(scoreMap), unlistedScore(unlistedScore)
 {
 }
 
 void SecondarySkillScoreMap::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
 {
 	auto it = scoreMap.find(skill);
-
-	if(it != scoreMap.end())
-	{
-		score = it->second;
-	}
+	score = it != scoreMap.end() ? it->second : unlistedScore;
 }
 
 void ExistingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
@@ -404,6 +471,18 @@ void AtLeastOneMagicRule::evaluateScore(const CGHeroInstance * hero, SecondarySk
 
 	if(!heroHasAnyMagic)
 		score += 1;
+}
+
+void NewSkillSlotRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
+{
+	constexpr float worthASlot = 6;
+
+	if(hero->getSecSkillLevel(skill) != MasteryLevel::NONE)
+		vstd::amax(score, 1.0f); // raising any owned skill beats learning a useless one
+	else if(score >= worthASlot)
+		score += 3;
+	else
+		score -= 2;
 }
 
 void LevelUpGrantingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
