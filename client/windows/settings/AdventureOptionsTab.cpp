@@ -67,6 +67,8 @@ AdventureOptionsTab::AdventureOptionsTab()
 			else
 			{
 				int valuePercentage = 100 * 100 / value;
+				if(valuePercentage > 100)
+					valuePercentage -= valuePercentage % 10; // 66 ms reads 150%, not 151%
 				targetLabel->setText(std::to_string(valuePercentage) + "%");
 			}
 		}
@@ -85,6 +87,8 @@ AdventureOptionsTab::AdventureOptionsTab()
 			else
 			{
 				int valuePercentage = 100 * 100 / value;
+				if(valuePercentage > 100)
+					valuePercentage -= valuePercentage % 10; // 66 ms reads 150%, not 151%
 				targetLabel->setText(std::to_string(valuePercentage) + "%");
 			}
 		}

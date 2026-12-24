@@ -24,7 +24,7 @@ class TransparentFilledRectangle;
 class ReplayAbortOverlay final : public CIntObject
 {
 	/// animation settings this overlay temporarily overrides, slowest first
-	static constexpr std::array<int, 6> heroMoveTimes = {200, 150, 100, 50, 25, 0};
+	static constexpr std::array<int, 6> heroMoveTimes = {150, 100, 66, 50, 25, 0};
 	static constexpr std::array<int, 6> battleSpeeds = {1, 2, 3, 6, 9, 18};
 
 	std::shared_ptr<CFilledTexture> background;

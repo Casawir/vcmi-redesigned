@@ -72,21 +72,21 @@
 			"items":
 			[
 				{
-					"index": 200,
+					"index": 150,
 					"type": "toggleButton",
 					"image": "sysopb1",
 					"help": "core.help.349",
 					"position": {"x": 0, "y": 0}
 				},
 				{
-					"index": 150,
+					"index": 100,
 					"type": "toggleButton",
 					"image": "sysopb2",
 					"help": "core.help.350",
 					"position": {"x": 48, "y": 0}
 				},
 				{
-					"index": 100,
+					"index": 66,
 					"type": "toggleButton",
 					"image": "sysopb5",
 					"help": "core.help.350",
