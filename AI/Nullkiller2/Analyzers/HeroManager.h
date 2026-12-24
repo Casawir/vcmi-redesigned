@@ -43,6 +43,9 @@ class DLL_EXPORT HeroManager
 private:
 	static const SecondarySkillEvaluator mainSkillsEvaluator;
 	static const SecondarySkillEvaluator scoutSkillsEvaluator;
+	// what a hero picks on level-up; the two evaluators above rate heroes and map objects
+	static const SecondarySkillEvaluator fighterLevelUpEvaluator;
+	static const SecondarySkillEvaluator supportLevelUpEvaluator;
 
 	CCallback * cc; //this is enough, but we downcast from CCallback
 	const Nullkiller * aiNk;
@@ -70,14 +73,15 @@ private:
 	const CGTownInstance * findTownWithTavern() const;
 };
 
-// basic skill scores. missing skills will have score of 0
+// basic skill scores. skills missing from the map score `unlistedScore`
 class DLL_EXPORT SecondarySkillScoreMap : public ISecondarySkillRule
 {
 private:
 	std::map<SecondarySkill, float> scoreMap;
+	float unlistedScore;
 
 public:
-	SecondarySkillScoreMap(std::map<SecondarySkill, float> scoreMap);
+	SecondarySkillScoreMap(std::map<SecondarySkill, float> scoreMap, float unlistedScore = 0);
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
@@ -101,6 +105,13 @@ class AtLeastOneMagicRule : public ISecondarySkillRule
 private:
 	static const std::vector<SecondarySkill> magicSchools;
 
+public:
+	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
+};
+
+// A new skill takes one of the hero's slots for good: strong ones score above their table value and the others below it
+class NewSkillSlotRule : public ISecondarySkillRule
+{
 public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };

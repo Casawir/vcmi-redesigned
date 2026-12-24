@@ -10,6 +10,107 @@
 
 #include "AI/Nullkiller2/Analyzers/HeroManager.h"
 
+#include "mock/GameHandlerTestClient.h"
+#include "mock/TinyH3MBuilder.h"
+#include "nullkiller2/NullkillerTest.h"
+
+#include "lib/callback/CCallback.h"
+#include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/mapObjects/CGTownInstance.h"
+
+namespace
+{
+const PlayerColor BOT(0);
+
+class Nullkiller2_Analyzers_HeroManagerLevelUp : public NullkillerTest
+{
+protected:
+	/// With one town only the hero with the army is a main hero, with two both are
+	void startGame(int ownTowns = 1)
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(36, false)
+			.playerActive(BOT)
+			.playerActive(PlayerColor(1))
+			.town({9, 5, 0}, FactionID::CASTLE, BOT)
+			.town({30, 30, 0}, FactionID::CASTLE, PlayerColor(1))
+			.hero({14, 12, 0}, HeroTypeID(HeroTypeID::decode("orrin")), BOT)
+			.hero({15, 12, 0}, HeroTypeID(HeroTypeID::decode("valeska")), BOT);
+		if(ownTowns > 1)
+			builder.town({20, 5, 0}, FactionID::CASTLE, BOT);
+		startWithMap(std::move(builder));
+
+		for(auto * hero : findAll<CGHeroInstance>())
+		{
+			const bool carriesArmy = hero->getHeroTypeID() == HeroTypeID(HeroTypeID::decode("orrin"));
+			hero->clearSlots();
+			ASSERT_TRUE(hero->setCreature(SlotID(0), CreatureID(CreatureID::decode("pikeman")), carriesArmy ? 1000 : 1));
+			(carriesArmy ? fighter : support) = hero;
+		}
+
+		client = std::make_unique<GameHandlerTestClient>(gameState(), BOT);
+		callback = makeCallback(BOT, client.get());
+		gateway = makeGateway(callback);
+		gateway->nullkiller->heroManager->update();
+	}
+
+	/// The skill the bot takes, for a hero who has `owned` at basic level
+	SecondarySkill chosen(CGHeroInstance * hero, const std::vector<SecondarySkill> & owned, const std::vector<SecondarySkill> & offered)
+	{
+		hero->secSkills.clear();
+		for(const auto & skill : owned)
+			hero->setSecSkillLevel(skill, MasteryLevel::BASIC, ChangeValueMode::ABSOLUTE);
+
+		const NK2AI::HeroPtr heroPtr(hero, callback.get());
+		return offered.at(gateway->nullkiller->heroManager->selectBestSkillIndex(heroPtr, offered));
+	}
+
+	/// Puts the hero into the garrison of one of the bot's towns
+	void garrison(CGHeroInstance * hero)
+	{
+		for(auto * town : findAll<CGTownInstance>())
+		{
+			if(town->getOwner() == BOT)
+			{
+				// a town takes only a hero standing on its entrance
+				hero->setAnchorPos(hero->convertFromVisitablePos(town->visitablePos()));
+				town->setGarrisonedHero(hero);
+				gateway->nullkiller->heroManager->update();
+				return;
+			}
+		}
+	}
+
+	CGHeroInstance * fighter = nullptr;
+	CGHeroInstance * support = nullptr;
+	std::unique_ptr<GameHandlerTestClient> client;
+	std::shared_ptr<CCallback> callback;
+	std::unique_ptr<NK2AI::AIGateway> gateway;
+};
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesCombatSkills)
+{
+	startGame();
+
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::LEADERSHIP}, {SecondarySkill::SCOUTING, SecondarySkill::ARCHERY}), SecondarySkill::ARCHERY);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::DIPLOMACY, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::NECROMANCY}, {SecondarySkill::INTELLIGENCE, SecondarySkill::NECROMANCY}), SecondarySkill::NECROMANCY);
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::MYSTICISM}, {SecondarySkill::EAGLE_EYE, SecondarySkill::MYSTICISM}), SecondarySkill::MYSTICISM)
+		<< "a useless skill must not take a free slot";
+	// neither level-up table lists Resistance, like a skill a mod adds
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::EAGLE_EYE}, {SecondarySkill::EAGLE_EYE, SecondarySkill::RESISTANCE}), SecondarySkill::RESISTANCE);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEconomyAndMovementSkills)
+{
+	startGame();
+
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::OFFENCE, SecondarySkill::ESTATES}), SecondarySkill::ESTATES);
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::INTELLIGENCE, SecondarySkill::DIPLOMACY}), SecondarySkill::DIPLOMACY);
+	EXPECT_EQ(chosen(support, {SecondarySkill::OFFENCE}, {SecondarySkill::EAGLE_EYE, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
+}
+
 TEST(Nullkiller2_Analyzers_HeroManager, armyCarrierBeatsBetterHeroProfileForMainRole)
 {
 	constexpr uint64_t strongestArmy = 10000;
@@ -28,4 +129,21 @@ TEST(Nullkiller2_Analyzers_HeroManager, heroProfileBreaksSimilarArmyTies)
 		NK2AI::evaluateMainHeroRoleScore(30.0f, strongestArmy, strongestArmy),
 		NK2AI::evaluateMainHeroRoleScore(20.0f, strongestArmy, strongestArmy))
 		<< "normal hero profile scoring should still decide between comparable army carriers";
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSecondMainHeroSittingInATownTakesSupportSkills)
+{
+	startGame(2);
+	garrison(support);
+	ASSERT_EQ(gateway->nullkiller->heroManager->getHeroRoleOrDefaultInefficient(support), NK2AI::HeroRole::MAIN);
+
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::OFFENCE, SecondarySkill::ESTATES}), SecondarySkill::ESTATES);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroWithTheBiggestArmyFightsAlsoFromATown)
+{
+	startGame();
+	garrison(fighter);
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
 }
