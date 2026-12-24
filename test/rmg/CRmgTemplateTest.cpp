@@ -525,6 +525,26 @@ TEST_F(CRmgTemplateTest, AfterLoadDefaultTownsIgnoreGuardsIsFalse)
 	EXPECT_TRUE(subject->getZones().at(2)->getTownsIgnoreGuards());
 }
 
+TEST_F(CRmgTemplateTest, GuardStrengthPercentIsLoadedAndRangeChecked)
+{
+	const auto load = [](const char * text)
+	{
+		JsonNode config(text, std::char_traits<char>::length(text), "guardStrengthPercent");
+		config.setModScope(ModScope::scopeBuiltin());
+
+		auto subject = std::make_shared<CRmgTemplate>();
+		InstantIdentifierResolver resolver(*LIBRARY->identifiers());
+		JsonDeserializer handler(nullptr, resolver, config);
+		subject->serializeJson(handler, *LIBRARY->objtypeh);
+		return subject;
+	};
+
+	EXPECT_EQ(load(R"({ "minSize" : "s", "maxSize" : "s" })")->getGuardStrengthPercent(), 100);
+	EXPECT_EQ(load(R"({ "minSize" : "s", "maxSize" : "s", "guardStrengthPercent" : 150 })")->getGuardStrengthPercent(), 150);
+	EXPECT_EQ(load(R"({ "minSize" : "s", "maxSize" : "s", "guardStrengthPercent" : 0 })")->getGuardStrengthPercent(), 100);
+	EXPECT_EQ(load(R"({ "minSize" : "s", "maxSize" : "s", "guardStrengthPercent" : 1001 })")->getGuardStrengthPercent(), 100);
+}
+
 TEST(CTreasureInfoTest, ConstructorSortsInvertedRange)
 {
 	/*

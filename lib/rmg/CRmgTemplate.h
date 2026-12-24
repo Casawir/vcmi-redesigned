@@ -373,6 +373,7 @@ public:
 	const std::vector<rmg::ZoneConnection> & getConnectedZoneIds() const;
 	float getPenroseTileScale() const { return penroseTileScale; }
 	bool getTownsIgnoreGuards() const { return townsIgnoreGuards; }
+	si32 getGuardStrengthPercent() const { return guardStrengthPercent; }
 
 	const std::set<SpellID> & getBannedSpells() const { return banned.spells; }
 	const std::set<ArtifactID> & getBannedArtifacts() const { return banned.artifacts; }
@@ -403,6 +404,7 @@ private:
 	std::set<EWaterContent::EWaterContent> allowedWaterContent;
 	float penroseTileScale = 1.0f;
 	bool townsIgnoreGuards = false;
+	si32 guardStrengthPercent = 100;
 	std::unique_ptr<JsonNode> mapSettings;
 
 	/// Entities named by one template list: the bannedX or enabledX fields

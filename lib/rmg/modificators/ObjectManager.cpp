@@ -902,6 +902,10 @@ std::shared_ptr<CGCreature> ObjectManager::chooseGuard(si32 strength, bool zoneG
 	if (strength < generator.getConfig().minGuardStrength)
 		return nullptr; //no guard at all
 	
+	// scaled after the minimum check, so the template changes guard sizes but not which objects are guarded
+	const si64 scaled = static_cast<si64>(strength) * map.getMapGenOptions().getMapTemplate()->getGuardStrengthPercent() / 100;
+	strength = static_cast<si32>(std::min<si64>(scaled, std::numeric_limits<si32>::max()));
+	
 	CreatureID creId = CreatureID::NONE;
 	int amount = 0;
 	std::vector<GuardCandidate> candidates;

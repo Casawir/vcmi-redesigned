@@ -1033,6 +1033,12 @@ void CRmgTemplate::serializeJson(JsonSerializeFormat & handler, const CObjectCla
 
 	handler.serializeFloat("penroseTileScale", penroseTileScale, 1.0f);
 	handler.serializeBool("townsIgnoreGuards", townsIgnoreGuards, false);
+	handler.serializeInt("guardStrengthPercent", guardStrengthPercent, 100);
+	if(!handler.saving && (guardStrengthPercent < 1 || guardStrengthPercent > 1000))
+	{
+		logMod->error("Template '%s': guardStrengthPercent %d is outside [1, 1000], using 100", (id.empty() ? name : id), guardStrengthPercent);
+		guardStrengthPercent = 100;
+	}
 	if(!handler.saving && (penroseTileScale < PenroseTiling::MIN_TILE_SCALE || penroseTileScale > PenroseTiling::MAX_TILE_SCALE))
 	{
 		logRmg->warn("Template %s: penroseTileScale %g is outside [%g, %g], clamping",
