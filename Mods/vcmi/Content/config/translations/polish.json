@@ -476,6 +476,7 @@
 	"vcmi.bonusSource.hero": "Bohater",
 	"vcmi.bonusSource.other": "Inne",
 	"vcmi.bonusSource.spell": "Zaklęcie",
+	"vcmi.buildWindow.alternateUpgrade": "Alternatywne ulepszenie, budowane jako osobne siedlisko: %s.",
 	"vcmi.broadcast.aiSolo.sharedGame": "W trybie wieloosobowym dostępne są tylko tryby gosolo i gosolo infinite, dopóki trwają równoczesne tury",
 	"vcmi.broadcast.aiSolo.unknownMode": "Nieznany tryb gosolo %s; oczekiwano jednej z wartości: infinite, skipbattles, hidden",
 	"vcmi.broadcast.command": "Wpisz '!help' aby zobaczyć listę dostępnych komend",

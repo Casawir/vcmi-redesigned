@@ -1981,6 +1981,30 @@ CHallInterface::CHallInterface(const CGTownInstance * Town):
 	}
 }
 
+/// the description of the building, and for an upgraded dwelling also the creatures that its level can be
+/// upgraded to instead, each of which has a dwelling of its own that the description does not mention
+static std::string buildingDescription(const CGTownInstance * town, const CBuilding * building)
+{
+	std::string result = building->getDescriptionTranslated();
+
+	if(!building->bid.isDwelling() || BuildingID::getUpgradeNoFromDwelling(building->bid) != 1)
+		return result;
+
+	const auto & creatures = town->getTown()->creatures.at(BuildingID::getLevelIndexFromDwelling(building->bid));
+	for(size_t i = 2; i < creatures.size(); ++i)
+	{
+		// some mods list a further upgrade of the upgraded creature here instead
+		if(!vstd::contains(creatures.front().toCreature()->upgrades, creatures[i]))
+			continue;
+
+		MetaString line;
+		line.appendTextID("vcmi.buildWindow.alternateUpgrade");
+		line.replaceNamePlural(creatures[i]);
+		result += "\n\n" + line.toString(&GAME->translator());
+	}
+	return result;
+}
+
 CBuildWindow::CBuildWindow(const CGTownInstance *Town, const CBuilding * Building, EBuildingState state, bool rightClick):
 	CWindowObject(PLAYER_COLORED | (rightClick ? RCLICK_POPUP : 0), ImagePath::builtin("TPUBUILD")),
 	town(Town),
@@ -2001,7 +2025,7 @@ CBuildWindow::CBuildWindow(const CGTownInstance *Town, const CBuilding * Buildin
 	nameString.replaceTextID(building->getNameTextID());
 
 	name = std::make_shared<CLabel>(197, 30, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, nameString.toString(&GAME->translator()));
-	description = std::make_shared<CTextBox>(building->getDescriptionTranslated(), Rect(33, 135, 329, 67), 0, FONT_MEDIUM, ETextAlignment::CENTER);
+	description = std::make_shared<CTextBox>(buildingDescription(town, building), Rect(33, 135, 329, 67), 0, FONT_MEDIUM, ETextAlignment::CENTER);
 	stateText = std::make_shared<CTextBox>(getTextForState(state), Rect(33, 216, 329, 67), 0, FONT_SMALL, ETextAlignment::CENTER);
 
 	//Create components for all required resources
