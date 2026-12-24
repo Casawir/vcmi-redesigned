@@ -133,8 +133,12 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 
 	result = evaluator.selectStackAction(stack);
 
-	// re-evaluating spells after each cast is slow when hero has many casts per turn (e.g. from cheats)
-	if(autobattlePreferences.enableSpellsUsage && state.heroCastBeforeUnit != stack->unitId() && evaluator.canCastSpell())
+	// re-evaluating spells after each cast is slow when hero has many casts per turn (e.g. from cheats),
+	// so no more than two are looked for before one unit, which a hero with two casts and one unit left needs
+	constexpr int maxCastsBeforeUnit = 2;
+	const int casts = state.heroCastBeforeUnit == stack->unitId() ? state.castsBeforeUnit : 0;
+
+	if(autobattlePreferences.enableSpellsUsage && casts < maxCastsBeforeUnit && evaluator.canCastSpell())
 	{
 		auto spelCasted = evaluator.attemptCastingSpell(stack);
 
@@ -144,6 +148,7 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 		if(spelCasted)
 		{
 			state.heroCastBeforeUnit = stack->unitId();
+			state.castsBeforeUnit = casts + 1;
 			return;
 		}
 	}
