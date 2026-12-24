@@ -10,6 +10,10 @@
 #pragma once
 #include "AttackPossibility.h"
 
+bool hasWorkingTowers(const CBattleInfoCallback & battle);
+/// Town defenders stay behind the walls while a tower works and the attackers have a unit without ranged attack
+bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit);
+
 class PotentialTargets
 {
 public:

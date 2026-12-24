@@ -627,7 +627,14 @@ AttackPossibility AttackPossibility::evaluate(
 
 	// check how much damage we gain from blocking enemy shooters on this hex
 	if(!stopped)
+	{
 		bestAp.shootersBlockedDmg = evaluateBlockedShootersDmg(attackInfo, hex, damageCache, state);
+
+		// a unit thinned by a free strike on the way, or killed by the retaliation, does not hold shooters for long
+		if(bestAp.attackerState && (bestAp.opportunityDamageReduce > 0 || !bestAp.attackerState->alive()))
+			bestAp.shootersBlockedDmg = bestAp.shootersBlockedDmg * bestAp.attackerState->getAvailableHealth()
+				/ std::max<int64_t>(1, attacker->getAvailableHealth()); // a simulated spell may have killed it
+	}
 
 #if BATTLE_TRACE_LEVEL>=1
 	logAi->trace("BattleAI best AP: %s -> %s at %d from %d, affects %d units: d:%lld a:%lld c:%lld s:%lld",

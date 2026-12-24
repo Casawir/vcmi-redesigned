@@ -13,6 +13,28 @@
 #include "../../lib/battle/actions/AutomaticActions.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
 
+bool hasWorkingTowers(const CBattleInfoCallback & battle)
+{
+	const auto intact = [&battle](EWallPart part)
+	{
+		const auto state = battle.battleGetWallState(part);
+		return state != EWallState::NONE && state != EWallState::DESTROYED;
+	};
+
+	return intact(EWallPart::KEEP) || intact(EWallPart::UPPER_TOWER) || intact(EWallPart::BOTTOM_TOWER);
+}
+
+bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit)
+{
+	if(unit.unitSide() != BattleSide::DEFENDER || !hasWorkingTowers(battle))
+		return false;
+
+	return !battle.battleGetUnitsIf([&battle](const battle::Unit * other)
+		{
+			return other->unitSide() == BattleSide::ATTACKER && !battle.battleCanShoot(other);
+		}).empty();
+}
+
 PotentialTargets::PotentialTargets(
 	const battle::Unit * attacker,
 	DamageCache & damageCache,
@@ -103,6 +125,20 @@ PotentialTargets::PotentialTargets(
 	{
 		return lhs.damageDiff() > rhs.damageDiff();
 	});
+
+	// An exchange simulated over the next turns can rate a move higher than hitting the blocker even when the free
+	// strike costs more than the move gains. So a provoking attack stays only if its own trade beats the best one
+	// that provokes no strike.
+	const auto provokes = [](const AttackPossibility & ap) { return ap.opportunityDamageReduce > 0; };
+	// an attack the unit is not allowed to make cannot stand in for the others
+	const bool insideOnly = !attackerInfo->canShoot() && mustStayInsideWalls(*state, *attackerInfo); // as findBestTarget does
+	const auto bestWithoutStrike = std::ranges::find_if(possibleAttacks, [&](const AttackPossibility & ap)
+	{
+		return !provokes(ap) && (!insideOnly || ap.attack.shooting || state->battleIsInsideWalls(ap.from));
+	});
+
+	if(bestWithoutStrike != possibleAttacks.end())
+		possibleAttacks.erase(std::remove_if(bestWithoutStrike, possibleAttacks.end(), provokes), possibleAttacks.end());
 }
 
 int64_t PotentialTargets::bestActionValue() const

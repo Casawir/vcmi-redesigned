@@ -388,7 +388,7 @@ TEST_F(BattleEvaluatorTest, UnitKilledByTheFreeStrikeBlocksNoShooter)
 	const BattleHex strikeFrom(6, 5);
 	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
 	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), strikeFrom.cloneInDirection(BattleHex::TOP_RIGHT), 100);
-	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(10, 5), 1);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(10, 5), 400);
 	ASSERT_GT(evaluateMelee(ours, target, strikeFrom).shootersBlockedDmg, 0);
 
 	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 100);
@@ -398,6 +398,55 @@ TEST_F(BattleEvaluatorTest, UnitKilledByTheFreeStrikeBlocksNoShooter)
 
 	EXPECT_FALSE(attack.attackerState->alive());
 	EXPECT_EQ(attack.shootersBlockedDmg, 0);
+}
+
+TEST_F(BattleEvaluatorTest, UnitKilledByTheRetaliationBlocksNoShooter)
+{
+	const BattleHex strikeFrom(6, 5);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), strikeFrom.cloneInDirection(BattleHex::TOP_RIGHT), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(10, 5), 1);
+
+	const auto attack = evaluateMelee(ours, target, strikeFrom);
+
+	EXPECT_FALSE(attack.attackerState->alive());
+	EXPECT_EQ(attack.shootersBlockedDmg, 0);
+}
+
+TEST_F(BattleEvaluatorTest, AttackerKilledBySimulatedSpellBlocksNoShooter)
+{
+	const BattleHex strikeFrom(6, 5);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), strikeFrom.cloneInDirection(BattleHex::TOP_RIGHT), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 10);
+	evaluateAsDefender();
+
+	// as BattleEvaluator leaves the unit after simulating a spell that kills it
+	auto unit = hypotheticalBattle->getForUpdate(ours->unitId());
+	int64_t damage = unit->getAvailableHealth();
+	unit->damage(damage);
+
+	const auto attack = AttackPossibility::evaluate(BattleAttackInfo(unit.get(), target, 0, false), strikeFrom, damageCache, hypotheticalBattle);
+
+	EXPECT_EQ(attack.shootersBlockedDmg, 0);
+}
+
+TEST_F(BattleEvaluatorTest, HitsItsBlockerRatherThanWalkAwayIntoItsStrike)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:dwarf"), BattleHex(161), 4);
+	const auto * blocker = addStack(BattleSide::ATTACKER, creatureByName("core:goblin"), BattleHex(160), 18);
+	addStack(BattleSide::ATTACKER, creatureByName("core:griffin"), BattleHex(93), 43);
+	addStack(BattleSide::ATTACKER, creatureByName("core:harpy"), BattleHex(184), 15);
+	// a unit that has not waited would wait instead of moving
+	ours->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	const auto action = evaluator.selectStackAction(ours);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
 }
 
 TEST_F(BattleEvaluatorTest, ShootingProvokesNoFreeStrike)
@@ -629,5 +678,115 @@ TEST_F(BattleEvaluatorSiegeTest, CannotBreachWallsUnderSpellLevelLimit)
 
 	decideSpell(ours);
 	EXPECT_FALSE(canBreachWalls);
+}
+
+TEST_F(BattleEvaluatorTest, HitsItsBlockerRatherThanDieLeavingIt)
+{
+	// ten die almost to the last one on the way to the archers, thirty would lose more than they take from the pikemen
+	for(const auto & [farCreature, count] : {std::pair{"core:archer", 10}, std::pair{"core:pikeman", 30}})
+	{
+		battle()->stacks.clear();
+		damageCache = DamageCache();
+		addStack(BattleSide::ATTACKER, creatureByName(farCreature), BattleHex(5, 5), 40);
+		const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), count);
+		const auto * guard = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 40);
+		evaluateAsDefender();
+
+		PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+		ASSERT_FALSE(targets.possibleAttacks.empty());
+		for(const auto & attack : targets.possibleAttacks)
+			EXPECT_EQ(attack.attack.defender->unitId(), guard->unitId()) << count << " swordsmen";
+	}
+}
+
+TEST_F(BattleEvaluatorTest, LeavesItsBlockerWhenThatPaysDespiteTheFreeStrike)
+{
+	const auto * far = addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(5, 5), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 100);
+	const auto * guard = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(11, 5), 1);
+	evaluateAsDefender();
+
+	PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+	ASSERT_FALSE(targets.possibleAttacks.empty());
+	EXPECT_EQ(targets.bestAction().attack.defender->unitId(), far->unitId());
+	EXPECT_EQ(targets.bestAction().opportunityStrikers, std::vector<uint32_t>{guard->unitId()});
+}
+
+TEST_F(BattleEvaluatorSiegeTest, AttackFromOutsideTheWallsDoesNotReplaceTheOnesFromInside)
+{
+	// the fort of the fixture has no tower of its own
+	battle()->setWallState(EWallPart::KEEP, EWallState::INTACT);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(9, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(8, 5), 100);
+	const auto * inside = addStack(BattleSide::ATTACKER, creatureByName("core:peasant"), BattleHex(13, 5), 1);
+	evaluateAsDefender();
+
+	PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+	EXPECT_TRUE(vstd::contains_if(targets.possibleAttacks, [&](const AttackPossibility & ap)
+	{
+		return ap.attack.defender->unitId() == inside->unitId() && ap.opportunityDamageReduce > 0
+			&& hypotheticalBattle->battleIsInsideWalls(ap.from);
+	}));
+}
+
+TEST_F(BattleEvaluatorSiegeTest, HitsFromWhereItIsFreeToWhenNoTowerHoldsItInside)
+{
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(76), 31);
+	addStack(BattleSide::ATTACKER, creatureByName("core:harpy"), BattleHex(75), 24);
+	addStack(BattleSide::ATTACKER, creatureByName("core:zealot"), BattleHex(73), 36);
+	evaluateAsDefender();
+
+	PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+	const auto provokes = [](const AttackPossibility & ap) { return ap.opportunityDamageReduce > 0; };
+	const auto free = std::ranges::find_if_not(targets.possibleAttacks, provokes);
+	ASSERT_NE(free, targets.possibleAttacks.end());
+	ASSERT_FALSE(hypotheticalBattle->battleIsInsideWalls(free->from));
+	for(const auto & attack : targets.possibleAttacks)
+		EXPECT_TRUE(!provokes(attack) || attack.damageDiff() > free->damageDiff()) << "from " << attack.from.toInt();
+}
+
+TEST_F(BattleEvaluatorSiegeTest, BlockedShooterMayHitItsBlockerOutsideTheWalls)
+{
+	battle()->setWallState(EWallPart::KEEP, EWallState::INTACT);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:monk"), BattleHex(145), 8);
+	addStack(BattleSide::ATTACKER, creatureByName("core:harpy"), BattleHex(163), 27);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(175), 8);
+	addStack(BattleSide::ATTACKER, creatureByName("core:goblin"), BattleHex(78), 44);
+	addStack(BattleSide::DEFENDER, creatureByName("core:goblin"), BattleHex(98), 72);
+	evaluateAsDefender();
+
+	PotentialTargets targets(ours, damageCache, hypotheticalBattle);
+
+	const auto provokes = [](const AttackPossibility & ap) { return ap.opportunityDamageReduce > 0; };
+	const auto free = std::ranges::find_if_not(targets.possibleAttacks, provokes);
+	ASSERT_NE(free, targets.possibleAttacks.end());
+	ASSERT_FALSE(hypotheticalBattle->battleIsInsideWalls(free->from));
+	for(const auto & attack : targets.possibleAttacks)
+		EXPECT_TRUE(!provokes(attack) || attack.damageDiff() > free->damageDiff()) << "from " << attack.from.toInt();
+}
+
+TEST_F(BattleEvaluatorSiegeTest, BlockedShooterHitsItsBlockerInsteadOfWithdrawingIntoItsStrike)
+{
+	battle()->setWallState(EWallPart::KEEP, EWallState::INTACT);
+	battle()->setWallState(EWallPart::BELOW_GATE, EWallState::DESTROYED);
+	battle()->setWallState(EWallPart::OVER_GATE, EWallState::DESTROYED);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:monk"), BattleHex(144), 49);
+	const auto * blocker = addStack(BattleSide::ATTACKER, creatureByName("core:dwarf"), BattleHex(145), 46);
+	addStack(BattleSide::ATTACKER, creatureByName("core:goblin"), BattleHex(175), 45);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(47), 60);
+	// a unit that has not waited would wait instead of moving
+	ours->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	const auto action = evaluator.selectStackAction(ours);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
 }
 }
