@@ -11,6 +11,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
+		// every guard the generator places, connections included: 150 is half again as strong. Creature banks keep their own guards.
+		"guardStrengthPercent" : 150,
 		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
 		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
@@ -131,6 +133,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
+		// every guard the generator places, connections included: 150 is half again as strong. Creature banks keep their own guards.
+		"guardStrengthPercent" : 150,
 		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
 		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
