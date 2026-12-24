@@ -125,10 +125,7 @@ std::vector<BattleHex> BattleEvaluator::getBrokenWallMoatHexes() const
 
 bool BattleEvaluator::hasWorkingTowers() const
 {
-	bool keepIntact = cb->getBattle(battleID)->battleGetWallState(EWallPart::KEEP) != EWallState::NONE && cb->getBattle(battleID)->battleGetWallState(EWallPart::KEEP) != EWallState::DESTROYED;
-	bool upperIntact = cb->getBattle(battleID)->battleGetWallState(EWallPart::UPPER_TOWER) != EWallState::NONE && cb->getBattle(battleID)->battleGetWallState(EWallPart::UPPER_TOWER) != EWallState::DESTROYED;
-	bool bottomIntact = cb->getBattle(battleID)->battleGetWallState(EWallPart::BOTTOM_TOWER) != EWallState::NONE && cb->getBattle(battleID)->battleGetWallState(EWallPart::BOTTOM_TOWER) != EWallState::DESTROYED;
-	return keepIntact || upperIntact || bottomIntact;
+	return ::hasWorkingTowers(*cb->getBattle(battleID));
 }
 
 float BattleEvaluator::scoreBonusEffects(const battle::Units & units, const DamageCache & cache) const
@@ -358,7 +355,7 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 
 			const auto primaryTargetHexes = moveTarget.cachedAttack->attack.defender->getAttackableHexes(stack);
 
-			return goTowardsNearest(stack, moveTarget.positions, *targets, primaryTargetHexes);
+			return strikeInsteadOfBeingStruck(stack, goTowardsNearest(stack, moveTarget.positions, *targets, primaryTargetHexes));
 		}
 		else
 		{
@@ -443,6 +440,38 @@ BattleAction BattleEvaluator::moveOrAttack(
 	}
 }
 
+BattleAction BattleEvaluator::strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move)
+{
+	if(move.actionType != BattleActionID::MOVE)
+		return move;
+
+	const auto battle = cb->getBattle(battleID);
+	const auto strikes = battle->battleEstimateOpportunityAttacks(stack, move.getTarget(battle.get()).at(0).hexValue);
+
+	if(strikes.strikers.empty())
+		return move;
+
+	// the move deals no damage this turn, so an allowed attack that costs less than the free strike is better
+	const bool insideOnly = !stack->canShoot() && mustStayInsideWalls(*hb, *stack); // as findBestTarget does
+	const auto attack = std::ranges::find_if(targets->possibleAttacks, [&](const AttackPossibility & ap)
+		{
+			return !ap.attack.shooting
+				&& ap.opportunityDamageReduce == 0
+				&& (!insideOnly || battle->battleIsInsideWalls(ap.from))
+				&& (ap.from == stack->getPosition() || !scoreEvaluator.checkPositionBlocksOurStacks(*hb, stack, ap.from));
+		});
+
+	const auto & range = strikes.damage.damage;
+	const int64_t strikeDamage = std::min<int64_t>((range.min + range.max) / 2, stack->getAvailableHealth());
+
+	if(attack == targets->possibleAttacks.end()
+		|| attack->damageDiff() <= -AttackPossibility::calculateDamageReduce(stack, strikeDamage, damageCache))
+		return move;
+
+	activeActionMade = true;
+	return BattleActionType::makeAutomaticAttack(*battle, *stack, attack->attack.defender->getPosition(), attack->from);
+}
+
 BattleAction BattleEvaluator::goTowardsNearest(
 	const CStack * stack,
 	const BattleHexArray & movementTargets,
@@ -452,16 +481,7 @@ BattleAction BattleEvaluator::goTowardsNearest(
 	auto reachability = cb->getBattle(battleID)->getReachability(stack);
 	auto avHexes = cb->getBattle(battleID)->battleGetAvailableHexes(reachability, stack, false);
 
-	auto enemyMellee = hb->getUnitsIf([this](const battle::Unit* u) -> bool
-		{
-			return u->unitSide() == BattleSide::ATTACKER && !hb->battleCanShoot(u);
-		});
-
-	bool siegeDefense = stack->unitSide() == BattleSide::DEFENDER
-		&& hasWorkingTowers()
-		&& !enemyMellee.empty();
-
-	if (siegeDefense)
+	if (mustStayInsideWalls(*hb, *stack))
 	{
 		avHexes.eraseIf([&](const BattleHex & hex)
 		{

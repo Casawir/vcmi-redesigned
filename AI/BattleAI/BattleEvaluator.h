@@ -52,6 +52,8 @@ public:
 		const BattleHexArray & movementTargets,
 		const PotentialTargets & potentialTargets,
 		const BattleHexArray & finalDestinationHexes);
+	/// Replaces a move that provokes free strikes with an attack that provokes none and costs less than them
+	BattleAction strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move);
 	std::vector<BattleHex> getBrokenWallMoatHexes() const;
 	bool hasWorkingTowers() const;
 	/// Whether town walls or gate already have a passage for attacking units
