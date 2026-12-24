@@ -120,6 +120,7 @@ void TreasurePlacer::process()
 void TreasurePlacer::init()
 {
 	maxPrisons = 0; //Should be in the constructor, but we use macro for that
+	prisonPlaced = false;
 	DEPENDENCY(ObjectManager);
 	DEPENDENCY(ConnectionsPlacer);
 	DEPENDENCY_ALL(PrisonHeroPlacer);
@@ -630,6 +631,9 @@ ObjectInfo * TreasurePlacer::getRandomObject(ui32 desiredValue, ui32 currentValu
 		if(!canJoinTreasurePile(oi, pile) || repeatsBuilding(oi, pile))
 			continue;
 
+		if(prisonPlaced && oi.getCompoundID().primaryID == Obj::PRISON)
+			continue;
+
 		if(oi.value >= minValue && oi.maxPerZone > 0)
 		{
 			total += oi.probability;
@@ -878,6 +882,10 @@ void TreasurePlacer::createTreasures(ObjectManager& manager)
 			{
 				placedPiles++;
 				placedObjects += treasurePileInfos.size();
+				prisonPlaced = prisonPlaced || std::ranges::any_of(treasurePileInfos, [](const ObjectInfo * oi)
+				{
+					return oi->getCompoundID().primaryID == Obj::PRISON;
+				});
 			}
 			else
 			{

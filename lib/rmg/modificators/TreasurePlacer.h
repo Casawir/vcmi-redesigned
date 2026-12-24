@@ -101,6 +101,7 @@ protected:
 	rmg::Area guards;
 
 	size_t maxPrisons;
+	bool prisonPlaced; ///< a pile with a prison was placed; a zone gets at most one, several free heroes in one place are of little use
 
 	std::vector<const CCreature *> creatures; //native creatures for this zone
 	std::vector<ObjectInfo> customSeerHuts; // filled by addSeerHuts, so bans cannot remove them

@@ -566,7 +566,7 @@ bool repeatsBuilding(const ObjectInfo & candidate, const std::vector<ObjectInfo 
 	{
 		return existing->getCompoundID() == id;
 	});
-	return drawn && !LIBRARY->objtypeh->getHandlerFor(id).isRemovable();
+	return drawn && (id.primaryID == Obj::PRISON || !LIBRARY->objtypeh->getHandlerFor(id).isRemovable());
 }
 
 bool isReachableInPile(const rmg::Object & pile, const rmg::Object::Instance & member)

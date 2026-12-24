@@ -119,7 +119,7 @@ si32 guardStackSize(si32 strength, si32 aiValue);
 /// Whether candidate can be added to an existing treasure pile
 bool canJoinTreasurePile(const ObjectInfo & candidate, const std::vector<ObjectInfo *> & pile);
 
-/// Whether pile already holds an object of candidate's type, and that type stays on the map after a visit
+/// Whether pile already holds an object of candidate's type, and that type stays on the map after a visit or is a prison
 bool repeatsBuilding(const ObjectInfo & candidate, const std::vector<ObjectInfo *> & pile);
 
 /// Whether `member`, an instance of `pile`, can be visited from the other members without stepping on a free tile
