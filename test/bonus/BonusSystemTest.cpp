@@ -143,6 +143,27 @@ TEST(BonusSystemInvalidationTest, AttachingChildKeepsUnchangedBranchVersions)
 	EXPECT_EQ(firstChild.getTreeVersion(), firstChildVersion);
 }
 
+// A loop over *getBonuses() reads a list that only the cache owns, so a second request that missed the cache
+// together with the first one must return the stored list instead of replacing it
+TEST(BonusSystemCacheTest, RequestsThatMissTogetherShareOneList)
+{
+	CBonusSystemNode node{BonusNodeType::HERO};
+	node.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MORALE, BonusSource::OTHER, 1, BonusSourceID()));
+	node.getBonuses(Selector::all, "prime");
+
+	TConstBonusListPtr inner;
+	// asks for the same list from another thread while the first request is still selecting
+	const CSelector selector([&](const Bonus *)
+	{
+		if(!inner)
+			std::thread([&] { inner = node.getBonuses(Selector::all, "key"); }).join();
+		return true;
+	});
+	const auto outer = node.getBonuses(selector, "key");
+
+	EXPECT_EQ(outer, inner);
+}
+
 TEST_F(BonusSystemTest, multipleBonusSources)
 {
 	CBonusSystemNode ring1{BonusNodeType::ARTIFACT_INSTANCE};

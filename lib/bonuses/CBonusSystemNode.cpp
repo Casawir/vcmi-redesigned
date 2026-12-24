@@ -120,13 +120,12 @@ TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, co
 		if (!cachingStr.empty())
 		{
 			RequestsMap::accessor accessor;
-			if (cachedRequests.find(accessor, cachingStr))
-			{
-				accessor->second.second = ret;
-				accessor->second.first = cachedLast;
-			}
-			else
-				cachedRequests.emplace(cachingStr, std::pair<int32_t, TBonusListPtr>{ cachedLast, ret });
+			// Another thread can have stored the list of this version since the lookup above. A loop over
+			// *getBonuses() reads it through the cache alone, so it stays and is returned here as well
+			if (cachedRequests.insert(accessor, cachingStr) || accessor->second.first != cachedLast)
+				accessor->second = { cachedLast, ret };
+
+			return accessor->second.second;
 		}
 
 		return ret;
