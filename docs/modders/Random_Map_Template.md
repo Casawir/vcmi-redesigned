@@ -60,7 +60,11 @@ Allowed values use priority order size, then player count, then water. A value i
 
 	/// When true, extra towns in every zone are placed far from other towns in that zone.
 	/// Guards only keep the 3-tile clearance. A zone may override this. Default false.
-	"townsIgnoreGuards" : false
+	"townsIgnoreGuards" : false,
+	
+	/// Scales the strength of every guard the generator places: treasures, mines, connections and portals.
+	/// 150 makes guards half again as strong. Which objects are guarded does not change. Default 100, allowed range 1-1000; other values are replaced with 100.
+	"guardStrengthPercent" : 100,
 	
 	/// List of game settings that were overriden by this template. See config/gameConfig.json in vcmi install directory for possible values
 	/// Settings defined here will always override any settings from vcmi or from mods
