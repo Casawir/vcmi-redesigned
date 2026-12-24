@@ -530,6 +530,7 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	levelTitle.reset();
 	skillIcon.reset();
 	skillValue.reset();
+	primaryBox.reset();
 
 	createSkillBox();
 
@@ -570,11 +571,29 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	levelTitleText.replaceNumber(hero->level);
 	levelTitleText.replaceTextID(hero->getClassNameTextID());
 
+	levelTitle = std::make_shared<CLabel>(192, 162, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, levelTitleText.toString(&GAME->translator()));
+
+	if(hero->cb->getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL))
+	{
+		std::vector<std::shared_ptr<CSelectableComponent>> comps;
+		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
+			// no value, so that the subtitle is the bare skill name and fits in one line
+			comps.push_back(std::make_shared<CSelectableComponent>(Component(ComponentType::PRIM_SKILL, PrimarySkill(i)), nullptr, CComponent::medium));
+
+		// the window picture has frames for one icon and one caption here, the four choices need the area clean
+		primaryBackground = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(16, 180, pos.w - 32, 100));
+		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), nullptr, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
+		comps.at(pskill.getNum())->onSelect(); // the rolled skill is preselected
+		// the number keys pick the secondary skill only, one key press must not change both choices
+		for(auto & comp : comps)
+			comp->assignedKey = EShortcut::NONE;
+		return;
+	}
+
 	MetaString skillValueText;
 	skillValueText.appendTextID("core.priskill", pskill.getNum());
 	skillValueText.appendRawString(" +1");
 
-	levelTitle = std::make_shared<CLabel>(192, 162, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, levelTitleText.toString(&GAME->translator()));
 	skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("PSKIL42"), pskill.getNum(), 0, 174, 190);
 	skillValue = std::make_shared<CLabel>(192, 253, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, skillValueText.toString(&GAME->translator()));
 }
@@ -639,11 +658,14 @@ void CLevelWindow::submitSelection()
 		if(box)
 			idx = box->selectedIndex();
 
+		// the server takes the picked primary skill in the answer: skill + choices * (primary + 1)
+		const int primaryPart = primaryBox ? std::max<int>(1, skills.size()) * (primaryBox->selectedIndex() + 1) : 0;
+
 		// If there are skills available, we must not close without producing a valid choice
 		// For a single available option, auto-pick it
 		if(skills.empty())
 		{
-			answer(0);
+			answer(primaryPart);
 		}
 		else
 		{
@@ -658,7 +680,7 @@ void CLevelWindow::submitSelection()
 			const auto & chosen = sortedSkills[(idx + skillViewOffset) % skills.size()];
 			auto it = std::find(skills.begin(), skills.end(), chosen);
 
-			answer(std::distance(skills.begin(), it));
+			answer(primaryPart + std::distance(skills.begin(), it));
 		}
 
 		selectionSubmitted = true;

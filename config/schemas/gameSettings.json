@@ -65,6 +65,7 @@
 				"movementPointsAir" :             { "type" : "array" },
 				"movementPointsLand" :            { "type" : "array" },
 				"movementPointsSea" :             { "type" : "array" },
+				"levelupChoosePrimarySkill" :     { "type" : "boolean" },
 				"skillPerHero" :                  { "type" : "number" },
 				"specialtyCreatureGrowth" :       { "type" : "number" },
 				"specialtySecondarySkillGrowth" : { "type" : "number" },

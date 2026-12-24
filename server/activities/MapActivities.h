@@ -144,6 +144,10 @@ class HeroLevelUpPrompt final : public DialogActivity
 	ObjectInstanceID hero;
 	HeroLevelUp levelUp; ///< the pack sent to the player; its skills map the answer back to a skill
 
+	/// The answer is: secondary skill index + skillChoices() * primary choice
+	int skillChoices() const;
+	int primaryChoices() const;
+
 public:
 	static constexpr ActivityType TYPE = ActivityType::HeroLevelUpDialog;
 

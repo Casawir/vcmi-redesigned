@@ -15,6 +15,7 @@
 #include "../CGameHandler.h"
 #include "../TurnTimerHandler.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/IGameSettings.h"
 #include "../../lib/callback/IGameInfoCallback.h"
 #include "../../lib/gameState/CGameState.h"
 #include "../../lib/mapObjects/CGHeroInstance.h"
@@ -309,8 +310,20 @@ HeroLevelUpPrompt::HeroLevelUpPrompt(CGameHandler * owner, const CGHeroInstance 
 
 bool HeroLevelUpPrompt::acceptsAnswer(int32_t answer) const
 {
-	// With no skill to learn the window is closed with 0
-	return answer >= 0 && (levelUp.skills.empty() ? answer == 0 : answer < static_cast<int32_t>(levelUp.skills.size()));
+	return answer >= 0 && answer < skillChoices() * primaryChoices();
+}
+
+int HeroLevelUpPrompt::skillChoices() const
+{
+	// With no skill to learn the window is closed with a single choice
+	return std::max<int>(1, levelUp.skills.size());
+}
+
+int HeroLevelUpPrompt::primaryChoices() const
+{
+	// 0 keeps the rolled primary skill, further values name the one picked instead
+	const bool canChoose = gh->gameInfo().getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL);
+	return canChoose ? GameConstants::PRIMARY_SKILLS + 1 : 1;
 }
 
 void HeroLevelUpPrompt::onAdded()
@@ -329,12 +342,20 @@ void HeroLevelUpPrompt::onRemoval()
 	if(!levellingHero)
 		throw std::runtime_error("Hero disappeared during level-up");
 
+	const int primaryChoice = *answer / skillChoices();
+	if(primaryChoice > 0 && PrimarySkill(primaryChoice - 1) != levelUp.primskill)
+	{
+		gh->changePrimSkill(levellingHero, levelUp.primskill, -1, ChangeValueMode::RELATIVE);
+		gh->changePrimSkill(levellingHero, PrimarySkill(primaryChoice - 1), 1, ChangeValueMode::RELATIVE);
+	}
+
 	// A hero who knows every skill he can learn is offered none
 	if(levelUp.skills.empty())
 		return;
 
-	logGlobal->trace("%s gains skill %d", levellingHero->getNameTextID(), *answer);
-	gh->applyHeroLevelUp(levellingHero, levelUp.skills.at(*answer));
+	const auto skill = levelUp.skills.at(*answer % skillChoices());
+	logGlobal->trace("%s gains skill %d", levellingHero->getNameTextID(), skill.getNum());
+	gh->applyHeroLevelUp(levellingHero, skill);
 }
 
 CommanderLevelUpPrompt::CommanderLevelUpPrompt(CGameHandler * owner, const CGHeroInstance * hero, const CommanderLevelUp & rolled)

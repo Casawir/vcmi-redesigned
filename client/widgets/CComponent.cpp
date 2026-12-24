@@ -401,8 +401,8 @@ void CSelectableComponent::init()
 	selected = false;
 }
 
-CSelectableComponent::CSelectableComponent(const Component &c, std::function<void()> OnSelect):
-	CComponent(c),onSelect(OnSelect)
+CSelectableComponent::CSelectableComponent(const Component &c, std::function<void()> OnSelect, ESize imageSize):
+	CComponent(c, imageSize),onSelect(OnSelect)
 {
 	setRedrawParent(true);
 	addUsedEvents(LCLICK | DOUBLECLICK | KEYBOARD);
