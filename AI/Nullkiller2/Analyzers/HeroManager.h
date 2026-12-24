@@ -109,13 +109,6 @@ public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
-// A new skill takes one of the hero's slots for good: strong ones score above their table value and the others below it
-class NewSkillSlotRule : public ISecondarySkillRule
-{
-public:
-	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
-};
-
 // Skills that grant a level-up when gained are worth an extra level
 class LevelUpGrantingSkillRule : public ISecondarySkillRule
 {
