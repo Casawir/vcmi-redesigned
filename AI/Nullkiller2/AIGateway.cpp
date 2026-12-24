@@ -39,6 +39,7 @@
 #include "../../lib/battle/BattleStateInfoForRetreat.h"
 #include "../../lib/battle/BattleInfo.h"
 #include "../../lib/CPlayerState.h"
+#include "../../lib/IGameSettings.h"
 
 #include "AIGateway.h"
 #include "Engine/TeamChampion.h"
@@ -660,7 +661,7 @@ void AIGateway::heroGotLevel(const CGHeroInstance * hero, PrimarySkill pskill, c
 	status.addQuestion(questionID, boost::str(boost::format("Hero %s got level %d") % hero->getNameTextID() % hero->level));
 	HeroPtr heroPtr(hero, cc.get());
 
-	executeActionAsync("heroGotLevel", [this, heroPtr, skills, questionID]()
+	executeActionAsync("heroGotLevel", [this, heroPtr, pskill, skills, questionID]()
 	{
 		int sel = 0;
 
@@ -669,6 +670,14 @@ void AIGateway::heroGotLevel(const CGHeroInstance * hero, PrimarySkill pskill, c
 			std::unique_lock lockGuard(nullkiller->aiStateMutex);
 			nullkiller->heroManager->update();
 			sel = nullkiller->heroManager->selectBestSkillIndex(heroPtr, skills);
+
+			// a question with no rolled primary skill (PrimarySkill::NONE) takes the skill index only
+			if(pskill != PrimarySkill::NONE && cc->getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL))
+			{
+				// the answer is the skill index + the number of offered skills * (0 to keep the roll, else 1 + primary)
+				if(const auto primary = nullkiller->heroManager->selectPrimarySkill(heroPtr, pskill))
+					sel += std::max<int>(1, skills.size()) * (primary->getNum() + 1);
+			}
 		}
 
 		answerQuestion(questionID, sel);

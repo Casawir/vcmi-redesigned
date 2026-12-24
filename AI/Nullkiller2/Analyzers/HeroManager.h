@@ -57,6 +57,8 @@ public:
 	HeroRole getHeroRoleOrDefaultInefficient(const CGHeroInstance * hero) const;
 	HeroRole getHeroRoleOrDefault(const HeroPtr & heroPtr) const;
 	int selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const;
+	/// Primary skill to take instead of the rolled one, none to keep the roll
+	std::optional<PrimarySkill> selectPrimarySkill(const HeroPtr & heroPtr, PrimarySkill rolled) const;
 	void update();
 	float evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const;
 	float evaluateHero(const CGHeroInstance * hero) const;
@@ -68,6 +70,7 @@ public:
 	float getFightingStrengthCached(const CGHeroInstance * hero) const;
 
 private:
+	bool isFighter(const HeroPtr & heroPtr) const;
 	float evaluateFightingStrength(const CGHeroInstance * hero) const;
 	float evaluateSpeciality(const CGHeroInstance * hero) const;
 	const CGTownInstance * findTownWithTavern() const;

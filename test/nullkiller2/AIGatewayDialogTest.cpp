@@ -12,6 +12,7 @@
 #include "NullkillerTest.h"
 
 #include "lib/AsyncRunner.h"
+#include "lib/IGameSettings.h"
 #include "lib/callback/IClient.h"
 #include "lib/networkPacks/PacksForServer.h"
 
@@ -40,7 +41,37 @@ public:
 
 class Nullkiller2_AIGatewayDialog : public NullkillerTest
 {
+protected:
+	/// Answer of the bot to a level-up of its only hero, who starts with the given base skills
+	int answerToLevelUp(const std::string & heroType, bool choosePrimary, const std::array<int, GameConstants::PRIMARY_SKILLS> & primaries, PrimarySkill rolled)
+	{
+		overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL, choosePrimary);
+
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(36, false).playerActive(PLAYER).hero({5, 5, 0}, HeroTypeID(HeroTypeID::decode(heroType)), PLAYER);
+		startWithMap(std::move(builder));
+
+		AnswerRecordingClient client;
+		auto gateway = makeGateway(PLAYER, &client);
+		auto * hero = findHeroByOwner(PLAYER);
+
+		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
+			hero->setPrimarySkill(PrimarySkill(i), primaries[i], ChangeValueMode::ABSOLUTE);
+
+		gateway->heroGotLevel(hero, rolled, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}, false, QuestionID(7));
+		gateway->asyncTasks->wait();
+		// server would resolve the question once it applies the answer
+		gateway->status.removeQuestion(QuestionID(7));
+
+		return client.answers.at(0).reply.value();
+	}
 };
+
+/// The second of the two offered skills, plus two for every step of the primary choice
+int withPrimary(PrimarySkill primary)
+{
+	return 1 + 2 * (primary.getNum() + 1);
+}
 }
 
 /// Dialogs such as commander resurrection are not caused by a visit, so AI has no target tile for them
@@ -62,4 +93,22 @@ TEST_F(Nullkiller2_AIGatewayDialog, answersDialogWithoutTargetTile)
 
 	// server would resolve the question once it applies the answer
 	gateway->status.removeQuestion(QuestionID(55));
+}
+
+// the base skills below are what the hero has when asked: the rolled one is already raised
+
+TEST_F(Nullkiller2_AIGatewayDialog, aMightHeroRaisesTheLowerOfAttackAndDefense)
+{
+	// defense was 2 before the roll, so it is raised although both now read 3
+	EXPECT_EQ(answerToLevelUp("orrin", true, {3, 3, 1, 1}, PrimarySkill::DEFENSE), withPrimary(PrimarySkill::DEFENSE));
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, aMagicHeroRaisesTheLowerOfPowerAndKnowledge)
+{
+	EXPECT_EQ(answerToLevelUp("solmyr", true, {1, 0, 4, 2}, PrimarySkill::ATTACK), withPrimary(PrimarySkill::KNOWLEDGE));
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, theAnswerIsTheSkillAloneWhenTheGameRollsThePrimary)
+{
+	EXPECT_EQ(answerToLevelUp("orrin", false, {3, 3, 1, 1}, PrimarySkill::DEFENSE), 1);
 }
