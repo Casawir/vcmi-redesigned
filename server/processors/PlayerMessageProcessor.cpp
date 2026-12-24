@@ -13,7 +13,6 @@
 #include "TurnOrderProcessor.h"
 
 #include "../CGameHandler.h"
-#include "../activities/DiplomacyActivity.h"
 #include "../CVCMIServer.h"
 #include "../TurnTimerHandler.h"
 #include "../battles/BattleProcessor.h"
@@ -177,7 +176,6 @@ void PlayerMessageProcessor::commandHelp(PlayerColor player, const std::vector<s
 	broadcastSystemMessage(MetaString::createFromTextID("vcmi.broadcast.help.help"));
 	broadcastSystemMessage(MetaString::createFromTextID("vcmi.broadcast.help.cheaters"));
 	broadcastSystemMessage(MetaString::createFromTextID("vcmi.broadcast.help.vote"));
-	broadcastSystemMessage(MetaString::createFromTextID("vcmi.broadcast.help.alliance"));
 }
 
 void PlayerMessageProcessor::commandVote(PlayerColor player, const std::vector<std::string> & words)
@@ -372,8 +370,6 @@ void PlayerMessageProcessor::handleCommand(PlayerColor player, const std::string
 		commandCheaters(player, words);
 	if(words[0] == "!statistic")
 		commandStatistic(player, words);
-	if((words[0] == "!alliance" || words[0] == "!sojusz") && !player.isSpectator())
-		DiplomacyActivity::openMenu(*gameHandler, player);
 }
 
 void PlayerMessageProcessor::cheatGiveSpells(PlayerColor player, const CGHeroInstance * hero)

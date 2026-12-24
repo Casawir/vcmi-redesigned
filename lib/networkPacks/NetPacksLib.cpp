@@ -701,6 +701,11 @@ void SetTactics::visitTyped(ICPackVisitor & visitor)
 	visitor.visitSetTactics(*this);
 }
 
+void RequestAlliance::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitRequestAlliance(*this);
+}
+
 void SetTownName::visitTyped(ICPackVisitor & visitor)
 {
 	visitor.visitSetTownName(*this);

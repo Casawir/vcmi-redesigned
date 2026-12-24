@@ -60,6 +60,7 @@ public:
 	void visitSetFormation(SetFormation & pack) override;
 	void visitSetTactics(SetTactics & pack) override;
 	void visitSetTownName(SetTownName & pack) override;
+	void visitRequestAlliance(RequestAlliance & pack) override;
 	void visitHireHero(HireHero & pack) override;
 	void visitBuildBoat(BuildBoat & pack) override;
 	void visitQuestionAnswer(QuestionAnswer & pack) override;

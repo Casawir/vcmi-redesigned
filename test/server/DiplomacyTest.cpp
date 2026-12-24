@@ -15,7 +15,7 @@
 
 #include "../../server/CGameHandler.h"
 #include "../../server/activities/ActivityProcessor.h"
-#include "../../server/processors/PlayerMessageProcessor.h"
+#include "../../server/activities/DiplomacyActivity.h"
 #include "../../server/processors/TurnOrderProcessor.h"
 
 #include "../../lib/CPlayerState.h"
@@ -79,9 +79,10 @@ protected:
 		EXPECT_EQ(handler->activities->submitReply(activity->getActiveQuestionID(), player, reply), ReplyOutcome::Accepted);
 	}
 
-	void say(PlayerColor player, const std::string & message)
+	/// What the buttons of the alliance window send
+	bool request(PlayerColor player, PlayerColor other, bool leave = false)
 	{
-		handler->playerMessages->playerMessage(player, message, ObjectInstanceID::NONE);
+		return DiplomacyActivity::request(*handler, player, other, leave);
 	}
 
 	/// Ends turns until the player begins a new one. Players either take turns one by one
@@ -134,9 +135,7 @@ TEST_F(DiplomacyTest, offerAcceptedOnTheOtherTurnSharesSightAndEndsTheEnmity)
 {
 	start(true);
 
-	say(red, "!sojusz");
-	// the only other human is listed, not the computer
-	answer(red, 1);
+	request(red, blue);
 	EXPECT_TRUE(player(blue).allianceOffers.contains(red));
 	EXPECT_EQ(relations(), PlayerRelations::ENEMIES);
 	EXPECT_FALSE(sees(blue, redTownTile));
@@ -155,8 +154,7 @@ TEST_F(DiplomacyTest, declinedOfferLeavesThemEnemies)
 {
 	start(true);
 
-	say(red, "!sojusz");
-	answer(red, 1);
+	request(red, blue);
 	startNextTurnOf(blue);
 	answer(blue, 0);
 
@@ -169,13 +167,11 @@ TEST_F(DiplomacyTest, breakingSplitsTheTeamAndTellsTheFormerAlly)
 {
 	start(true);
 
-	say(red, "!sojusz");
-	answer(red, 1);
+	request(red, blue);
 	startNextTurnOf(blue);
 	answer(blue, 1);
 
-	say(blue, "!sojusz");
-	answer(blue, 1);
+	request(blue, red, true);
 
 	EXPECT_EQ(relations(), PlayerRelations::ENEMIES);
 	EXPECT_TRUE(player(red).brokenAlliances.contains(blue));
@@ -219,8 +215,7 @@ TEST_F(DiplomacyTest, allyingTheLastEnemyWinsTheGame)
 {
 	start(false);
 
-	say(red, "!sojusz");
-	answer(red, 1);
+	request(red, blue);
 	startNextTurnOf(blue);
 	answer(blue, 1);
 
@@ -231,10 +226,8 @@ TEST_F(DiplomacyTest, brokenAllianceIsReportedBeforeANewOfferIsAnswered)
 {
 	start(true);
 	gameState()->formAlliance(red, blue);
-	say(red, "!sojusz");
-	answer(red, 1);
-	say(red, "!sojusz");
-	answer(red, 1);
+	request(red, blue, true);
+	request(red, blue);
 	ASSERT_TRUE(player(blue).brokenAlliances.contains(red));
 
 	startNextTurnOf(blue);
@@ -248,14 +241,11 @@ TEST_F(DiplomacyTest, allianceMadeAgainInTheSameTurnDropsThePendingNotice)
 {
 	start(true);
 	gameState()->formAlliance(red, blue);
-	say(red, "!sojusz");
-	answer(red, 1);
-	say(red, "!sojusz");
-	answer(red, 1);
+	request(red, blue, true);
+	request(red, blue);
 
-	// both players take their turn at the same time, blue accepts from its own menu
-	say(blue, "!sojusz");
-	answer(blue, 1);
+	// both players take their turn at the same time, blue accepts from its own window
+	request(blue, red);
 
 	EXPECT_EQ(relations(), PlayerRelations::ALLIES);
 	EXPECT_TRUE(player(blue).brokenAlliances.empty());
@@ -275,4 +265,38 @@ TEST_F(DiplomacyTest, obeliskShownByAnAllyStaysKnownAfterTheSplit)
 	EXPECT_EQ(gameState()->getMap().obelisksVisited.at(player(red).team), 1);
 	EXPECT_EQ(gameState()->getMap().obelisksVisited.at(player(blue).team), 1);
 	EXPECT_TRUE(obelisks.front()->wasVisited(blue));
+}
+
+TEST_F(DiplomacyTest, requestsThatTheWindowCannotSendAreRefused)
+{
+	start(true);
+
+	EXPECT_FALSE(request(red, red));
+	EXPECT_FALSE(request(red, bot));
+	EXPECT_FALSE(request(bot, red));
+	EXPECT_FALSE(request(red, PlayerColor(5)));
+	EXPECT_FALSE(request(red, PlayerColor::NEUTRAL));
+}
+
+TEST_F(DiplomacyTest, requestOutOfTurnChangesNothing)
+{
+	start(false);
+	handler->turnOrder->onPlayerEndsTurn(red);
+
+	EXPECT_TRUE(request(red, blue));
+	EXPECT_TRUE(player(blue).allianceOffers.empty());
+}
+
+TEST_F(DiplomacyTest, requestChosenBeforeTheAlliancesChangedDoesNothing)
+{
+	start(true);
+
+	// asked to leave an alliance that is gone
+	request(red, blue, true);
+	EXPECT_TRUE(player(blue).allianceOffers.empty());
+
+	// asked to offer one that exists already
+	gameState()->formAlliance(red, blue);
+	request(red, blue);
+	EXPECT_EQ(relations(), PlayerRelations::ALLIES);
 }

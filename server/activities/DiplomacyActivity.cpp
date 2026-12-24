@@ -70,61 +70,57 @@ void accept(CGameHandler & gh, PlayerColor player, PlayerColor proposer)
 
 }
 
-DiplomacyActivity::DiplomacyActivity(CGameHandler * owner, PlayerColor player, std::vector<PlayerColor> choices, bool isOffer)
-	: DialogActivity(owner, TYPE), choices(std::move(choices)), isOffer(isOffer)
+DiplomacyActivity::DiplomacyActivity(CGameHandler * owner, PlayerColor player, PlayerColor proposer)
+	: DialogActivity(owner, TYPE), proposer(proposer)
 {
 	addPlayer(player);
 }
 
-void DiplomacyActivity::ask(CGameHandler & gh, BlockingDialog & dialog, std::vector<PlayerColor> choices, bool isOffer)
-{
-	auto activity = std::make_shared<DiplomacyActivity>(&gh, dialog.player, std::move(choices), isOffer);
-	gh.activities->addActivity(activity);
-	dialog.questionID = activity->askQuestion();
-	gh.sendAndApply(dialog);
-}
-
-void DiplomacyActivity::openMenu(CGameHandler & gh, PlayerColor player)
+bool DiplomacyActivity::request(CGameHandler & gh, PlayerColor player, PlayerColor other, bool leave)
 {
 	const auto * state = gh.gameInfo().tryGetPlayerState(player);
-	if(!state || !state->isHuman() || state->status != EPlayerStatus::INGAME)
-		return;
+	const auto * target = gh.gameInfo().tryGetPlayerState(other);
+	if(player == other || !state || !state->isHuman() || state->status != EPlayerStatus::INGAME)
+		return false;
+	if(!target || !target->isHuman() || target->status != EPlayerStatus::INGAME)
+		return false;
 
 	if(!gh.turnOrder->isPlayerMakingTurn(player) || gh.activities->topActivity(player))
 	{
 		tell(gh, player, "vcmi.alliance.notNow");
-		return;
+		return true;
 	}
 
-	BlockingDialog dialog(false, true);
-	dialog.flags |= BlockingDialog::ALLOW_CANCEL;
-	dialog.player = player;
-	dialog.text.appendTextID("vcmi.alliance.menu");
-
-	std::vector<PlayerColor> others;
-	for(const auto & [color, other] : gh.gameState().players)
+	const bool allies = gh.gameState().getPlayerRelations(player, other) == PlayerRelations::ALLIES;
+	if(leave != allies)
 	{
-		if(color == player || !color.isValidPlayer() || !other.human || other.status != EPlayerStatus::INGAME)
-			continue;
-
-		std::string status = "vcmi.alliance.status.enemy";
-		if(gh.gameState().getPlayerRelations(player, color) == PlayerRelations::ALLIES)
-			status = "vcmi.alliance.status.ally";
-		else if(other.allianceOffers.contains(player))
-			status = "vcmi.alliance.status.offered";
-		else if(state->allianceOffers.contains(color))
-			status = "vcmi.alliance.status.offers";
-
-		dialog.text.appendRawString("\n" + playerName(gh, color) + ": ");
-		dialog.text.appendTextID(status);
-		dialog.components.emplace_back(ComponentType::FLAG, color);
-		others.push_back(color);
+		tell(gh, player, "vcmi.alliance.changed");
 	}
-
-	if(others.empty())
-		tell(gh, player, "vcmi.alliance.nobody");
+	else if(leave)
+	{
+		if(!gh.gameState().canLeaveAlliance(player))
+		{
+			tell(gh, player, "vcmi.alliance.cannotBreak");
+			return true;
+		}
+		send(gh, ChangeAlliance::EAction::BREAK, player, other);
+		announce(gh, "vcmi.alliance.broken", player);
+		gh.checkVictoryLossConditionsForAll();
+	}
+	else if(!gh.gameState().canFormAlliance(player, other))
+	{
+		tell(gh, player, "vcmi.alliance.impossible", other);
+	}
+	else if(state->allianceOffers.contains(other))
+	{
+		accept(gh, player, other);
+	}
 	else
-		ask(gh, dialog, std::move(others), false);
+	{
+		send(gh, ChangeAlliance::EAction::OFFER, player, other);
+		tell(gh, player, "vcmi.alliance.offerSent", other);
+	}
+	return true;
 }
 
 void DiplomacyActivity::announceBroken(CGameHandler & gh, PlayerColor player)
@@ -153,7 +149,10 @@ bool DiplomacyActivity::askOffer(CGameHandler & gh, PlayerColor player)
 		dialog.text.appendTextID("vcmi.alliance.offer");
 		dialog.text.replaceRawString(playerName(gh, proposer));
 		dialog.components.emplace_back(ComponentType::FLAG, proposer);
-		ask(gh, dialog, {proposer}, true);
+		auto activity = std::make_shared<DiplomacyActivity>(&gh, player, proposer);
+		gh.activities->addActivity(activity);
+		dialog.questionID = activity->askQuestion();
+		gh.sendAndApply(dialog);
 		return true;
 	}
 	return false;
@@ -161,9 +160,7 @@ bool DiplomacyActivity::askOffer(CGameHandler & gh, PlayerColor player)
 
 bool DiplomacyActivity::acceptsAnswer(int32_t reply) const
 {
-	// an offer is answered with yes or no, a menu with the 1-based index of a player or 0 to cancel
-	const int32_t maxAnswer = isOffer ? 1 : static_cast<int32_t>(choices.size());
-	return reply >= 0 && reply <= maxAnswer;
+	return reply == 0 || reply == 1;
 }
 
 void DiplomacyActivity::onRemoval()
@@ -173,47 +170,13 @@ void DiplomacyActivity::onRemoval()
 	if(!answer)
 		return;
 
-	if(isOffer)
+	if(*answer == 1 && gh->gameState().canFormAlliance(proposer, player))
 	{
-		const PlayerColor proposer = choices.front();
-		if(*answer == 1 && gh->gameState().canFormAlliance(proposer, player))
-		{
-			accept(*gh, player, proposer);
-		}
-		else
-		{
-			send(*gh, ChangeAlliance::EAction::DECLINE, player, proposer);
-			announce(*gh, "vcmi.alliance.declined", player, proposer);
-		}
-		return;
-	}
-
-	if(*answer == 0)
-		return;
-
-	const PlayerColor other = choices.at(*answer - 1);
-	if(gh->gameState().getPlayerRelations(player, other) == PlayerRelations::ALLIES)
-	{
-		if(!gh->gameState().canLeaveAlliance(player))
-		{
-			tell(*gh, player, "vcmi.alliance.cannotBreak");
-			return;
-		}
-		send(*gh, ChangeAlliance::EAction::BREAK, player, other);
-		announce(*gh, "vcmi.alliance.broken", player);
-		gh->checkVictoryLossConditionsForAll();
-	}
-	else if(!gh->gameState().canFormAlliance(player, other))
-	{
-		tell(*gh, player, "vcmi.alliance.impossible", other);
-	}
-	else if(gh->gameState().players.at(player).allianceOffers.contains(other))
-	{
-		accept(*gh, player, other);
+		accept(*gh, player, proposer);
 	}
 	else
 	{
-		send(*gh, ChangeAlliance::EAction::OFFER, player, other);
-		tell(*gh, player, "vcmi.alliance.offerSent", other);
+		send(*gh, ChangeAlliance::EAction::DECLINE, player, proposer);
+		announce(*gh, "vcmi.alliance.declined", player, proposer);
 	}
 }

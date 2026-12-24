@@ -622,6 +622,28 @@ struct DLL_LINKAGE SetTactics : public CPackForServer
 	}
 };
 
+/// Leaves the alliance shared with other, or offers other an alliance and accepts theirs if made
+struct DLL_LINKAGE RequestAlliance : public CPackForServer
+{
+	RequestAlliance() = default;
+	RequestAlliance(PlayerColor other, bool leave)
+		: other(other)
+		, leave(leave)
+	{
+	}
+	PlayerColor other;
+	bool leave = false; ///< what the player chose, the alliances may have changed since then
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & static_cast<CPackForServer &>(*this);
+		h & other;
+		h & leave;
+	}
+};
+
 struct DLL_LINKAGE SetTownName : public CPackForServer
 {
 	SetTownName() = default;

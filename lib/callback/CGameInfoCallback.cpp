@@ -681,6 +681,12 @@ std::string CGameInfoCallback::getTavernRumor(const CGObjectInstance * townOrTav
 	return text.toString(translator);
 }
 
+bool CGameInfoCallback::hasOfferedAlliance(PlayerColor other) const
+{
+	const auto player = getPlayerID();
+	return player && gameState().players.at(other).allianceOffers.contains(*player);
+}
+
 PlayerRelations CGameInfoCallback::getPlayerRelations( PlayerColor color1, PlayerColor color2 ) const
 {
 	return gameState().getPlayerRelations(color1, color2);

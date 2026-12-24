@@ -346,6 +346,13 @@ void CCallback::gamePause(bool pause)
 	}
 }
 
+void CCallback::requestAlliance(PlayerColor other, bool leave)
+{
+	RequestAlliance pack(other, leave);
+	pack.player = getPlayerID().value();
+	sendRequest(pack);
+}
+
 void CCallback::sendMessage(const std::string &mess, const CGObjectInstance * currentObject)
 {
 	THROW_IF_CALLED_WITH_PLAYER();

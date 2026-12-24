@@ -156,6 +156,7 @@ public:
 	virtual void visitSetFormation(SetFormation & pack) {}
 	virtual void visitSetTactics(SetTactics & pack) {}
 	virtual void visitSetTownName(SetTownName & pack) {}
+	virtual void visitRequestAlliance(RequestAlliance & pack) {}
 	virtual void visitHireHero(HireHero & pack) {}
 	virtual void visitBuildBoat(BuildBoat & pack) {}
 	virtual void visitQuestionAnswer(QuestionAnswer & pack) {}

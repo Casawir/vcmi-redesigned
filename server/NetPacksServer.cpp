@@ -18,6 +18,7 @@
 #include "activities/ActivityProcessor.h"
 #include "activities/MapActivities.h"
 #include "activities/BattleActivities.h"
+#include "activities/DiplomacyActivity.h"
 
 #include "../lib/CPlayerState.h"
 #include "../lib/mapObjects/CGTownInstance.h"
@@ -418,6 +419,13 @@ void ApplyGhNetPackVisitor::visitSetTactics(SetTactics & pack)
 	gh.throwIfCanNotTrade(connection, &pack, pack.hid, pack.hid);
 
 	result = gh.setTactics(pack.hid, pack.enabled);
+}
+
+void ApplyGhNetPackVisitor::visitRequestAlliance(RequestAlliance & pack)
+{
+	gh.throwIfWrongPlayer(connection, &pack);
+
+	result = DiplomacyActivity::request(gh, pack.player, pack.other, pack.leave);
 }
 
 void ApplyGhNetPackVisitor::visitSetTownName(SetTownName & pack)

@@ -1,0 +1,145 @@
+/*
+ * CAllianceWindow.cpp, part of VCMI engine
+ *
+ * Authors: listed in file AUTHORS in main folder
+ *
+ * License: GNU General Public License v2.0 or later
+ * Full text of license available in license.txt file, in main folder
+ *
+ */
+#include "StdInc.h"
+#include "CAllianceWindow.h"
+
+#include "../CPlayerInterface.h"
+#include "../GameEngine.h"
+#include "../GameInstance.h"
+#include "../gui/Shortcut.h"
+#include "../gui/WindowHandler.h"
+#include "../render/Colors.h"
+#include "../widgets/Buttons.h"
+#include "../widgets/Images.h"
+#include "../widgets/TextControls.h"
+
+#include "../../lib/CPlayerState.h"
+#include "../../lib/GameLibrary.h"
+#include "../../lib/StartInfo.h"
+#include "../../lib/callback/CCallback.h"
+#include "../../lib/texts/CGeneralTextHandler.h"
+
+namespace
+{
+
+constexpr int WIDTH = 560;
+constexpr int ROWS_TOP = 52;
+constexpr int ROW_HEIGHT = 66;
+constexpr int FOOTER_HEIGHT = 52;
+
+std::vector<PlayerColor> otherPlayersInGame()
+{
+	std::vector<PlayerColor> result;
+	for(const auto & [color, settings] : GAME->interface()->cb->getStartInfo()->playerInfos)
+		if(color != GAME->interface()->playerID && GAME->interface()->cb->getPlayerStatus(color) == EPlayerStatus::INGAME)
+			result.push_back(color);
+	return result;
+}
+
+bool isHuman(PlayerColor color)
+{
+	return GAME->interface()->cb->getPlayerSettings(color)->isControlledByHuman();
+}
+
+/// An alliance cannot be made or left by a team that has a computer player
+bool hasComputerInTeam(PlayerColor color)
+{
+	for(const auto other : otherPlayersInGame())
+		if(other != color && !isHuman(other) && GAME->interface()->cb->getPlayerRelations(color, other) == PlayerRelations::ALLIES)
+			return true;
+	return !isHuman(color);
+}
+
+}
+
+CAllianceWindow::CAllianceWindow()
+	: CWindowObject(PLAYER_COLORED | BORDERED, ImagePath::builtin("DIBOXBCK"))
+{
+	OBJECT_CONSTRUCTION;
+
+	const auto others = otherPlayersInGame();
+	const int height = ROWS_TOP + static_cast<int>(others.size()) * ROW_HEIGHT + FOOTER_HEIGHT;
+
+	pos = Rect(pos.x, pos.y, WIDTH, height);
+	backgroundTexture = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(0, 0, pos.w, pos.h));
+	updateShadow();
+	center();
+
+	items.push_back(std::make_shared<CLabel>(WIDTH / 2, 24, FONT_BIG, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.alliance.title")));
+
+	for(size_t i = 0; i < others.size(); ++i)
+		addRow(others[i], ROWS_TOP + static_cast<int>(i) * ROW_HEIGHT);
+
+	buttonClose = std::make_shared<CButton>(Point(WIDTH / 2 - 32, height - 42), AnimationPath::builtin("IOKAY"), CButton::tooltip(), [this](){ close(); }, EShortcut::GLOBAL_RETURN);
+}
+
+void CAllianceWindow::addRow(PlayerColor other, int top)
+{
+	auto & cb = GAME->interface()->cb;
+	const PlayerColor player = GAME->interface()->playerID;
+	const bool human = isHuman(other);
+	const bool ally = cb->getPlayerRelations(player, other) == PlayerRelations::ALLIES;
+	const bool offersUs = cb->getPlayerState(player)->allianceOffers.contains(other);
+	const bool offeredByUs = !ally && cb->hasOfferedAlliance(other);
+
+	std::string name = cb->getPlayerSettings(other)->name;
+	if(!human)
+		name = LIBRARY->generaltexth->translate("vcmi.capitalColors", other.getNum()) + " (" + LIBRARY->generaltexth->translate("vcmi.alliance.computer") + ")";
+
+	std::string status = "vcmi.alliance.status.enemy";
+	ColorRGBA statusColor = Colors::ORANGE;
+	if(ally)
+	{
+		status = "vcmi.alliance.status.ally";
+		statusColor = Colors::GREEN;
+	}
+	else if(offeredByUs)
+	{
+		status = "vcmi.alliance.status.offered";
+		statusColor = Colors::YELLOW;
+	}
+	else if(offersUs)
+	{
+		status = "vcmi.alliance.status.offers";
+		statusColor = Colors::YELLOW;
+	}
+
+	items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), other.getNum(), 0, 16, top));
+	items.push_back(std::make_shared<CLabel>(86, top + 20, FONT_MEDIUM, ETextAlignment::CENTERLEFT, Colors::WHITE, name, 250));
+	items.push_back(std::make_shared<CLabel>(86, top + 44, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate(status), 250));
+
+	if(!human || offeredByUs || hasComputerInTeam(player) || (!ally && hasComputerInTeam(other)))
+		return;
+
+	const auto request = [this, other]()
+	{
+		close();
+		GAME->interface()->cb->requestAlliance(other, false);
+	};
+	const auto confirmLeave = [this, other]()
+	{
+		close();
+		GAME->interface()->showYesNoDialog(LIBRARY->generaltexth->translate("vcmi.alliance.confirmLeave"), [other](){ GAME->interface()->cb->requestAlliance(other, true); }, nullptr);
+	};
+
+	std::string caption = "vcmi.alliance.button.offer";
+	if(ally)
+		caption = "vcmi.alliance.button.leave";
+	else if(offersUs)
+		caption = "vcmi.alliance.button.accept";
+
+	auto button = std::make_shared<CButton>(Point(WIDTH - 206, top + 16), AnimationPath::builtin("settingsWindow/button190"), CButton::tooltip(), nullptr);
+	if(ally)
+		button->addCallback(confirmLeave);
+	else
+		button->addCallback(request);
+	button->setTextOverlay(LIBRARY->generaltexth->translate(caption), FONT_SMALL, Colors::YELLOW);
+	items.push_back(button);
+}

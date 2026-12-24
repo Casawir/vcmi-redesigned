@@ -327,4 +327,5 @@ void registerTypes(Serializer &s)
 	s.template registerType<LobbyNextCampaignScenario>(280);
 	s.template registerType<LobbyReloadMods>(281);
 	s.template registerType<ChangeAlliance>(282);
+	s.template registerType<RequestAlliance>(283);
 }

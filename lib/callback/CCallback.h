@@ -80,6 +80,7 @@ public:
 	void saveAutosave(const std::string &fname, int autosaveCountLimit);
 	void sendMessage(const std::string &mess, const CGObjectInstance * currentObject = nullptr) override;
 	void gamePause(bool pause) override;
+	void requestAlliance(PlayerColor other, bool leave) override;
 	void buildBoat(const IShipyard *obj) override;
 	void dig(const CGObjectInstance *hero) override;
 	void castSpell(const CGHeroInstance *hero, SpellID spellID, const int3 &pos = int3(-1, -1, -1)) override;
