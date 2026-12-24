@@ -56,6 +56,8 @@ public:
 	BattleAction strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move);
 	std::vector<BattleHex> getBrokenWallMoatHexes() const;
 	bool hasWorkingTowers() const;
+	/// Whether the enemy has to walk up to shooters of this side, so a melee unit gains by waiting for it
+	bool enemyHasToApproach(const CStack * stack) const;
 	/// Whether town walls or gate already have a passage for attacking units
 	static bool wallsBreached(const CBattleInfoCallback & battle);
 	/// Value of the first damage to unbreached walls, as share of enemy army that our walking units could reach

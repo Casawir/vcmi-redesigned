@@ -449,6 +449,58 @@ TEST_F(BattleEvaluatorTest, HitsItsBlockerRatherThanWalkAwayIntoItsStrike)
 	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
 }
 
+/// What a waited Behemoth does with the enemy far out of its reach
+class BattleEvaluatorApproachTest : public BattleEvaluatorTest
+{
+public:
+	BattleActionID actionOfWaitedBehemoth()
+	{
+		auto * behemoth = addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(14, 5), 3);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 20);
+		behemoth->setTurnStatus(battle::UnitTurnStatus::WAITING);
+		evaluateAsDefender();
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, behemoth,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+		return evaluator.selectStackAction(behemoth).actionType;
+	}
+};
+
+TEST_F(BattleEvaluatorApproachTest, HoldsWhileItsSideShootsAnEnemyThatCannot)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::DEFEND);
+}
+
+TEST_F(BattleEvaluatorApproachTest, AdvancesWithoutShootersOfItsOwn)
+{
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, AdvancesOnAnEnemyThatShoots)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(1, 8), 20);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, AdvancesWhileItsShooterCannotAct)
+{
+	auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);
+	elf->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID()));
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, AdvancesWhileItsShooterFiresForTheEnemy)
+{
+	hypnotize(addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30));
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
 TEST_F(BattleEvaluatorTest, ShootingProvokesNoFreeStrike)
 {
 	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
