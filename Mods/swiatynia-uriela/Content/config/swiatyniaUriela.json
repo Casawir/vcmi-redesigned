@@ -6,6 +6,7 @@
 			"urielBossBank" :
 			{
 				// one guard army and reward in place of the five random ones of Boss Encounters
+				// Uriel stays third: the combat layout puts the third stack where a two-hex unit fits
 				"rewards" :
 				[
 					{
@@ -13,10 +14,20 @@
 						"guards" :
 						[
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
+						],
+						"resources" : { "gold" : 100000 },
+						"creatures" :
+						[
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
 						],
-						"creatures" : [ { "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" } ],
-						"artifacts" : [ { "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" } ]
+						"artifacts" :
+						[
+							{ "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" },
+							{ "class" : "RELIC" }, { "class" : "RELIC" }, { "class" : "RELIC" }
+						]
 					}
 				]
 			}

@@ -1,9 +1,9 @@
 {
 	"name" : "Osiem królestw: Świątynia Uriela",
-	"description" : "Lżejsza Świątynia Uriela: broni jej Strzelec i Pretorianin Uriela, a zwycięzca dostaje Strzelca Uriela do armii i 3 relikty. Wymaga dodatku Boss Encounters z Tears of Ashan.",
+	"description" : "Świątynia Uriela: broni jej Uriel ze Strzelcem i Pretorianinem. Zwycięzca dostaje Strzelca i Pretorianina Uriela do armii, 6 reliktów i 100 000 złota. Wymaga dodatku Boss Encounters z Tears of Ashan.",
 	"author" : "Casawir",
 	"language" : "polish",
-	"version" : "1.1",
+	"version" : "1.2",
 	"modType" : "Mechanics",
 	"depends" : [ "tears-of-ashan.toa-boss-encounters" ],
 	"compatibility" : { "min" : "1.8.0" },
