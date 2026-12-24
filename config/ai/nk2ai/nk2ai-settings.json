@@ -38,8 +38,8 @@
 	// - this becomes 100% if AI player loses all towns, it's willing to risk it all
 	// - example: the higher the value, the higher the chance it will die in a battle
 
-	"maxRoamingHeroes" : 4,
-	"maxRoamingHeroesPerTown" : 2,
+	"maxRoamingHeroes" : 2,
+	"maxRoamingHeroesPerTown" : 1,
 	"maxPass" : 40,
 	"maxPriorityPass" : 40,
 	"mainHeroTurnDistanceLimit" : 20,
