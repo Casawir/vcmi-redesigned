@@ -16,11 +16,51 @@
 #include "../Goals/BuildThis.h"
 #include "../Goals/SaveResources.h"
 #include "../Engine/Nullkiller.h"
+#include "../../../lib/IGameSettings.h"
 
 namespace NK2AI
 {
 
 using namespace Goals;
+
+namespace
+{
+/// Whether the town has a hall that can be built, today or on a later day
+bool hasHallLeft(const CCallback & cc, const CGTownInstance * town)
+{
+	constexpr std::array halls = {BuildingID::TOWN_HALL, BuildingID::CITY_HALL, BuildingID::CAPITOL};
+
+	return std::ranges::any_of(halls, [&](BuildingID::Type hall)
+	{
+		const auto state = cc.canBuildStructure(town, hall);
+		return state != EBuildingState::BUILDING_ERROR && state != EBuildingState::ALREADY_PRESENT
+			&& state != EBuildingState::FORBIDDEN && state != EBuildingState::HAVE_CAPITAL;
+	});
+}
+
+/// Whether there is a building raising gold income to save for
+bool isIncomeBuildingPending(const Nullkiller & aiNk)
+{
+	const bool offered = std::ranges::any_of(aiNk.buildAnalyzer->getDevelopmentInfo(), [](const TownDevelopmentInfo & tdi)
+	{
+		return std::ranges::any_of(tdi.toBuild, [](const BuildingInfo & bi)
+		{
+			return bi.dailyIncome[EGameResID::GOLD] > 0;
+		});
+	});
+
+	if(offered)
+		return true;
+
+	// a town that has built today is not among the development infos
+	const auto cap = aiNk.cc->getSettings().getInteger(EGameSettings::TOWNS_BUILDINGS_PER_TURN_CAP);
+
+	return std::ranges::any_of(aiNk.cc->getTownsInfo(), [&](const CGTownInstance * town)
+	{
+		return town->built >= cap && hasHallLeft(*aiNk.cc, town);
+	});
+}
+}
 
 std::string BuildingBehavior::toString() const
 {
@@ -48,6 +88,8 @@ Goals::TGoalVec BuildingBehavior::decompose(const Nullkiller * aiNk) const
 
 	auto & developmentInfos = aiNk->buildAnalyzer->getDevelopmentInfo();
 	auto isGoldPressureLow = !aiNk->buildAnalyzer->isGoldPressureOverMax();
+	// under gold pressure other buildings wait for the income ones; with none left they would never be built
+	const bool holdForIncome = !isGoldPressureLow && isIncomeBuildingPending(*aiNk);
 
 	// Simplification: Moved this call before getting into the decomposer
 	// aiNk->dangerHitMap->updateHitMap();
@@ -77,7 +119,7 @@ Goals::TGoalVec BuildingBehavior::decompose(const Nullkiller * aiNk) const
 		{
 			for (auto& buildingInfo : developmentInfo.toBuild)
 			{
-				if (isGoldPressureLow || buildingInfo.dailyIncome[EGameResID::GOLD] > 0)
+				if (!holdForIncome || buildingInfo.dailyIncome[EGameResID::GOLD] > 0)
 				{
 					if (buildingInfo.isMissingResources)
 					{
