@@ -98,7 +98,7 @@
 		"retreatThresholdRelative" : 0.3,
 		"retreatThresholdAbsolute" : 10000,
 		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.35
+		"maxArmyLossTarget" : 0.2
 	},
 
 	"queen" : {
@@ -119,7 +119,7 @@
 		"retreatThresholdRelative" : 0.3,
 		"retreatThresholdAbsolute" : 10000,
 		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.35
+		"maxArmyLossTarget" : 0.2
 	},
 
 	"king" : {
@@ -140,6 +140,6 @@
 		"retreatThresholdRelative" : 0.3,
 		"retreatThresholdAbsolute" : 10000,
 		"safeAttackRatio" : 1.1,
-		"maxArmyLossTarget" : 0.35
+		"maxArmyLossTarget" : 0.2
 	}
 }
