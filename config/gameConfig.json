@@ -561,6 +561,16 @@
 			/// If set, a hero starts without his secondary skills and the player picks the same number of them
 			"chooseStartingSkills" : false,
 
+			/// A hero gains a specialization picked by the player every this many levels, 0 - never
+			"specializationLevelStep" : 0,
+
+			/// Level of the first specialization, 0 - the same as the step
+			"specializationFirstLevel" : 0,
+
+			/// Specializations to pick from, each with "requires" ( "skills", "primary", "creature", "anyOf" ),
+			/// "bonuses" or "hero" ( hero type whose specialty it repeats ), "image", "order" and "aiValue" ( "might", "magic" )
+			"specializations" : {},
+
 			/// maximal secondary skills per hero
 			"skillPerHero" : 8,
 

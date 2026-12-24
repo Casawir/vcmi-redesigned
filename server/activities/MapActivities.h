@@ -163,6 +163,23 @@ public:
 	void onRemoval() final;
 };
 
+/// Asks a player which specialization a hero gains, and grants it.
+class HeroSpecializationPrompt final : public DialogActivity
+{
+	ObjectInstanceID hero;
+	HeroSpecializationChoice choice; ///< the pack sent to the player; its options map the answer back to an id
+
+public:
+	static constexpr ActivityType TYPE = ActivityType::HeroSpecializationDialog;
+
+	HeroSpecializationPrompt(CGameHandler * owner, const CGHeroInstance * hero, std::vector<std::string> options);
+
+	bool acceptsAnswer(int32_t answer) const final;
+
+	void onAdded() final;
+	void onRemoval() final;
+};
+
 /// Asks a player which skill a hero's commander gains for one level, and grants it.
 class CommanderLevelUpPrompt final : public DialogActivity
 {

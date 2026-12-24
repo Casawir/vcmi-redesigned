@@ -224,6 +224,11 @@
 	{
 	},
 
+	"FLANKING_DAMAGE_PERCENTAGE":
+	{
+		"hidden": true
+	},
+
 	"HATE":
 	{
 	},

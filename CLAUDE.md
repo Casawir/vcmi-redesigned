@@ -10,7 +10,7 @@
 - Commit with the identity configured in the repository. Push only when asked.
 - `main` is the 1.8 line. A feature that does not build on unfinished work gets its own branch and worktree.
 - `commander-specializations` is parked. Do not merge, cherry-pick or push it unless asked.
-- Fork features already in the engine: flanking and backstab, opportunity attacks, alliances changed during a game, picking on level-up the primary skill and any secondary skill of the class, picking a hero's starting skills. The mod `rpg-rozwoj` in the installed game turns the picks on.
+- Fork features already in the engine: flanking and backstab, opportunity attacks, alliances changed during a game, picking on level-up the primary skill and any secondary skill of the class, picking a hero's starting skills, hero specializations every N levels (settings `heroes.specializations`). The mod `rpg-rozwoj` in the installed game turns the picks and the specializations on.
 
 ## The players
 
@@ -44,3 +44,4 @@ The players run a copy in `~/.local/share/vcmi-1.8`; building does not change it
 - A mod that ships `config/commanders.json` replaces the core file.
 - `CBonusSystemNode::accumulateBonus` merges bonuses by type, subtype and value type. A propagated bonus merged with a plain one loses its propagator.
 - Cheats are off in the players' saves.
+- A window that answers a server question calls `showingDialog->setBusy()` while open. Without it `CPlayerInterface` drops all mouse and key input.

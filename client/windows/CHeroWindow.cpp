@@ -15,6 +15,7 @@
 #include "CHeroBackpackWindow.h"
 #include "CKingdomInterface.h"
 #include "CExchangeWindow.h"
+#include "CSpecializationWindow.h"
 
 #include "../CPlayerInterface.h"
 
@@ -34,13 +35,23 @@
 
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/CSkillHandler.h"
+#include "../../lib/IGameSettings.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/callback/CCallback.h"
 #include "../../lib/entities/artifact/ArtifactUtils.h"
 #include "../../lib/entities/hero/CHeroHandler.h"
+#include "../../lib/entities/hero/HeroSpecialization.h"
 #include "../../lib/mapObjects/CGHeroInstance.h"
 #include "../../lib/networkPacks/ArtifactLocation.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
+
+void CSpecialtyArea::clickPressed(const Point & cursorPosition)
+{
+	if(onList)
+		onList();
+	else
+		LRClickableAreaWText::clickPressed(cursorPosition);
+}
 
 void CHeroSwitcher::clickPressed(const Point & cursorPosition)
 {
@@ -150,7 +161,7 @@ CHeroWindow::CHeroWindow(const CGHeroInstance * hero)
 	primSkillImages.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("PSKIL42"), 5, 0, 242, 111));
 
 	specImage = std::make_shared<CAnimImage>(AnimationPath::builtin("UN44"), 0, 0, 18, 180);
-	specArea = std::make_shared<LRClickableAreaWText>(Rect(18, 180, 136, 42), LIBRARY->generaltexth->translate("core.heroscrn.27"));
+	specArea = std::make_shared<CSpecialtyArea>(Rect(18, 180, 136, 42), LIBRARY->generaltexth->translate("core.heroscrn.27"));
 	specName = std::make_shared<CLabel>(69, 205);
 
 	expArea = std::make_shared<LRClickableAreaWText>(Rect(18, 228, 136, 42), LIBRARY->generaltexth->translate("core.heroscrn.9"));
@@ -230,6 +241,20 @@ void CHeroWindow::updateArtifacts()
 	specArea->text = curHero->getHeroType()->getSpecialtyDescriptionTranslated();
 	specImage->setFrame(curHero->getHeroType()->imageIndex);
 	specName->setText(curHero->getHeroType()->getSpecialtyNameTranslated());
+
+	specArea->onList = nullptr;
+	if(curHero->cb->getSettings().getInteger(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP) > 0)
+	{
+		if(!curHero->specializations.empty())
+			specArea->text += "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.chosen");
+		for(const auto & id : curHero->specializations)
+			specArea->text += "\n" + LIBRARY->generaltexth->translate(HeroSpecialization(id, curHero->cb->getSettings()).getNameTextID());
+		specArea->text += "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.openList");
+
+		if(!curHero->specializations.empty())
+			specName->setText(curHero->getHeroType()->getSpecialtyNameTranslated() + " +" + std::to_string(curHero->specializations.size()));
+		specArea->onList = [hero = curHero](){ ENGINE->windows().createAndPushWindow<CSpecializationWindow>(hero); };
+	}
 
 	tacticsButton = std::make_shared<CToggleButton>(Point(539, 483), AnimationPath::builtin("hsbtns8.def"), std::make_pair(LIBRARY->generaltexth->translate("core.heroscrn.26"), LIBRARY->generaltexth->translate("core.heroscrn.31")), 0, EShortcut::HERO_TOGGLE_TACTICS);
 	tacticsButton->addHoverText(EButtonState::HIGHLIGHTED, LIBRARY->generaltexth->translate("core.heroscrn.25"));

@@ -133,6 +133,7 @@ set(lib_MAIN_SRCS
 	entities/hero/CHeroClass.cpp
 	entities/hero/CHeroClassHandler.cpp
 	entities/hero/CHeroHandler.cpp
+	entities/hero/HeroSpecialization.cpp
 	entities/ResourceTypeHandler.cpp
 	entities/RumorTypeHandler.cpp
 
@@ -596,6 +597,7 @@ set(lib_MAIN_HEADERS
 	entities/hero/CHeroClassHandler.h
 	entities/hero/CHeroHandler.h
 	entities/hero/EHeroGender.h
+	entities/hero/HeroSpecialization.h
 	entities/ResourceTypeHandler.h
 	entities/RumorTypeHandler.h
 

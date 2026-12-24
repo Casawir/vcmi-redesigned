@@ -14,6 +14,7 @@
 
 #include "../../lib/CRandomGenerator.h"
 #include "../../lib/IGameSettings.h"
+#include "../../lib/json/JsonNode.h"
 #include "../../lib/StartInfo.h"
 #include "../../lib/callback/GameRandomizer.h"
 #include "../../lib/gameState/CGameState.h"
@@ -94,6 +95,7 @@ public:
 	std::shared_ptr<CCallback> makeCallback(PlayerColor player, IClient * client = nullptr) const;
 	void grantResources(PlayerColor player, GameResID resource, int amount);
 	void overrideSettingBeforeInit(EGameSettings option, bool value);
+	void overrideSettingBeforeInit(EGameSettings option, const JsonNode & value);
 
 protected:
 	virtual void onMapStarted() {}
@@ -110,7 +112,7 @@ private:
 	struct PendingOverride
 	{
 		EGameSettings option;
-		bool value;
+		JsonNode value;
 	};
 
 	std::vector<PendingOverride> pendingOverrides;

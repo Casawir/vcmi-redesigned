@@ -39,6 +39,7 @@
 #include "../entities/faction/CTownHandler.h"
 #include "../entities/hero/CHeroHandler.h"
 #include "../entities/hero/CHeroClass.h"
+#include "../entities/hero/HeroSpecialization.h"
 #include "../entities/ResourceTypeHandler.h"
 #include "../battle/BattleInfo.h"
 #include "../battle/CBattleInfoEssentials.h"
@@ -204,6 +205,34 @@ void CGHeroInstance::resetSecondarySkills(bool pickedByPlayer)
 			startingSkillPicks += skill.second;
 		secSkills.clear();
 	}
+}
+
+int CGHeroInstance::pendingSpecializations() const
+{
+	const int step = cb->getSettings().getInteger(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP);
+	if(step <= 0)
+		return 0;
+
+	const int configured = cb->getSettings().getInteger(EGameSettings::HEROES_SPECIALIZATION_FIRST_LEVEL);
+	const int first = configured > 0 ? configured : step;
+	const int earned = static_cast<int>(level) < first ? 0 : (static_cast<int>(level) - first) / step + 1;
+	return std::max(0, earned - static_cast<int>(specializations.size()));
+}
+
+std::vector<std::string> CGHeroInstance::specializationsToChooseFrom() const
+{
+	std::vector<std::string> result;
+	for(const auto & id : HeroSpecialization::allIds(cb->getSettings()))
+		if(!vstd::contains(specializations, id) && HeroSpecialization(id, cb->getSettings()).isAvailableTo(*this))
+			result.push_back(id);
+	return result;
+}
+
+void CGHeroInstance::addSpecialization(const std::string & id)
+{
+	specializations.push_back(id);
+	for(const auto & bonus : HeroSpecialization(id, cb->getSettings()).bonuses(getHeroTypeID()))
+		addNewBonus(bonus);
 }
 
 std::vector<SecondarySkill> CGHeroInstance::skillsToChooseFrom() const

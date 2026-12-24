@@ -82,6 +82,7 @@ public:
 	void visitSetQuestHint(SetQuestHint & pack) override;
 	void visitDisableMapEvent(DisableMapEvent & pack) override;
 	void visitHeroLevelUp(HeroLevelUp & pack) override;
+	void visitHeroSpecializationGained(HeroSpecializationGained & pack) override;
 	void visitCommanderLevelUp(CommanderLevelUp & pack) override;
 	void visitBattleStart(BattleStart & pack) override;
 	void visitBattleSetActiveStack(BattleSetActiveStack & pack) override;

@@ -328,4 +328,6 @@ void registerTypes(Serializer &s)
 	s.template registerType<LobbyReloadMods>(281);
 	s.template registerType<ChangeAlliance>(282);
 	s.template registerType<RequestAlliance>(283);
+	s.template registerType<HeroSpecializationChoice>(284);
+	s.template registerType<HeroSpecializationGained>(285);
 }

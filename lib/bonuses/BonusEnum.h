@@ -216,6 +216,7 @@ class JsonNode;
 	BONUS_NAME(GRANTS_SPELLBOOK) /*equipped artifact grants a Spell Book if hero does not already have one*/\
 	BONUS_NAME(OPPORTUNITY_ATTACK_IMMUNITY) /*enemies get no free strike when this unit moves away from them*/\
 	BONUS_NAME(FLANKING_IMMUNITY) /*attacks on this unit get no flanking and no backstab bonus*/\
+	BONUS_NAME(FLANKING_DAMAGE_PERCENTAGE) /*val = percent by which flanking and backstab bonuses of this unit's attacks are larger*/\
 
 	/* end of list */
 

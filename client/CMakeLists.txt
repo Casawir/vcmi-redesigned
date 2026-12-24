@@ -143,6 +143,7 @@ set(vcmiclientcommon_SRCS
 	widgets/markets/TradePanels.cpp
 
 	windows/CAllianceWindow.cpp
+	windows/CSpecializationWindow.cpp
 	windows/CCastleInterface.cpp
 	windows/CCreatureWindow.cpp
 	windows/CStackExperienceDetailsWindow.cpp
@@ -375,6 +376,7 @@ set(vcmiclientcommon_HEADERS
 	widgets/markets/TradePanels.h
 
 	windows/CAllianceWindow.h
+	windows/CSpecializationWindow.h
 	windows/CCastleInterface.h
 	windows/CCreatureWindow.h
 	windows/CStackExperienceDetailsWindow.h

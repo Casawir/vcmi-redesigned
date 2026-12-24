@@ -1493,3 +1493,9 @@ Enemies get no opportunity attack when the affected unit walks past them or walk
 ### FLANKING_IMMUNITY
 
 Attacks on the affected unit get no backstab bonus and no flanking bonus.
+
+### FLANKING_DAMAGE_PERCENTAGE
+
+Makes the backstab and flanking bonuses of the affected unit's attacks larger.
+
+- val: increase, in percent of the bonus. With 50 a backstab adds 37% damage instead of 25%.

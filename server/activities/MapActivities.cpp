@@ -290,6 +290,16 @@ StepResult LevelUpRoutine::advance()
 		return StepResult::Continue;
 	}
 
+	if(!heroLevels && levellingHero->pendingSpecializations() > 0)
+	{
+		auto options = levellingHero->specializationsToChooseFrom();
+		if(!options.empty())
+		{
+			owner->addActivity(std::make_shared<HeroSpecializationPrompt>(gh, levellingHero, std::move(options)));
+			return StepResult::Continue;
+		}
+	}
+
 	if(!heroLevels && !commanderLevels)
 	{
 		if(!townToVisit.hasValue())
@@ -374,6 +384,36 @@ void HeroLevelUpPrompt::onRemoval()
 	const auto skill = levelUp.skills.at(*answer % skillChoices());
 	logGlobal->trace("%s gains skill %d", levellingHero->getNameTextID(), skill.getNum());
 	gh->applyHeroLevelUp(levellingHero, skill);
+}
+
+HeroSpecializationPrompt::HeroSpecializationPrompt(CGameHandler * owner, const CGHeroInstance * hero, std::vector<std::string> options)
+	: DialogActivity(owner, TYPE), hero(hero->id)
+{
+	choice.player = hero->tempOwner;
+	choice.heroId = hero->id;
+	choice.options = std::move(options);
+	addPlayer(hero->tempOwner);
+}
+
+bool HeroSpecializationPrompt::acceptsAnswer(int32_t answer) const
+{
+	return answer >= 0 && answer < static_cast<int32_t>(choice.options.size());
+}
+
+void HeroSpecializationPrompt::onAdded()
+{
+	choice.questionID = askQuestion();
+	gh->sendAndApply(choice);
+}
+
+void HeroSpecializationPrompt::onRemoval()
+{
+	gh->sendQuestionResolved(getActiveQuestionID());
+
+	HeroSpecializationGained gained;
+	gained.heroId = hero;
+	gained.specialization = choice.options.at(*answer);
+	gh->sendAndApply(gained);
 }
 
 CommanderLevelUpPrompt::CommanderLevelUpPrompt(CGameHandler * owner, const CGHeroInstance * hero, const CommanderLevelUp & rolled)

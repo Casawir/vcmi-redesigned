@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 
+#include "../../lib/entities/hero/HeroSpecialization.h"
 #include "../../lib/battle/CombatValue.h"
 #include "../../lib/CCreatureHandler.h"
 #include "../../lib/AsyncRunner.h"
@@ -668,6 +669,35 @@ void AIGateway::heroGotLevel(const CGHeroInstance * hero, PrimarySkill pskill, c
 			std::unique_lock lockGuard(nullkiller->aiStateMutex);
 			nullkiller->heroManager->update();
 			sel = nullkiller->heroManager->selectBestSkillIndex(heroPtr, skills);
+		}
+
+		answerQuestion(questionID, sel);
+	});
+}
+
+void AIGateway::heroChoosesSpecialization(const CGHeroInstance * hero, const std::vector<std::string> & options, QuestionID questionID)
+{
+	LOG_TRACE_PARAMS(logAi, "questionID '%i'", questionID);
+	status.addQuestion(questionID, boost::str(boost::format("Hero %s chooses a specialization") % hero->getNameTextID()));
+	HeroPtr heroPtr(hero, cc.get());
+
+	executeActionAsync("heroChoosesSpecialization", [this, heroPtr, options, questionID]()
+	{
+		int sel = 0;
+
+		if(heroPtr.isVerified())
+		{
+			std::unique_lock lockGuard(nullkiller->aiStateMutex);
+			int bestValue = std::numeric_limits<int>::min();
+			for(int i = 0; i < static_cast<int>(options.size()); ++i)
+			{
+				const int value = HeroSpecialization(options[i], cc->getSettings()).aiValue(*heroPtr.get());
+				if(value > bestValue)
+				{
+					bestValue = value;
+					sel = i;
+				}
+			}
 		}
 
 		answerQuestion(questionID, sel);

@@ -99,6 +99,8 @@ public:
 	virtual void visitChangeObjectVisitors(ChangeObjectVisitors & pack) {}
 	virtual void visitChangeArtifactsCostume(ChangeArtifactsCostume & pack) {}
 	virtual void visitHeroLevelUp(HeroLevelUp & pack) {}
+	virtual void visitHeroSpecializationChoice(HeroSpecializationChoice & pack) {}
+	virtual void visitHeroSpecializationGained(HeroSpecializationGained & pack) {}
 	virtual void visitCommanderLevelUp(CommanderLevelUp & pack) {}
 	virtual void visitBlockingDialog(BlockingDialog & pack) {}
 	virtual void visitGarrisonDialog(GarrisonDialog & pack) {}

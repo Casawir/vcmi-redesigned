@@ -112,6 +112,8 @@ public:
 	std::map<SecondarySkill, ui32> secSkillsGainedAtLevel;
 	/// Starting secondary skills the player has yet to pick
 	ui8 startingSkillPicks = 0;
+	/// Specializations the player picked for the hero, ids of the setting "heroes.specializations"
+	std::vector<std::string> specializations;
 	EHeroGender gender;
 
 	std::string nameCustomTextId;
@@ -238,6 +240,11 @@ public:
 	std::vector<SecondarySkill> skillsToChooseFrom() const;
 	/// Gives the hero the secondary skills of his type, or as many levels of them for the player to pick
 	void resetSecondarySkills(bool pickedByPlayer);
+	/// Specializations the level of the hero entitles to and the player has yet to pick
+	int pendingSpecializations() const;
+	/// Specializations not picked yet whose requirements the hero meets
+	std::vector<std::string> specializationsToChooseFrom() const;
+	void addSpecialization(const std::string & id);
 
 	void setExperience(si64 value, ChangeValueMode mode);
 	void setPrimarySkill(PrimarySkill primarySkill, si64 value, ChangeValueMode mode);
@@ -414,6 +421,8 @@ public:
 			h & secSkillsGainedAtLevel;
 		if (h.hasFeature(Handler::Version::STARTING_SKILL_PICKS))
 			h & startingSkillPicks;
+		if (h.hasFeature(Handler::Version::HERO_SPECIALIZATIONS))
+			h & specializations;
 		h & movement;
 		h & gender;
 		h & inTownGarrison;

@@ -42,9 +42,7 @@ void TinyMapGameTest::mapLoaded(CMap * loadedMap)
 	this->loadedMap = loadedMap;
 	for(const auto & overrideValue : pendingOverrides)
 	{
-		JsonNode node;
-		node.Bool() = overrideValue.value;
-		loadedMap->overrideGameSetting(overrideValue.option, node);
+		loadedMap->overrideGameSetting(overrideValue.option, overrideValue.value);
 	}
 }
 
@@ -157,6 +155,13 @@ void TinyMapGameTest::grantResources(PlayerColor player, GameResID resource, int
 }
 
 void TinyMapGameTest::overrideSettingBeforeInit(EGameSettings option, bool value)
+{
+	JsonNode node;
+	node.Bool() = value;
+	overrideSettingBeforeInit(option, node);
+}
+
+void TinyMapGameTest::overrideSettingBeforeInit(EGameSettings option, const JsonNode & value)
 {
 	pendingOverrides.push_back({ option, value });
 }

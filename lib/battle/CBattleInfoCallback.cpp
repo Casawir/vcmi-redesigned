@@ -1936,6 +1936,10 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 
 	bonus.flankingPercent = std::min<int>(flankers.size() * AttackPositionBonus::FLANKING_PERCENT_PER_UNIT, AttackPositionBonus::FLANKING_PERCENT_MAX);
 
+	const int larger = 100 + info.attacker->valOfBonuses(BonusType::FLANKING_DAMAGE_PERCENTAGE);
+	bonus.backstabPercent = bonus.backstabPercent * larger / 100;
+	bonus.flankingPercent = bonus.flankingPercent * larger / 100;
+
 	if(info.defender->hasBonusOfType(BonusType::UNIT_DEFENDING))
 	{
 		const int kept = 100 - AttackPositionBonus::DEFENDING_REDUCTION_PERCENT;

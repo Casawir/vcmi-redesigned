@@ -1233,6 +1233,18 @@ TEST_F(PositionBonusTest, noBonusForShotsRetaliationsOrAttacksFromADistance)
 	EXPECT_EQ(bonusOf(distant, defender).totalPercent(), 0);
 }
 
+TEST_F(PositionBonusTest, attackerRaisesBothBonusesWithFlankingDamagePercentage)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	attacker.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::FLANKING_DAMAGE_PERCENTAGE, BonusSource::HERO_SPECIAL, 100, BonusSourceID()));
+	start();
+
+	EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, 50);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 20);
+}
+
 TEST_F(PositionBonusTest, targetImmuneToFlankingGivesNoBonus)
 {
 	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);

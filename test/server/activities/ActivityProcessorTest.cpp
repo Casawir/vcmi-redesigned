@@ -33,6 +33,10 @@
 #include "lib/mapping/CMapEvent.h"
 #include "lib/GameLibrary.h"
 #include "lib/CSkillHandler.h"
+#include "lib/json/JsonNode.h"
+#include "lib/entities/hero/HeroSpecialization.h"
+#include "lib/texts/CGeneralTextHandler.h"
+#include "lib/modding/ModScope.h"
 
 namespace
 {
@@ -1602,6 +1606,109 @@ TEST_F(LevelUpActivityTest, theWholeListIsOfferedWithoutSkillsOfOtherClasses)
 	const int answer = static_cast<int>(offered.size()) - 1;
 	ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, answer), ReplyOutcome::Accepted);
 	EXPECT_EQ(hero->getSecSkillLevel(lastOffered), known + 1);
+}
+
+TEST_F(LevelUpActivityTest, levelOnTheStepAsksForASpecializationAndGrantsIt)
+{
+	const PlayerColor player(0);
+
+	JsonNode firstLevel;
+	firstLevel.Integer() = 2;
+	JsonNode step;
+	step.Integer() = 5;
+	JsonNode list;
+	list["sturdy"]["order"].Integer() = 2;
+	list["sturdy"]["bonuses"]["health"]["type"].String() = "STACK_HEALTH";
+	list["sturdy"]["bonuses"]["health"]["val"].Integer() = 5;
+	list["unreachable"]["order"].Integer() = 1;
+	list["unreachable"]["requires"]["primary"]["attack"].Integer() = 99;
+	list.setModScope(ModScope::scopeBuiltin());
+
+	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATION_FIRST_LEVEL, firstLevel);
+	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP, step);
+	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATIONS, list);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+	EXPECT_EQ(hero->pendingSpecializations(), 0);
+	EXPECT_EQ(hero->specializationsToChooseFrom(), std::vector<std::string>{"sturdy"});
+
+	const auto healthFromSpecialization = Selector::type()(BonusType::STACK_HEALTH).And(Selector::sourceTypeSel(BonusSource::HERO_SPECIAL));
+	ASSERT_EQ(hero->valOfBonuses(healthFromSpecialization), 0);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000); // exactly one level, to level 2
+
+	auto levelUp = gameHandler.activities->topActivity(player);
+	ASSERT_NE(levelUp, nullptr);
+	ASSERT_EQ(levelUp->getType(), ActivityType::HeroLevelUpDialog);
+	ASSERT_EQ(gameHandler.activities->submitReply(levelUp->getActiveQuestionID(), player, 0), ReplyOutcome::Accepted);
+
+	auto choice = gameHandler.activities->topActivity(player);
+	ASSERT_NE(choice, nullptr);
+	ASSERT_EQ(choice->getType(), ActivityType::HeroSpecializationDialog);
+	ASSERT_EQ(gameHandler.activities->submitReply(choice->getActiveQuestionID(), player, 0), ReplyOutcome::Accepted);
+
+	EXPECT_EQ(hero->specializations, std::vector<std::string>{"sturdy"});
+	EXPECT_EQ(hero->valOfBonuses(healthFromSpecialization), 5);
+	// an own description would replace the text of the bonus type in the creature window
+	ASSERT_NE(hero->getFirstBonus(healthFromSpecialization), nullptr);
+	EXPECT_TRUE(hero->getFirstBonus(healthFromSpecialization)->description.empty());
+	EXPECT_EQ(hero->getFirstBonus(healthFromSpecialization)->sid, BonusSourceID(hero->getHeroTypeID()));
+	EXPECT_EQ(hero->pendingSpecializations(), 0);
+	EXPECT_EQ(gameHandler.activities->topActivity(player), nullptr);
+}
+
+TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
+{
+	const PlayerColor player(0);
+
+	JsonNode step;
+	step.Integer() = 1;
+	JsonNode list;
+	list["army"]["order"].Integer() = 1;
+	list["army"]["requires"]["creature"].String() = "pikeman";
+	list["noArmy"]["requires"]["creature"].String() = "archangel";
+	list["noSkill"]["requires"]["skills"]["necromancy"].Integer() = 1;
+	list["either"]["order"].Integer() = 2;
+	list["either"]["requires"]["anyOf"].Vector().resize(2);
+	list["either"]["requires"]["anyOf"].Vector()[0]["primary"]["attack"].Integer() = 99;
+	list["either"]["requires"]["anyOf"].Vector()[1]["primary"]["attack"].Integer() = 1;
+	list["neither"]["requires"]["anyOf"].Vector().resize(1);
+	list["neither"]["requires"]["anyOf"].Vector()[0]["primary"]["attack"].Integer() = 99;
+	list["mixed"]["requires"]["primary"]["attack"].Integer() = 99;
+	list["mixed"]["requires"]["anyOf"] = list["either"]["requires"]["anyOf"];
+	list["ownType"]["hero"].String() = "orrin";
+	list["otherType"]["order"].Integer() = 3;
+	list["otherType"]["hero"].String() = "cragHack";
+	list.setModScope(ModScope::scopeBuiltin());
+
+	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP, step);
+	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATIONS, list);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+
+	// one pikeman next to an army many times stronger is still a pikeman in the army
+	ASSERT_TRUE(hero->setCreature(SlotID(0), CreatureID(0), 1));
+	ASSERT_TRUE(hero->setCreature(SlotID(6), CreatureID(12), 100000));
+
+	const std::vector<std::string> expected{"army", "either", "otherType"};
+	EXPECT_EQ(hero->specializationsToChooseFrom(), expected);
+
+	const auto & settings = gameState()->getSettings();
+	EXPECT_TRUE(HeroSpecialization("otherType", settings).requirementsText().empty());
+	// every part of a requirement is named, alternatives included
+	const auto either = HeroSpecialization("either", settings).requirementsText().toString(LIBRARY->staticTexts());
+	EXPECT_NE(either.find("99"), std::string::npos) << either;
+	EXPECT_NE(either.find(LIBRARY->generaltexth->translate("vcmi.specialization.or")), std::string::npos) << either;
+	EXPECT_EQ(either.find('('), std::string::npos) << either;
+	const auto mixed = HeroSpecialization("mixed", settings).requirementsText().toString(LIBRARY->staticTexts());
+	EXPECT_NE(mixed.find('('), std::string::npos) << mixed;
+	EXPECT_EQ(mixed.back(), ')') << mixed;
 }
 
 TEST_F(LevelUpActivityTest, answerNamingASupersededQuestionIsIgnored)

@@ -1409,6 +1409,13 @@ void GameStatePackVisitor::visitHeroLevelUp(HeroLevelUp & pack)
 	hero->attachToBonusSystem(gs);
 }
 
+void GameStatePackVisitor::visitHeroSpecializationGained(HeroSpecializationGained & pack)
+{
+	auto * hero = gs.getHero(pack.heroId);
+	assert(hero);
+	hero->addSpecialization(pack.specialization);
+}
+
 void GameStatePackVisitor::visitCommanderLevelUp(CommanderLevelUp & pack)
 {
 	auto * hero = gs.getHero(pack.heroId);

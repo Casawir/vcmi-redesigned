@@ -771,6 +771,19 @@ void ApplyClientNetPackVisitor::visitHeroLevelUp(HeroLevelUp & pack)
 	callOnlyThatInterface(cl, pack.player, &CGameInterface::heroGotLevel, hero, pack.primskill, pack.skills, pack.moreLevelsFollow, pack.questionID);
 }
 
+void ApplyClientNetPackVisitor::visitHeroSpecializationChoice(HeroSpecializationChoice & pack)
+{
+	const CGHeroInstance * hero = cl.gameInfo().getHero(pack.heroId);
+	assert(hero);
+	callOnlyThatInterface(cl, pack.player, &CGameInterface::heroChoosesSpecialization, hero, pack.options, pack.questionID);
+}
+
+void ApplyClientNetPackVisitor::visitHeroSpecializationGained(HeroSpecializationGained & pack)
+{
+	// its bonuses may change how far the hero moves
+	callAllInterfaces(cl, &CGameInterface::invalidatePaths);
+}
+
 void ApplyClientNetPackVisitor::visitCommanderLevelUp(CommanderLevelUp & pack)
 {
 	const CGHeroInstance * hero = cl.gameInfo().getHero(pack.heroId);

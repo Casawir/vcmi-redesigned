@@ -91,13 +91,14 @@ enum class ESerializationVersion : int32_t
 	MAP_GEN_TEMPLATE_PACK, // CMapGenOptions selected template pack id
 	ALLIANCES, // players store alliance offers and the alliances broken with them
 	STARTING_SKILL_PICKS, // heroes store how many starting secondary skills their player has yet to pick
+	HERO_SPECIALIZATIONS, // heroes store the specializations their player has picked
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = STARTING_SKILL_PICKS,
+	CURRENT = HERO_SPECIALIZATIONS,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

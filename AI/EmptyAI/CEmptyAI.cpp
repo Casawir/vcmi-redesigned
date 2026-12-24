@@ -45,6 +45,11 @@ void CEmptyAI::heroGotLevel(const CGHeroInstance *hero, PrimarySkill pskill, con
 	cb->selectionMade(CRandomGenerator::getDefault().nextInt((int)skills.size() - 1), questionID);
 }
 
+void CEmptyAI::heroChoosesSpecialization(const CGHeroInstance *hero, const std::vector<std::string> &options, QuestionID questionID)
+{
+	cb->selectionMade(CRandomGenerator::getDefault().nextInt((int)options.size() - 1), questionID);
+}
+
 void CEmptyAI::commanderGotLevel(const CCommanderInstance * commander, std::vector<ui32> skills, bool moreLevelsFollow, QuestionID questionID)
 {
 	cb->selectionMade(CRandomGenerator::getDefault().nextInt((int)skills.size() - 1), questionID);

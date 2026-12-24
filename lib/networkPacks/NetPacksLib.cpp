@@ -416,6 +416,16 @@ void HeroLevelUp::visitTyped(ICPackVisitor & visitor)
 	visitor.visitHeroLevelUp(*this);
 }
 
+void HeroSpecializationChoice::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitHeroSpecializationChoice(*this);
+}
+
+void HeroSpecializationGained::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitHeroSpecializationGained(*this);
+}
+
 void CommanderLevelUp::visitTyped(ICPackVisitor & visitor)
 {
 	visitor.visitCommanderLevelUp(*this);

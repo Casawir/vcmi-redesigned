@@ -1431,6 +1431,38 @@ struct DLL_LINKAGE HeroLevelUp : public Question
 	}
 };
 
+/// Asks a player which specialization a hero gains
+struct DLL_LINKAGE HeroSpecializationChoice : public Question
+{
+	PlayerColor player;
+	ObjectInstanceID heroId;
+	std::vector<std::string> options; ///< ids of the specializations that can be picked
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & questionID;
+		h & player;
+		h & heroId;
+		h & options;
+	}
+};
+
+struct DLL_LINKAGE HeroSpecializationGained : public CPackForClient
+{
+	ObjectInstanceID heroId;
+	std::string specialization;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & heroId;
+		h & specialization;
+	}
+};
+
 struct DLL_LINKAGE CommanderLevelUp : public Question
 {
 	PlayerColor player;

@@ -26,6 +26,7 @@ std::string Activity::typeName() const
 		case ActivityType::HeroLevelUp:            return "HeroLevelUp";
 		case ActivityType::HeroLevelUpDialog:      return "HeroLevelUpDialog";
 		case ActivityType::CommanderLevelUpDialog: return "CommanderLevelUpDialog";
+		case ActivityType::HeroSpecializationDialog: return "HeroSpecializationDialog";
 		case ActivityType::OpenWindow:             return "OpenWindow";
 		case ActivityType::MapObjectVisit:         return "MapObjectVisit";
 		case ActivityType::TownBuildingVisit:      return "TownBuildingVisit";

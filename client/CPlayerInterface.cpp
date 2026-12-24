@@ -65,6 +65,7 @@
 #include "windows/CPuzzleWindow.h"
 #include "windows/CQuestLog.h"
 #include "windows/CScenarioEventLog.h"
+#include "windows/CSpecializationWindow.h"
 #include "windows/CSpellWindow.h"
 #include "windows/CTutorialWindow.h"
 #include "windows/GUIClasses.h"
@@ -216,7 +217,12 @@ void CPlayerInterface::closeAllDialogs()
 		}
 
 		if (topWindow)
+		{
 			topWindow->close();
+			// a window of an unanswered level-up or specialization question refuses to close
+			if(ENGINE->windows().topWindow<WindowBase>() == topWindow)
+				break;
+		}
 		else
 			ENGINE->windows().popWindows(1); // does not inherits from WindowBase, e.g. settings dialog
 	}
@@ -511,6 +517,17 @@ void CPlayerInterface::heroGotLevel(const CGHeroInstance * hero, PrimarySkill ps
 
 		closeActiveLevelUpDialog();
 		ENGINE->windows().createAndPushWindow<CLevelWindow>(this, hero, pskill, skills, moreLevelsFollow, questionID);
+	});
+}
+
+void CPlayerInterface::heroChoosesSpecialization(const CGHeroInstance * hero, const std::vector<std::string> & options, QuestionID questionID)
+{
+	EVENT_HANDLER_CALLED_BY_CLIENT;
+	// shares the queue of the level-up windows, so that it comes after those of the gained levels
+	queueLevelUpDialog(questionID, false, [this, hero, options, questionID]()
+	{
+		closeActiveLevelUpDialog();
+		ENGINE->windows().createAndPushWindow<CSpecializationWindow>(this, hero, options, questionID);
 	});
 }
 

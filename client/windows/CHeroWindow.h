@@ -10,6 +10,7 @@
 #pragma once
 
 #include "CWindowWithArtifacts.h"
+#include "../widgets/MiscWidgets.h"
 
 #include "../../lib/bonuses/IBonusBearer.h"
 
@@ -31,6 +32,16 @@ class CGStatusBar;
 class CTextBox;
 class CGarrisonInt;
 class CSlider;
+
+/// Specialty box of the hero window; a left click opens the list of specializations when the game uses them
+class CSpecialtyArea : public LRClickableAreaWText
+{
+public:
+	std::function<void()> onList;
+
+	using LRClickableAreaWText::LRClickableAreaWText;
+	void clickPressed(const Point & cursorPosition) override;
+};
 
 /// Button which switches hero selection
 class CHeroSwitcher : public CIntObject
@@ -68,7 +79,7 @@ class CHeroWindow : public CStatusbarWindow, public IGarrisonHolder, public CWin
 	std::shared_ptr<CLabel> manaValue;
 	std::shared_ptr<LRClickableAreaWText> spellPointsArea;
 
-	std::shared_ptr<LRClickableAreaWText> specArea;
+	std::shared_ptr<CSpecialtyArea> specArea;
 	std::shared_ptr<CAnimImage> specImage;
 	std::shared_ptr<CLabel> specName;
 	std::shared_ptr<MoraleLuckBox> morale;

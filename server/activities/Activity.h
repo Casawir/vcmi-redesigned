@@ -33,6 +33,7 @@ enum class ActivityType : uint8_t
 	HeroLevelUp,
 	HeroLevelUpDialog,
 	CommanderLevelUpDialog,
+	HeroSpecializationDialog,
 	OpenWindow,
 	MapObjectVisit,
 	TownBuildingVisit,
