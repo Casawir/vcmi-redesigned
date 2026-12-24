@@ -935,7 +935,7 @@ Affected unit will never receive counterattack in ranged attacks. Counters RANGE
 
 ### FIRST_STRIKE
 
-Affected unit will retaliate before enemy attacks, if able
+Affected unit will retaliate before enemy attacks, if able. Attacks from behind on a unit with first strike in melee get no backstab bonus.
 
 - subtype:
   - damageTypeMelee: only melee attacks affected
@@ -1488,7 +1488,7 @@ When this bonus is present on a worn artifact, the artifact grants a Spell Book 
 
 ### OPPORTUNITY_ATTACK_IMMUNITY
 
-Enemies get no opportunity attack when the affected unit walks or flies away from them.
+Enemies get no opportunity attack when the affected unit walks past them or walks or flies away from them.
 
 ### FLANKING_IMMUNITY
 

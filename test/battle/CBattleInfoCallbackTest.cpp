@@ -1244,6 +1244,18 @@ TEST_F(PositionBonusTest, targetImmuneToFlankingGivesNoBonus)
 	EXPECT_EQ(bonusOf(attacker, defender).totalPercent(), 0);
 }
 
+TEST_F(PositionBonusTest, targetThatStrikesFirstIsNotBackstabbedButIsFlanked)
+{
+	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
+	defender.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::FIRST_STRIKE, BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusCustomSubtype::damageTypeMelee));
+	UnitFake & attacker = addUnit(center.cloneInDirection(BattleHex::RIGHT), BattleSide::ATTACKER);
+	addUnit(center.cloneInDirection(BattleHex::TOP_LEFT), BattleSide::ATTACKER);
+	start();
+
+	EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, 0);
+	EXPECT_EQ(bonusOf(attacker, defender).flankingPercent, 10);
+}
+
 TEST_F(PositionBonusTest, defendingTargetKeepsOnlyHalfOfEachBonus)
 {
 	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);

@@ -511,35 +511,6 @@ void BattleStacksController::stacksAreAttacked(std::vector<StackAttackedInfo> at
 
 	for(auto & attackedInfo : attackedInfos)
 	{
-		if (!attackedInfo.attacker)
-			continue;
-
-		// In H3, attacked stack will not reverse on ranged attack
-		if (attackedInfo.indirectAttack)
-			continue;
-
-		// Another type of indirect attack - dragon breath
-		if (!owner.getBattle()->isMeleeAttackPossible(attackedInfo.attacker, attackedInfo.defender))
-			continue;
-
-		// defender need to face in direction opposited to out attacker
-		bool needsReverse = shouldAttackFacingRight(attackedInfo.attacker, attackedInfo.defender) == facingRight(attackedInfo.defender);
-
-		// FIXME: this check is better, however not usable since stacksAreAttacked is called after net pack is applied - petrification is already removed
-		// if (needsReverse && !attackedInfo.defender->isFrozen())
-		if (needsReverse &&
-		   stackAnimation[attackedInfo.defender->unitId()]->getType() != ECreatureAnimType::FROZEN &&
-		   !attackedInfo.defender->hasBonusOfType(BonusType::VULNERABLE_FROM_BACK))
-		{
-			owner.addToAnimationStage(EAnimationEvents::MOVEMENT, [this, attackedInfo]()
-			{
-				addNewAnim(new ReverseAnimation(owner, attackedInfo.defender, attackedInfo.defender->getPosition()));
-			});
-		}
-	}
-
-	for(auto & attackedInfo : attackedInfos)
-	{
 		bool useDeathAnim   = attackedInfo.killed;
 		bool useDefenceAnim = attackedInfo.defender->defended() && !attackedInfo.indirectAttack && !attackedInfo.killed;
 

@@ -476,20 +476,35 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 		return moveEnded({ 0, false, true });
 	}
 
-	// leaving an enemy gives it a free strike, before the first step is taken
-	const auto strikers = provokes ? battle.battleGetOpportunityAttackers(currentUnit, dest) : battle::Units();
-	for(const auto * unit : strikers)
+	// stepping away from an enemy gives it a free strike, before that step is taken
+	auto strikes = provokes ? battle.battleGetOpportunityStrikes(currentUnit, dest) : std::vector<OpportunityStrike>();
+
+	// makes the strikes that are due where the unit stands now, true if it does not move on from there
+	const auto strikeHere = [&]()
 	{
-		// an earlier strike may have killed this one: dragon breath also hits the unit behind its target
-		if(!unit->ableToRetaliate())
-			continue;
+		const BattleHex here = currentUnit->getPosition();
+		for(auto due = std::ranges::find(strikes, here, &OpportunityStrike::from); due != strikes.end();
+			due = std::ranges::find(strikes, here, &OpportunityStrike::from))
+		{
+			// taken off the list: the unit is asked again while it still stands here, when a gate has to open first
+			const auto * striker = due->striker;
+			strikes.erase(due);
 
-		makeOpportunityAttack(battle, battle.battleGetStackByID(unit->unitId()), currentUnit);
+			// an earlier strike may have killed this one: dragon breath also hits the unit behind its target
+			if(!striker->ableToRetaliate())
+				continue;
 
-		// killed, petrified, bound or slowed by the strike, the unit stays where it is
-		if(!currentUnit->alive() || currentUnit->hasBonusOfType(BonusType::NOT_ACTIVE) || currentUnit->getMovementRange(0) < pathDistance)
-			return moveEnded({ 0, true, false });
-	}
+			makeOpportunityAttack(battle, battle.battleGetStackByID(striker->unitId()), currentUnit);
+
+			// killed, petrified, bound or slowed by the strike, the unit stays where it is
+			if(!currentUnit->alive() || currentUnit->hasBonusOfType(BonusType::NOT_ACTIVE) || currentUnit->getMovementRange(0) < pathDistance)
+				return true;
+		}
+		return false;
+	};
+
+	if(strikeHere())
+		return moveEnded({ 0, true, false });
 
 	bool hasWideMoat = vstd::contains_if(battle.battleGetAllObstaclesOnPos(BattleHex(BattleHex::GATE_BRIDGE), false), [](const std::shared_ptr<const CObstacleInstance> & obst)
 	{
@@ -623,10 +638,14 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 				gateStateChanging = true;
 			else
 			{
-				for (bool obstacleHit = false; (!obstacleHit) && (!gateStateChanging) && (movementsLeft >= tilesToMove); --movementsLeft)
+				bool strikeDue = false;
+				for (bool obstacleHit = false; (!obstacleHit) && (!gateStateChanging) && (!strikeDue) && (movementsLeft >= tilesToMove); --movementsLeft)
 				{
 					BattleHex hex = unitPath[movementsLeft];
 					tiles.insert(hex);
+
+					// the unit stops here for the strike before it goes on
+					strikeDue = vstd::contains_if(strikes, [hex](const OpportunityStrike & strike){ return strike.from == hex; });
 
 					if ((openGateAtHex.isValid() && openGateAtHex == hex) ||
 						(gateMayCloseAtHex.isValid() && gateMayCloseAtHex == hex))
@@ -693,6 +712,12 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 						gateMayCloseAtHex = BattleHex();
 						owner->updateGateState(battle);
 					}
+				}
+
+				if(movementSuccess && strikeHere())
+				{
+					owner->updateGateState(battle);
+					return moveEnded({ 0, true, false });
 				}
 			}
 			else

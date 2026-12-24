@@ -1915,7 +1915,12 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 			if(BattleHex::mutualPosition(from, to) != BattleHex::NONE)
 				fromBehind = fromBehind && isHexInFront(from, to, backSide);
 
-	if(fromBehind)
+	// a unit that strikes first turns to meet an attack from behind before it lands
+	static const auto firstStrikeSelector = Selector::typeSubtype(BonusType::FIRST_STRIKE, BonusCustomSubtype::damageTypeAll)
+		.Or(Selector::typeSubtype(BonusType::FIRST_STRIKE, BonusCustomSubtype::damageTypeMelee));
+	const bool meetsFromBehind = info.defender->hasBonus(firstStrikeSelector) && !info.defender->hasBonusOfType(BonusType::NOT_ACTIVE);
+
+	if(fromBehind && !meetsFromBehind)
 		bonus.backstabPercent = AttackPositionBonus::BACKSTAB_PERCENT;
 
 	const auto flankers = battleGetUnitsIf([&](const battle::Unit * unit)
@@ -1941,7 +1946,7 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 	return bonus;
 }
 
-battle::Units CBattleInfoCallback::battleGetOpportunityAttackers(const battle::Unit * mover, const BattleHex & destination) const
+std::vector<OpportunityStrike> CBattleInfoCallback::battleGetOpportunityStrikes(const battle::Unit * mover, const BattleHex & destination) const
 {
 	THROW_IF_NOT_BATTLE();
 
@@ -1955,18 +1960,44 @@ battle::Units CBattleInfoCallback::battleGetOpportunityAttackers(const battle::U
 	if(mover->hasBonusOfType(BonusType::BLOCKS_RETALIATION) || mover->isInvincible())
 		return {};
 
-	const auto & hexesBefore = mover->getHexes();
-	const auto & hexesAfter = mover->getHexes(destination);
-
-	return battleGetUnitsIf([&](const battle::Unit * unit)
+	const auto enemies = battleGetUnitsIf([&](const battle::Unit * unit)
 	{
 		return unit->ableToRetaliate()
 			&& !unit->hasBonusOfType(BonusType::NOT_ACTIVE)
 			&& unit->getPosition().isValid()
-			&& battleMatchOwner(mover, unit)
-			&& touches(unit->getHexes(), hexesBefore)
-			&& !touches(unit->getHexes(), hexesAfter);
+			&& battleMatchOwner(mover, unit);
 	});
+	if(enemies.empty())
+		return {};
+
+	// a flying unit is above everyone on its way, so only the place it takes off from counts
+	std::vector<BattleHex> steps = {mover->getPosition()};
+	if(mover->hasBonusOfType(BonusType::FLYING))
+	{
+		steps.push_back(destination);
+	}
+	else
+	{
+		const auto path = getPath(mover->getPosition(), destination, mover).first; // the destination comes first
+		for(size_t i = path.size(); i-- > 0;)
+			steps.push_back(path[i]);
+	}
+
+	std::vector<OpportunityStrike> result;
+	for(size_t i = 1; i < steps.size(); ++i)
+	{
+		const auto & hexesBefore = mover->getHexes(steps[i - 1]);
+		const auto & hexesAfter = mover->getHexes(steps[i]);
+
+		for(const auto * enemy : enemies)
+		{
+			const auto isTheEnemy = [enemy](const OpportunityStrike & strike){ return strike.striker == enemy; };
+
+			if(touches(enemy->getHexes(), hexesBefore) && !touches(enemy->getHexes(), hexesAfter) && !vstd::contains_if(result, isTheEnemy))
+				result.push_back({enemy, steps[i - 1]});
+		}
+	}
+	return result;
 }
 
 OpportunityAttacks CBattleInfoCallback::battleEstimateOpportunityAttacks(const battle::Unit * mover, const BattleHex & destination) const
@@ -1974,9 +2005,10 @@ OpportunityAttacks CBattleInfoCallback::battleEstimateOpportunityAttacks(const b
 	OpportunityAttacks result;
 	THROW_IF_NOT_BATTLE();
 
-	for(const auto * striker : battleGetOpportunityAttackers(mover, destination))
+	for(const auto & [striker, from] : battleGetOpportunityStrikes(mover, destination))
 	{
 		BattleAttackInfo strike(striker, mover, 0, false);
+		strike.defenderPos = from;
 		strike.retaliation = true;
 		const DamageEstimation estimation = battleEstimateDamage(strike);
 

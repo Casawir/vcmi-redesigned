@@ -213,3 +213,67 @@ TEST_F(OpportunityAttackTest, enemiesAfterABinderStillStrikeAUnitThatResistsAllM
 	EXPECT_EQ(walker->getPosition(), BattleHex(away, row));
 	EXPECT_FALSE(other->ableToRetaliate());
 }
+
+TEST_F(OpportunityAttackTest, walkingPastAnEnemyGivesItAStrike)
+{
+	auto * walker = mover("core:pikeman", 100);
+	// next to the hexes in the middle of the way, to neither end of it
+	auto * striker = addStack(BattleSide::DEFENDER, creatureByName("core:angel"), BattleHex(start - 2, row - 1), 1);
+	const BattleHex end(start - 4, row);
+
+	ASSERT_TRUE(move(walker, end));
+
+	EXPECT_LT(walker->getCount(), 100);
+	EXPECT_EQ(walker->getPosition(), end);
+	EXPECT_FALSE(striker->ableToRetaliate());
+}
+
+TEST_F(OpportunityAttackTest, unitBoundWhilePassingStopsBesideTheBinder)
+{
+	auto * walker = mover("core:pikeman", 1000);
+	auto * binder = addStack(BattleSide::DEFENDER, creatureByName("core:dendroidGuard"), BattleHex(start - 2, row - 1), 10);
+	const BattleHex end(start - 4, row);
+
+	ASSERT_TRUE(move(walker, end));
+
+	EXPECT_TRUE(walker->hasBonusOfType(BonusType::BIND_EFFECT));
+	EXPECT_NE(walker->getPosition(), BattleHex(start, row));
+	EXPECT_NE(walker->getPosition(), end);
+	EXPECT_NE(BattleHex::mutualPosition(walker->getPosition(), binder->getPosition()), BattleHex::NONE);
+}
+
+TEST_F(OpportunityAttackTest, flyingPastAnEnemyCostsNothing)
+{
+	auto * angel = mover("core:angel", 10);
+	auto * striker = addStack(BattleSide::DEFENDER, creatureByName("core:angel"), BattleHex(start - 2, row - 1), 1);
+
+	ASSERT_TRUE(move(angel, BattleHex(start - 4, row)));
+
+	EXPECT_EQ(angel->getCount(), 10);
+	EXPECT_TRUE(striker->ableToRetaliate());
+}
+
+class OpportunityAttackSiegeTest : public BattleTestFixture
+{
+};
+
+TEST_F(OpportunityAttackSiegeTest, strikeAtTheStartIsNotRepeatedWhenTheGateOpens)
+{
+	startGame();
+	startSiege();
+	// the gate opens before the first step, so the unit is still on the hex it starts from after the strike there
+	const BattleHex inside = BattleHex(BattleHex::GATE_INNER).cloneInDirection(BattleHex::RIGHT);
+	auto * walker = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), inside, 1000);
+	// two hexes wide, the second one next to the start; a griffin retaliates twice
+	auto * striker = addStack(BattleSide::ATTACKER, creatureByName("core:griffin"), inside.cloneInDirection(BattleHex::RIGHT).cloneInDirection(BattleHex::RIGHT), 1);
+
+	ASSERT_TRUE(move(walker, BattleHex(BattleHex::GATE_OUTER)));
+
+	EXPECT_EQ(walker->getPosition(), BattleHex(BattleHex::GATE_OUTER));
+	EXPECT_TRUE(striker->ableToRetaliate());
+	const auto strikes = std::ranges::count_if(server.battleLog, [](const MetaString & line)
+	{
+		return vstd::contains(textIDsOf(line), "vcmi.battleWindow.opportunityAttack.log");
+	});
+	EXPECT_EQ(strikes, 1);
+}

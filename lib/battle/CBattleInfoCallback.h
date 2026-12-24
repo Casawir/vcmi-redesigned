@@ -51,6 +51,13 @@ struct DLL_LINKAGE AttackableTiles
 
 using SpellEffectValUptr = std::unique_ptr<spells::effects::SpellEffectValue>;
 
+/// one free strike of a move: who strikes and the hex the moving unit stands on when it does
+struct DLL_LINKAGE OpportunityStrike
+{
+	const battle::Unit * striker;
+	BattleHex from;
+};
+
 /// the free strikes that a move provokes and what they would do to the unit
 struct DLL_LINKAGE OpportunityAttacks
 {
@@ -129,9 +136,10 @@ public:
 
 	/// backstab and flanking bonuses of a melee attack; none for shots and retaliations
 	AttackPositionBonus battleGetPositionBonus(const BattleAttackInfo & info) const;
-	/// enemies that get a free strike at the unit when it walks or flies to the destination: those it stands next to
-	/// now and not there. The strike uses up a retaliation, so only a unit that can retaliate gets one.
-	battle::Units battleGetOpportunityAttackers(const battle::Unit * mover, const BattleHex & destination) const;
+	/// free strikes at the unit on its way to the destination, in the order it gets them: one from each enemy that it
+	/// stands next to and then steps away from. A walking unit is checked at every step, a flying one only where it
+	/// takes off. The strike uses up a retaliation, so only a unit that can retaliate gets one.
+	std::vector<OpportunityStrike> battleGetOpportunityStrikes(const battle::Unit * mover, const BattleHex & destination) const;
 	/// the strikes that the move to the destination provokes and what they would do to the unit
 	OpportunityAttacks battleEstimateOpportunityAttacks(const battle::Unit * mover, const BattleHex & destination) const;
 
