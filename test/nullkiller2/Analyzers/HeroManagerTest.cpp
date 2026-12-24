@@ -14,6 +14,8 @@
 #include "mock/TinyH3MBuilder.h"
 #include "nullkiller2/NullkillerTest.h"
 
+#include "lib/GameLibrary.h"
+#include "lib/CSkillHandler.h"
 #include "lib/callback/CCallback.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 #include "lib/mapObjects/CGTownInstance.h"
@@ -26,7 +28,7 @@ class Nullkiller2_Analyzers_HeroManagerLevelUp : public NullkillerTest
 {
 protected:
 	/// With one town only the hero with the army is a main hero, with two both are
-	void startGame(int ownTowns = 1)
+	void startGame(int ownTowns = 1, const std::string & fighterType = "orrin")
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder.size(36, false)
@@ -34,7 +36,7 @@ protected:
 			.playerActive(PlayerColor(1))
 			.town({9, 5, 0}, FactionID::CASTLE, BOT)
 			.town({30, 30, 0}, FactionID::CASTLE, PlayerColor(1))
-			.hero({14, 12, 0}, HeroTypeID(HeroTypeID::decode("orrin")), BOT)
+			.hero({14, 12, 0}, HeroTypeID(HeroTypeID::decode(fighterType)), BOT)
 			.hero({15, 12, 0}, HeroTypeID(HeroTypeID::decode("valeska")), BOT);
 		if(ownTowns > 1)
 			builder.town({20, 5, 0}, FactionID::CASTLE, BOT);
@@ -42,7 +44,7 @@ protected:
 
 		for(auto * hero : findAll<CGHeroInstance>())
 		{
-			const bool carriesArmy = hero->getHeroTypeID() == HeroTypeID(HeroTypeID::decode("orrin"));
+			const bool carriesArmy = hero->getHeroTypeID() == HeroTypeID(HeroTypeID::decode(fighterType));
 			hero->clearSlots();
 			ASSERT_TRUE(hero->setCreature(SlotID(0), CreatureID(CreatureID::decode("pikeman")), carriesArmy ? 1000 : 1));
 			(carriesArmy ? fighter : support) = hero;
@@ -146,4 +148,54 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroWithTheBiggestArmyFights
 	garrison(fighter);
 
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, fromTheWholeListAStartedSkillIsFinishedFirst)
+{
+	startGame();
+
+	std::vector<SecondarySkill> wholeList = {SecondarySkill::EARTH_MAGIC};
+	// without the skills he starts with, which he is then able to learn as new ones
+	fighter->secSkills.clear();
+
+	for(int i = 0; i < LIBRARY->skillh->size(); i++)
+	{
+		if(SecondarySkill(i) != SecondarySkill::EARTH_MAGIC && fighter->canLearnSkillOnLevelUp(SecondarySkill(i)))
+			wholeList.emplace_back(i);
+	}
+
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::EARTH_MAGIC}, wholeList), SecondarySkill::EARTH_MAGIC);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aLongRandomOfferIsNotTheWholeList)
+{
+	startGame();
+
+	EXPECT_EQ(chosen(fighter, {SecondarySkill::EARTH_MAGIC}, {SecondarySkill::EARTH_MAGIC, SecondarySkill::LOGISTICS, SecondarySkill::LEADERSHIP, SecondarySkill::SCOUTING}),
+		SecondarySkill::LOGISTICS);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, anOwnedSkillThatGrantsALevelBeatsAUselessOne)
+{
+	startGame();
+
+	const SecondarySkill granting(SecondarySkill::decode("vcmi-test:levelGranting"));
+	ASSERT_TRUE(granting.toSkill()->grantsLevelUp());
+
+	EXPECT_EQ(chosen(support, {SecondarySkill::EAGLE_EYE, granting}, {SecondarySkill::EAGLE_EYE, granting}), granting);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroSpecialtyCountsForASkill)
+{
+	// Orrin's specialty is archery
+	startGame();
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::OFFENCE, SecondarySkill::ARCHERY}), SecondarySkill::ARCHERY);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aWizardTakesWisdomBeforeOffense)
+{
+	startGame(1, "solmyr");
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::OFFENCE, SecondarySkill::WISDOM}), SecondarySkill::WISDOM);
 }

@@ -11,6 +11,8 @@
 #include "../StdInc.h"
 
 #include "../../../lib/CSkillHandler.h"
+#include "../../../lib/entities/hero/CHeroClass.h"
+#include "../../../lib/GameLibrary.h"
 #include "../../../lib/IGameSettings.h"
 #include "../../../lib/mapObjects/MapObjects.h"
 #include "../../../lib/spells/ISpellMechanics.h"
@@ -109,9 +111,7 @@ const SecondarySkillEvaluator HeroManager::fighterLevelUpEvaluator = SecondarySk
 				{SecondarySkill::NAVIGATION, 0},
 				{SecondarySkill::MYSTICISM, 0}
 			},
-			4),
-		std::make_shared<NewSkillSlotRule>(),
-		std::make_shared<LevelUpGrantingSkillRule>()
+			4)
 	});
 
 // scouts, couriers and heroes sitting in a town
@@ -135,9 +135,7 @@ const SecondarySkillEvaluator HeroManager::supportLevelUpEvaluator = SecondarySk
 				{SecondarySkill::LEADERSHIP, 2},
 				{SecondarySkill::LUCK, 2},
 				{SecondarySkill::TACTICS, 1}
-			}),
-		std::make_shared<NewSkillSlotRule>(),
-		std::make_shared<LevelUpGrantingSkillRule>()
+			})
 	});
 
 float HeroManager::evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const
@@ -252,6 +250,48 @@ HeroRole HeroManager::getHeroRoleOrDefault(const HeroPtr & heroPtr) const
 	return HeroRole::SCOUT;
 }
 
+// every skill the hero could be offered is on offer, so one passed over now is offered again
+static bool offersEverySkill(const CGHeroInstance * hero, const std::vector<SecondarySkill> & offered)
+{
+	for(int i = 0; i < LIBRARY->skillh->size(); i++)
+	{
+		const SecondarySkill skill(i);
+		const auto level = hero->getSecSkillLevel(skill);
+		const bool possible = level == MasteryLevel::NONE ? hero->canLearnSkillOnLevelUp(skill) : level < MasteryLevel::EXPERT;
+
+		if(possible && !vstd::contains(offered, skill))
+			return false;
+	}
+
+	return true;
+}
+
+// the table's value of an offered skill, corrected for what this hero is and already has
+static float scoreLevelUp(const CGHeroInstance * hero, SecondarySkill skill, float score, bool wholeList)
+{
+	constexpr float worthASlot = 6;
+	const bool isMagic = skill == SecondarySkill::WISDOM || skill == SecondarySkill::AIR_MAGIC || skill == SecondarySkill::EARTH_MAGIC;
+
+	if(isMagic && hero->getHeroClass()->affinity == CHeroClass::MAGIC)
+		score += 2;
+
+	const auto specialty = Selector::source(BonusSource::HERO_SPECIAL, BonusSourceID(hero->getHeroTypeID()));
+
+	if(hero->hasBonus(specialty.And(Selector::targetSource(BonusSource::SECONDARY_SKILL, BonusSourceID(skill)))))
+		score += 4;
+
+	// raising an owned skill beats learning a useless one, and with the whole list on offer nothing is lost
+	// by waiting with a new one, so a started skill is finished before the next of the same worth
+	if(hero->getSecSkillLevel(skill) != MasteryLevel::NONE)
+		return std::max(score, 1.0f) + (wholeList ? 0.5f : 0.0f);
+
+	if(wholeList)
+		return score;
+
+	// a new skill takes a slot for good: from a few random ones, a strong one is a chance not to miss
+	return score >= worthASlot ? score + 3 : score - 2;
+}
+
 int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const
 {
 	const auto * hero = heroPtr.getUnverified();
@@ -262,12 +302,15 @@ int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector
 	});
 	const bool fighter = biggestArmy || (getHeroRoleOrDefault(heroPtr) == MAIN && !hero->isGarrisoned());
 	const auto & evaluator = fighter ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
+	const bool wholeList = offersEverySkill(hero, skills);
 	int result = 0;
 	float resultScore = -100;
 
 	for(int i = 0; i < skills.size(); i++)
 	{
-		const auto score = evaluator.evaluateSecSkill(hero, skills[i]);
+		auto score = scoreLevelUp(hero, skills[i], evaluator.evaluateSecSkill(hero, skills[i]), wholeList);
+		// added last: the minimum of an owned skill must not swallow the extra level
+		LevelUpGrantingSkillRule().evaluateScore(hero, skills[i], score);
 		if(score > resultScore)
 		{
 			resultScore = score;
@@ -471,18 +514,6 @@ void AtLeastOneMagicRule::evaluateScore(const CGHeroInstance * hero, SecondarySk
 
 	if(!heroHasAnyMagic)
 		score += 1;
-}
-
-void NewSkillSlotRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
-{
-	constexpr float worthASlot = 6;
-
-	if(hero->getSecSkillLevel(skill) != MasteryLevel::NONE)
-		vstd::amax(score, 1.0f); // raising any owned skill beats learning a useless one
-	else if(score >= worthASlot)
-		score += 3;
-	else
-		score -= 2;
 }
 
 void LevelUpGrantingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
