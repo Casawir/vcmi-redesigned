@@ -77,6 +77,7 @@ struct DLL_EXPORT EvaluationContext
 	bool isArmyUpgrade;
 	bool isHero;
 	bool isEnemy;
+	bool fightsPlayerOnTheWay; ///< the path goes through a hero or a garrison of an enemy player
 	bool isOneWayPortalProbe;
 	bool knownToFail; ///< hero chain of the task already failed to reach its destination during this turn
 	int explorePriority; // 1 important, 2 medium, 3 lowest importance

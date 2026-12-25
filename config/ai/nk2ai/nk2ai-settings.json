@@ -37,6 +37,8 @@
 	// - this is an approximation and doesn't guarantee winning the battle due to many army particularities and battle styles
 	// - this becomes 100% if AI player loses all towns, it's willing to risk it all
 	// - example: the higher the value, the higher the chance it will die in a battle
+	// - used for fights for towns, against other players and in defence
+	// maxNeutralArmyLossTarget: the same limit for all other fights, e.g. with wandering creatures
 
 	"maxRoamingHeroes" : 2,
 	"maxRoamingHeroesPerTown" : 1,
@@ -55,5 +57,6 @@
 	"retreatThresholdRelative" : 0.3,
 	"retreatThresholdAbsolute" : 10000,
 	"safeAttackRatio" : 1.1,
-	"maxArmyLossTarget" : 0.2
+	"maxArmyLossTarget" : 0.2,
+	"maxNeutralArmyLossTarget" : 0.1
 }

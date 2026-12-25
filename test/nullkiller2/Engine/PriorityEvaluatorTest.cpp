@@ -38,7 +38,9 @@ TinyH3M::TinyH3MBuilder makePlannedArmyEvaluationMap()
 		.heroGarrison({{CreatureID::ARCHER, 50}})
 		.hero({7, 5, 0}, HeroTypeID(2), PLAYER)
 		.heroGarrison({{CreatureID::ARCHER, 40}})
-		.town({10, 10, 0}, FactionID::CASTLE, PLAYER);
+		.town({10, 10, 0}, FactionID::CASTLE, PLAYER)
+		.playerActive(PlayerColor(1))
+		.hero({20, 20, 0}, HeroTypeID(3), PlayerColor(1));
 
 	return builder;
 }
@@ -126,6 +128,7 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithoutSpellsDoesNotValueMan
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArmyShare)
 {
 	startWithMap(makePlannedArmyEvaluationMap());
+	revealMap(PLAYER);
 
 	const auto gateway = makeGateway(PLAYER);
 	const auto * targetHero = findHeroAt({5, 5, 0});
@@ -139,8 +142,8 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArm
 	path.heroArmy = plannedArmy;
 	path.exchangeCount = 1;
 	path.targetObjectDanger = 0;
-	// the whole player-wide budget, lost by an army that is half of the matching forces
-	path.armyLoss = static_cast<uint64_t>(plannedArmy->estimateCombatValue() * gateway->nullkiller->settings->getMaxArmyLossTarget());
+	// more than the player-wide budget, lost by an army that is half of the matching forces
+	path.armyLoss = static_cast<uint64_t>(plannedArmy->estimateCombatValue() * 1.5f * gateway->nullkiller->settings->getMaxNeutralArmyLossTarget());
 	path.targetObjectArmyLoss = 0;
 	path.chainMask = 1;
 	auto node = pathNode(*targetHero, {8, 5, 0});
@@ -158,6 +161,48 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArm
 		task,
 		NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER,
 		context), 0.0f);
+
+	// more than is risked against neutral creatures, but within what is risked against a player
+	context.armyLossRatio = 1.5f * gateway->nullkiller->settings->getMaxArmyLossTarget();
+	EXPECT_FLOAT_EQ(gateway->nullkiller->priorityEvaluator->evaluate(
+		task,
+		NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER,
+		context), 0.0f);
+
+	context.isEnemy = true;
+	EXPECT_GT(gateway->nullkiller->priorityEvaluator->evaluate(
+		task,
+		NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER,
+		context), 0.0f);
+
+	// the same loss on a way through an enemy hero
+	auto * enemyHero = findHeroAt({20, 20, 0});
+	ASSERT_NE(enemyHero, nullptr);
+	path.armyLoss = static_cast<uint64_t>(plannedArmy->estimateCombatValue() * 1.5f * gateway->nullkiller->settings->getMaxArmyLossTarget());
+	path.nodes.push_back(pathNode(*targetHero, enemyHero->visitablePos()));
+	const auto throughEnemy = sptr(NK2AI::Goals::Composition()
+		.addNext(NK2AI::Goals::ExplorationPoint({8, 5, 0}, 80))
+		.addNext(NK2AI::Goals::ExecuteHeroChain(path, nullptr)));
+	const auto contextThroughEnemy = gateway->nullkiller->priorityEvaluator->buildEvaluationContext(throughEnemy);
+
+	EXPECT_TRUE(contextThroughEnemy.fightsPlayerOnTheWay);
+	EXPECT_GT(gateway->nullkiller->priorityEvaluator->evaluate(
+		throughEnemy,
+		NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER,
+		contextThroughEnemy), 0.0f);
+
+	const auto fightsOnTheWay = [&]()
+	{
+		const auto chain = sptr(NK2AI::Goals::ExecuteHeroChain(path, nullptr));
+		return gateway->nullkiller->priorityEvaluator->buildEvaluationContext(chain).fightsPlayerOnTheWay;
+	};
+
+	path.nodes.back().layer = EPathfindingLayer::AIR;
+	EXPECT_FALSE(fightsOnTheWay()) << "flying over an army starts no battle";
+
+	path.nodes.back().layer = EPathfindingLayer::LAND;
+	enemyHero->clearSlots();
+	EXPECT_FALSE(fightsOnTheWay()) << "an object without an army, such as an empty garrison, starts no battle";
 }
 
 TEST(Nullkiller2_Engine_PriorityEvaluator, enemyTownConquestBeatsOrdinaryHeroHunting)
