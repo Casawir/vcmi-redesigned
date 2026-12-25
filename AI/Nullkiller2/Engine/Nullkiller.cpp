@@ -627,6 +627,10 @@ void Nullkiller::makeTurn()
 	tracePlayerStatus(true);
 	bool resourcesTradedThisTurn = false;
 
+	// a sale for the new creatures is the trade of this turn, so that nothing sold is bought back
+	if(cc->getCalendar().getDayOfWeek() == 1)
+		resourcesTradedThisTurn = ResourceTrader::sellSurplusForArmy(*cc, getFreeResources());
+
 	for(int pass = 1; pass <= settings->getMaxPass() && cc->getPlayerStatus(playerID) == EPlayerStatus::INGAME; pass++)
 	{
 		if (pathfinderTurnStorageMisses.load() != 0)

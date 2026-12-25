@@ -201,4 +201,64 @@ bool ResourceTrader::tradeHelper(
 	);
 	return true;
 }
+
+bool ResourceTrader::sellSurplusForArmy(CCallback & cc, const TResources & freeResources)
+{
+	const IMarket * market = nullptr;
+	TResources armyCost;
+	TResources rareLeft = freeResources;
+
+	for(const auto * const town : cc.getTownsInfo())
+	{
+		if(!market && town->hasBuiltResourceMarketplace())
+			market = dynamic_cast<const IMarket *>(town);
+
+		for(const auto & [count, creatures] : town->creatures)
+		{
+			if(creatures.empty())
+				continue;
+
+			const TResources price = creatures.back().toCreature()->getFullRecruitCost();
+			TResources rarePrice = price;
+			rarePrice[GameResID::GOLD] = 0;
+			// gold buys no more of a creature than the rare resources at hand allow
+			const auto buyable = std::min(static_cast<TResource>(count), rareLeft.affordableCount(rarePrice));
+			rareLeft -= rarePrice * buyable;
+			armyCost += price * buyable;
+		}
+	}
+
+	if(!market)
+		return false;
+
+	bool requested = false;
+
+	for(int resource = 0; resource < GameResID::GOLD; ++resource)
+	{
+		if(cc.getResourceAmount()[GameResID::GOLD] >= armyCost[GameResID::GOLD])
+			break;
+
+		const int reserve = resource == GameResID::WOOD || resource == GameResID::ORE ? BULK_RESERVE : RARE_RESERVE;
+		// some creatures cost rare resources themselves, so those are not sold to pay for them
+		const int surplus = freeResources[resource] - std::max(reserve, armyCost[resource]);
+		int givenPerUnit = 0;
+		int receivedPerUnit = 0;
+		market->getOffer(resource, GameResID::GOLD, givenPerUnit, receivedPerUnit, EMarketMode::RESOURCE_RESOURCE);
+
+		if(!givenPerUnit || surplus < givenPerUnit)
+			continue;
+
+		const TResources resourcesBeforeTrade = cc.getResourceAmount();
+		cc.trade(market->getObjInstanceID(), EMarketMode::RESOURCE_RESOURCE, GameResID(resource), GameResID(GameResID::GOLD), surplus - surplus % givenPerUnit);
+		requested = true;
+
+		// the server reports rejected requests as applied, so only the resource change shows whether the trade happened
+		if(cc.getResourceAmount() == resourcesBeforeTrade)
+		{
+			logAi->error("ResourceTrader: Sale of %s for army was rejected", GameResID::encode(resource));
+			break;
+		}
+	}
+	return requested;
+}
 }

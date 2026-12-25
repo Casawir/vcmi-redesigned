@@ -46,6 +46,9 @@ public:
 
 			tradingPhaseActive = true;
 			++marketplaceTrades;
+			const auto & trade = dynamic_cast<const TradeOnMarketplace &>(request);
+			for(size_t i = 0; i < trade.r1.size(); ++i)
+				given.emplace_back(trade.r1[i].as<GameResID>(), trade.val[i]);
 		}
 		else
 		{
@@ -58,6 +61,7 @@ public:
 		return GameHandlerTestClient::sendRequest(request, player, waitTillRealize);
 	}
 
+	std::vector<std::pair<GameResID, ui32>> given;
 	int marketplaceTrades = 0;
 	int tradingPhases = 0;
 	int recruitmentRequests = 0;
@@ -186,4 +190,51 @@ TEST_F(ResourceTradingTurnTest, stopsTradingWhenServerRejectsTrade)
 
 	EXPECT_EQ(client.rejectedTrades, 1)
 		<< "a rejected trade must not be retried in the same trading step";
+}
+
+TEST_F(ResourceTradingTurnTest, sellsTheSurplusAboveTheReservesForTheCreaturesOfANewWeek)
+{
+	startGame();
+	ASSERT_NO_FATAL_FAILURE(prepareTradingTurn());
+	auto & resources = gameState()->players.at(PLAYER).resources;
+	resources[GameResID::WOOD] = 30;
+	resources[GameResID::ORE] = 15;
+	resources[GameResID::MERCURY] = 12;
+	resources[GameResID::SULFUR] = 12;
+	resources[GameResID::CRYSTAL] = 10;
+	resources[GameResID::GEMS] = 50;
+	// a titan costs gems itself, so none of the gems may be sold
+	findFirst<CGTownInstance>()->creatures.back() = {100, {CreatureID(CreatureID::decode("core:titan"))}};
+	gameState()->day = 1;
+	TradingPhaseClient client(gameState(), PLAYER);
+	auto gateway = makeGateway(PLAYER, &client);
+
+	gateway->nullkiller->makeTurn();
+
+	const std::vector<std::pair<GameResID, ui32>> expected = {{GameResID::WOOD, 10}, {GameResID::MERCURY, 2}, {GameResID::SULFUR, 2}};
+	EXPECT_EQ(client.given, expected);
+}
+
+TEST_F(ResourceTradingTurnTest, sellsNothingForCreaturesWhoseRareResourceIsMissing)
+{
+	startGame();
+	ASSERT_NO_FATAL_FAILURE(prepareTradingTurn());
+	auto & resources = gameState()->players.at(PLAYER).resources;
+	for(int resource = 0; resource < GameConstants::RESOURCE_QUANTITY; ++resource)
+		resources[resource] = 0;
+	resources[GameResID::WOOD] = 400;
+	resources[GameResID::GOLD] = 4000; // enough for the first level, not for two titans
+	gameState()->day = 1;
+	auto * town = findFirst<CGTownInstance>();
+	for(auto & level : town->creatures)
+		level.first = 0;
+	town->creatures.front().first = 20;
+	town->creatures.back() = {2, {CreatureID(CreatureID::decode("core:titan"))}};
+	TradingPhaseClient client(gameState(), PLAYER);
+	auto gateway = makeGateway(PLAYER, &client);
+
+	gateway->nullkiller->makeTurn();
+
+	const std::vector<std::pair<GameResID, ui32>> nothing;
+	EXPECT_EQ(client.given, nothing);
 }
