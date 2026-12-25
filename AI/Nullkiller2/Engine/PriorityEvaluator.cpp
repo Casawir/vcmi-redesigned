@@ -100,6 +100,7 @@ EvaluationContext::EvaluationContext(const Nullkiller* aiNk)
 	isArmyUpgrade(false),
 	isHero(false),
 	isEnemy(false),
+	fightsPlayerOnTheWay(false),
 	isOneWayPortalProbe(false),
 	knownToFail(false),
 	explorePriority(0),
@@ -1174,6 +1175,23 @@ public:
 		evaluationContext.armyInvolvement += army->getArmyCost();
 
 		vstd::amax(evaluationContext.armyLossRatio, (float)path.getTotalArmyLoss() / (float)army->estimateCombatValue());
+
+		for(const auto & node : path.nodes)
+		{
+			// flying over an army starts no battle
+			if(node.layer == EPathfindingLayer::AIR)
+				continue;
+
+			for(const auto * object : aiNk->cc->getVisitableObjs(node.coord))
+			{
+				const auto * army = object->ID == Obj::HERO || object->ID == Obj::GARRISON || object->ID == Obj::GARRISON2
+					? dynamic_cast<const CArmedInstance *>(object)
+					: nullptr;
+				// an empty garrison lets anyone pass
+				if(army && army->stacksCount() > 0 && object->getOwner().isValidPlayer() && aiNk->cc->getPlayerRelations(aiNk->playerID, object->getOwner()) == PlayerRelations::ENEMIES)
+					evaluationContext.fightsPlayerOnTheWay = true;
+			}
+		}
 		addTileDanger(evaluationContext, path.targetTile(), path.turn(), path.getHeroStrength(), true);
 		vstd::amax(evaluationContext.turn, path.turn());
 	}
@@ -1514,11 +1532,16 @@ float PriorityEvaluator::evaluate(
 
 		// TODO: Mircea: Shouldn't it default to 0 instead of 1.0 in the end?
 		float maxWillingToLose = 1.0f;
+		const bool isFightForTownOrAgainstPlayer = evaluationContext.isEnemy || evaluationContext.fightsPlayerOnTheWay
+			|| evaluationContext.isDefend || evaluationContext.conquestValue > 0;
+		const float armyLossTarget = isFightForTownOrAgainstPlayer
+			? aiNk->settings->getMaxArmyLossTarget()
+			: aiNk->settings->getMaxNeutralArmyLossTarget();
 		if(!amIWithoutCastle && evaluationContext.powerRatio > 0)
 		{
 			// Convert the player-wide loss budget to a fraction of the committed army.
 			maxWillingToLose = std::min(
-				aiNk->settings->getMaxArmyLossTarget() / evaluationContext.powerRatio,
+				armyLossTarget / evaluationContext.powerRatio,
 				1.0f);
 		}
 		const float maxEnemyDangerRatio = evaluationContext.powerRatio > 0 ? evaluationContext.powerRatio : 1.0;
