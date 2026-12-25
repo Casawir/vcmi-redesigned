@@ -8,6 +8,7 @@
  */
 #include "StdInc.h"
 
+#include "AI/Nullkiller2/AIUtility.h"
 #include "AI/Nullkiller2/Behaviors/GatherArmyBehavior.h"
 #include "AI/Nullkiller2/Engine/TeamChampion.h"
 
@@ -152,6 +153,39 @@ TEST_F(Nullkiller2_Engine_TeamChampion, theAllyWithMoreTownsIsTheChampion)
 	EXPECT_EQ(NK2AI::TeamChampion::receiverFor(*callback, HELPER), CHAMPION);
 	EXPECT_EQ(NK2AI::TeamChampion::receiverFor(*makeCallback(CHAMPION, client.get()), CHAMPION), std::nullopt);
 	EXPECT_EQ(NK2AI::TeamChampion::receiverFor(*makeCallback(ENEMY, client.get()), ENEMY), std::nullopt);
+}
+
+TEST_F(Nullkiller2_Engine_TeamChampion, helperLeavesExperienceNearTheChampionToIt)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(HELPER)
+		.playerActive(CHAMPION)
+		.team(HELPER, TeamID(0))
+		.team(CHAMPION, TeamID(0))
+		.town({5, 5, 0}, FactionID::CASTLE, HELPER)
+		.town({30, 5, 0}, FactionID::CASTLE, CHAMPION)
+		.town({30, 30, 0}, FactionID::CASTLE, CHAMPION)
+		.hero({5, 12, 0}, HeroTypeID(0), HELPER)
+		.pandora({12, 12, 0})
+		.pandora({24, 12, 0})
+		.resource({26, 12, 0}, GameResID::GOLD);
+	startWithMap(std::move(builder));
+	revealMap(HELPER);
+	client = std::make_unique<GameHandlerTestClient>(gameState(), HELPER);
+	callback = makeCallback(HELPER, client.get());
+	gateway = makeGateway(callback);
+	const auto * hero = findHeroByOwner(HELPER);
+
+	const auto objectAt = [&](const int3 & tile)
+	{
+		return callback->getVisitableObjs(tile).front();
+	};
+
+	EXPECT_TRUE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, objectAt({12, 12, 0})));
+	EXPECT_FALSE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, objectAt({24, 12, 0})));
+	EXPECT_TRUE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, objectAt({26, 12, 0}))) << "resources are not left behind";
+	EXPECT_FALSE(NK2AI::TeamChampion::leftForChampion(*makeCallback(CHAMPION, client.get()), CHAMPION, *objectAt({24, 12, 0})));
 }
 
 TEST_F(Nullkiller2_Engine_TeamChampion, aHumanAllyHasNoChampionWhileTheAiPlaysForThem)

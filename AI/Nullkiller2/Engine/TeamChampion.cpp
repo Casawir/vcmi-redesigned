@@ -114,6 +114,40 @@ void TeamChampion::sendSpareResources(Nullkiller & ai)
 	ai.cc->trade((*market)->id, EMarketMode::RESOURCE_PLAYER, resources, receivers, amounts);
 }
 
+bool TeamChampion::leftForChampion(const CCallback & cc, PlayerColor player, const CGObjectInstance & object)
+{
+	// objects whose experience or skills go to whoever takes them first; creature banks are not listed,
+	// as helpers collect artifacts and resources there
+	if(object.ID != Obj::TREASURE_CHEST && object.ID != Obj::SCHOLAR && object.ID != Obj::PANDORAS_BOX)
+		return false;
+
+	const auto champion = receiverFor(cc, player);
+
+	if(!champion)
+		return false;
+
+	const int3 position = object.visitablePos();
+	const auto distance = [&position](const CGObjectInstance * place) -> uint32_t
+	{
+		const int3 from = place->visitablePos();
+		return from.z == position.z ? from.dist2dSQ(position) : std::numeric_limits<uint32_t>::max();
+	};
+
+	auto championDistance = std::numeric_limits<uint32_t>::max();
+	auto ownDistance = std::numeric_limits<uint32_t>::max();
+
+	for(const auto * town : cc.getPlayerState(*champion)->getTowns())
+		vstd::amin(championDistance, distance(town));
+
+	if(const auto * hero = heroToFeed(cc, player))
+		vstd::amin(championDistance, distance(hero));
+
+	for(const auto * town : cc.getPlayerState(player)->getTowns())
+		vstd::amin(ownDistance, distance(town));
+
+	return championDistance < ownDistance;
+}
+
 const CGHeroInstance * TeamChampion::heroToFeed(const CCallback & cc, PlayerColor player)
 {
 	const auto champion = receiverFor(cc, player);
