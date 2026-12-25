@@ -271,6 +271,96 @@ TEST_F(BattleEvaluatorTest, TwoHexUnitCountsTheEnemiesThatReachItsRearHex)
 	EXPECT_EQ(evaluator.selectStackAction(cavaliers).actionType, BattleActionID::WAIT);
 }
 
+/// gremlins of the attacker facing distant defenders, evaluated by the attacker's BattleAI
+class BattleEvaluatorNeutralsTest : public BattleEvaluatorTest
+{
+public:
+	BattleEvaluator makeEvaluator(const std::string & enemy, PlayerColor enemyColor)
+	{
+		battle()->getSide(BattleSide::DEFENDER).color = enemyColor;
+		gremlins = addStack(BattleSide::ATTACKER, creatureByName("core:gremlin"), BattleHex(5, 5), 100);
+		enemies = addStack(BattleSide::DEFENDER, creatureByName(enemy), BattleHex(15, 5), 5);
+		battle()->activeStack = gremlins->unitId();
+
+		callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+		damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+
+		return BattleEvaluator(gameHandler, callback, hypotheticalBattle, damageCache, gremlins,
+			attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+	}
+
+	BattleHex targetOf(const BattleAction & move)
+	{
+		return move.getTarget(callback->getBattle(BattleID(0)).get()).at(0).hexValue;
+	}
+
+	/// where stopShortOfNeutrals sends a walk to the destination
+	BattleHex walkTarget(const std::string & enemy, PlayerColor enemyColor)
+	{
+		auto evaluator = makeEvaluator(enemy, enemyColor);
+		return targetOf(evaluator.stopShortOfNeutrals(gremlins, BattleAction::makeMove(gremlins, destination)));
+	}
+
+	void expectOutOfEnemyReach(const BattleHex & position)
+	{
+		const auto reach = callback->getBattle(BattleID(0))->battleGetAvailableHexes(enemies, false);
+
+		for(const auto & hex : gremlins->getSurroundingHexes(position))
+			EXPECT_FALSE(reach.contains(hex));
+	}
+
+	const BattleHex destination{9, 5};
+	CStack * gremlins = nullptr;
+	CStack * enemies = nullptr;
+};
+
+TEST_F(BattleEvaluatorNeutralsTest, StopsShortOfNeutralsThatHaveToWalk)
+{
+	// minotaurs walk 6 hexes, so from column 15 they reach the hexes next to the destination
+	const auto target = walkTarget("core:minotaur", PlayerColor::NEUTRAL);
+
+	EXPECT_GT(target.getX(), 5);
+	expectOutOfEnemyReach(target);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, WaitedUnitApproachesNeutralsOnlyUpToTheirReach)
+{
+	auto evaluator = makeEvaluator("core:minotaur", PlayerColor::NEUTRAL);
+	ASSERT_TRUE(act(BattleAction::makeWait(gremlins)));
+	battle()->activeStack = gremlins->unitId();
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	const auto action = evaluator.selectStackAction(gremlins);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MOVE);
+	expectOutOfEnemyReach(targetOf(action));
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, WalksUpToNeutralShooters)
+{
+	EXPECT_EQ(walkTarget("core:orc", PlayerColor::NEUTRAL), destination);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, WalksUpToAPlayer)
+{
+	EXPECT_EQ(walkTarget("core:minotaur", PlayerColor(1)), destination);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, KeepsTheWalkWithFireOnTheField)
+{
+	auto fire = std::make_shared<SpellCreatedObstacle>();
+	fire->pos = BattleHex(2, 1);
+	fire->customSize.insert(fire->pos);
+	fire->passable = true;
+	fire->turnsRemaining = 2;
+	fire->casterSide = BattleSide::ATTACKER;
+	fire->trigger = SpellID(SpellID::decode("core:fireWallTrigger"));
+	battle()->obstacles.push_back(fire);
+
+	EXPECT_EQ(walkTarget("core:minotaur", PlayerColor::NEUTRAL), destination);
+}
+
 TEST_F(BattleEvaluatorTest, AttacksSuitableTargetOnWayToMovementWaypoint)
 {
 	auto * elf = addStack(BattleSide::ATTACKER, creatureByName("core:woodElf"), BattleHex(1, 8), 30);

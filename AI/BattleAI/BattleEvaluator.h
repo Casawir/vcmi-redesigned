@@ -54,6 +54,8 @@ public:
 		const BattleHexArray & finalDestinationHexes);
 	/// Replaces a move that provokes free strikes with an attack that provokes none and costs less than them
 	BattleAction strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move);
+	/// Shortens a walk that ends within reach of neutrals without shooters, so that they come into reach first
+	BattleAction stopShortOfNeutrals(const CStack * stack, const BattleAction & move) const;
 	std::vector<BattleHex> getBrokenWallMoatHexes() const;
 	bool hasWorkingTowers() const;
 	/// Whether this AI fights for a human player (quick combat, auto-fight), which gets fewer tactics

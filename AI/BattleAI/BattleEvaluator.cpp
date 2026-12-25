@@ -446,7 +446,7 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 
 			const auto primaryTargetHexes = moveTarget.cachedAttack->attack.defender->getAttackableHexes(stack);
 
-			return strikeInsteadOfBeingStruck(stack, goTowardsNearest(stack, moveTarget.positions, *targets, primaryTargetHexes));
+			return stopShortOfNeutrals(stack, strikeInsteadOfBeingStruck(stack, goTowardsNearest(stack, moveTarget.positions, *targets, primaryTargetHexes)));
 		}
 		else
 		{
@@ -561,6 +561,51 @@ BattleAction BattleEvaluator::strikeInsteadOfBeingStruck(const CStack * stack, c
 
 	activeActionMade = true;
 	return BattleActionType::makeAutomaticAttack(*battle, *stack, attack->attack.defender->getPosition(), attack->from);
+}
+
+BattleAction BattleEvaluator::stopShortOfNeutrals(const CStack * stack, const BattleAction & move) const
+{
+	const auto battle = cb->getBattle(battleID);
+
+	// quick combat of a human player gets fewer tactics, and only neutrals are certain to come closer
+	if(move.actionType != BattleActionID::MOVE || fightsForHuman() || stack->unitSide() != BattleSide::ATTACKER || stack->canShoot()
+		|| battle->sideToPlayer(BattleSide::DEFENDER) != PlayerColor::NEUTRAL || battle->battleGetFortifications().wallsHealth > 0)
+		return move;
+
+	// the shorter walk could end in a fire wall or another obstacle that the original walk avoids
+	if(std::ranges::any_of(hb->battleGetAllObstacles(), [](const auto & obstacle) { return obstacle->triggersEffects(); }))
+		return move;
+
+	const auto owner = battle->battleGetOwner(stack);
+	const auto enemies = battle->battleGetStacksIf([&](const CStack * unit)
+		{
+			return unit->alive() && battle->battleGetOwner(unit) != owner;
+		});
+
+	// shooters keep shooting, so waiting for them gains nothing
+	if(std::ranges::any_of(enemies, [](const CStack * unit) { return unit->canShoot(); }))
+		return move;
+
+	BattleHexArray enemyReach;
+	for(const auto * enemy : enemies)
+		if(enemy->canMove())
+			enemyReach.insert(battle->battleGetAvailableHexes(enemy, false));
+
+	const auto isReached = [&](const BattleHex & position)
+	{
+		return std::ranges::any_of(stack->getSurroundingHexes(position), [&](const BattleHex & hex) { return enemyReach.contains(hex); });
+	};
+	const auto destination = move.getTarget(battle.get()).at(0).hexValue;
+
+	if(!isReached(destination) || isReached(stack->getPosition()))
+		return move;
+
+	auto best = stack->getPosition();
+	for(const auto & hex : battle->battleGetAvailableHexes(stack, false))
+		if(BattleHex::getDistance(hex, destination) < BattleHex::getDistance(best, destination) && !isReached(hex))
+			best = hex;
+
+	return best == stack->getPosition() ? BattleAction::makeDefend(stack) : BattleAction::makeMove(stack, best);
 }
 
 BattleAction BattleEvaluator::goTowardsNearest(
