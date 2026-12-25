@@ -86,7 +86,6 @@ private:
 	CanvasPtr createQuestWindow() const;
 	AnimationLayoutMap createHeroStrikeDust();
 	CanvasPtr createHeroOrderFinishOffIcon() const;
-	CanvasPtr createHeroOrderCounterspellIcon() const;
 	CanvasPtr createHeroOrderImbueArrowsIcon() const;
 	AnimationLayoutMap createGSPButtonClear();
 	AnimationLayoutMap createGSPButton2Arrow();

@@ -450,7 +450,12 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 
 	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile, opacity, countered = sc->countered](){
 		if(countered)
+		{
 			ENGINE->sound().playSound(AudioPath::builtin("ANTIMAGK"));
+			// a spell without a target hex has no place for the picture
+			if(targetedTile.isValid())
+				displaySpellEffect(SpellID(SpellID::ANTI_MAGIC).toSpell(), targetedTile);
+		}
 		else
 			displaySpellHit(spell, targetedTile, opacity);
 	});
@@ -462,9 +467,11 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 		const CStack * target = getBattle()->battleGetStackByPos(targetedTile, true);
 		assert(hero && target);
 		const Point strikePoint = stacksController->getStrikePoint(target);
-		// the hex of the unit and not the chosen one, which may be the rear hex of a two-hex creature
-		addToAnimationStage(EAnimationEvents::HIT, [this, sword = hero->strikeSword(), unitHex = target->getPosition(), strikePoint](){
-			stacksController->addNewAnim(new EffectAnimation(*this, AnimationPath::builtin("heroStrikeDust"), unitHex, EffectAnimation::FORCE_ON_TOP));
+		addToAnimationStage(EAnimationEvents::HIT, [this, sword = hero->strikeSword(), strikePoint](){
+			projectilesController->removeFallingSwords();
+			// the cloud of the dust, 38 pixels below the middle of its frames, bursts around the point of the sword
+			const Point dustPosition = strikePoint + Point(ProjectileFallingSword::POINT_OFFSET, -2) - Point(130, 130 + 38);
+			stacksController->addNewAnim(new EffectAnimation(*this, AnimationPath::builtin("heroStrikeDust"), dustPosition, EffectAnimation::FORCE_ON_TOP));
 
 			const auto picture = ENGINE->renderHandler().loadImage(ImagePath::builtin(sword), EImageBlitMode::COLORKEY);
 			const Point point(picture->width() / 2, picture->height() - ProjectileFallingSword::POINT_MARGIN);

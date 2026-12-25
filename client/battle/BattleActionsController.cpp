@@ -56,6 +56,18 @@ static Cursor::Tint cursorTint(const ActionPreview & preview)
 	return bonus.flankingPercent != 0 ? Cursor::Tint::FLANKING : Cursor::Tint::NONE;
 }
 
+static std::string makeCursorNote(const ActionPreview & preview)
+{
+	std::string note = preview.opportunityAttack ? "!" : "";
+	if(const int percent = preview.positionBonus.totalPercent(); percent != 0)
+	{
+		if(!note.empty())
+			note += " ";
+		note += (percent > 0 ? "+" : "") + std::to_string(percent) + "%";
+	}
+	return note;
+}
+
 BattleActionsController::BattleActionsController(BattleInterface & owner):
 	owner(owner)
 {
@@ -288,6 +300,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 	{
 		currentConsoleMsg = LIBRARY->generaltexth->translate("vcmi.battleWindow.pressKeyToSkipIntro");
 		ENGINE->statusbar()->write(currentConsoleMsg);
+		cursorNote.clear();
 		return;
 	}
 
@@ -300,6 +313,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 			ENGINE->statusbar()->clearIfMatching(currentConsoleMsg);
 
 		currentConsoleMsg.clear();
+		cursorNote.clear();
 		ENGINE->cursor().set(Cursor::Combat::BLOCKED);
 		return;
 	}
@@ -315,6 +329,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 	}
 
 	ENGINE->cursor().set(preview.cursor, cursorTint(preview));
+	cursorNote = makeCursorNote(preview);
 	const std::string newConsoleMsg = preview.statusText.toString(&GAME->translator());
 
 	if (!currentConsoleMsg.empty())
@@ -340,6 +355,7 @@ void BattleActionsController::onHexRightHovered(const BattleHex & hoveredHex)
 void BattleActionsController::onHoverEnded()
 {
 	ENGINE->cursor().set(Cursor::Combat::POINTER);
+	cursorNote.clear();
 
 	if (!currentConsoleMsg.empty())
 		ENGINE->statusbar()->clearIfMatching(currentConsoleMsg);

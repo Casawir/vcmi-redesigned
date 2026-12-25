@@ -86,15 +86,15 @@ void ProjectileFallingSword::show(Canvas & canvas)
 	static constexpr float FALL_HEIGHT = 450; // starts above the top of the battlefield
 	static constexpr float LEAN = 0.21f; // tangent of the slant of the sword picture
 
-	const float fallen = std::min(progress, 1.0f);
-	const int height = static_cast<int>((1 - fallen * fallen) * FALL_HEIGHT);
+	const int height = static_cast<int>((1 - progress * progress) * FALL_HEIGHT);
 
 	canvas.draw(sword, dest - Point(sword->width() / 2 - static_cast<int>(height * LEAN), sword->height() - POINT_MARGIN + height));
 }
 
 void ProjectileFallingSword::tick(uint32_t msPassed)
 {
-	progress += speed * msPassed / 1000.f;
+	// stops on the ground instead of passing 1, where the controller would remove it
+	progress = std::min(progress + speed * msPassed / 1000.f, 1.0f);
 }
 
 void ProjectileCatapult::tick(uint32_t msPassed)
@@ -284,7 +284,8 @@ bool BattleProjectileController::hasActiveProjectile(const CStack * stack, bool 
 
 	for(auto const & instance : projectiles)
 	{
-		if(instance->shooterID == stackID && (instance->playing || !emittedOnly))
+		// a landed sword is still drawn, but nothing waits for it any longer
+		if(instance->shooterID == stackID && instance->progress < 1.0f && (instance->playing || !emittedOnly))
 		{
 			return true;
 		}
@@ -346,6 +347,13 @@ void BattleProjectileController::createFallingSword(Point dest, const std::strin
 	sword->playing = false;
 
 	projectiles.push_back(sword);
+}
+
+void BattleProjectileController::removeFallingSwords()
+{
+	vstd::erase_if(projectiles, [](const std::shared_ptr<ProjectileBase> & projectile){
+		return dynamic_cast<const ProjectileFallingSword *>(projectile.get()) != nullptr;
+	});
 }
 
 void BattleProjectileController::createCatapultProjectile(const CStack * shooter, Point from, Point dest)

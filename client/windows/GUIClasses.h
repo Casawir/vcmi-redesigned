@@ -157,7 +157,8 @@ class CLevelWindow : public CWindowObject
 	std::shared_ptr<CComponentBox> primaryBox; ///< primary skills to select, if the player picks it
 	std::vector<std::shared_ptr<CPicture>> primaryFrames;
 	std::vector<std::shared_ptr<CSelectableComponent>> skillGrid; ///< replaces the box when more skills are offered than it shows
-	std::shared_ptr<CLabel> skillName; ///< of the skill selected in the grid
+	std::shared_ptr<CLabel> skillName; ///< of the skill under the cursor or else selected in the grid
+	std::vector<std::string> skillNames; ///< of the icons of the grid, in their order
 	bool startingSkill = false; ///< a starting skill is asked for and no level was gained
 	int gridSelection = -1;
 	QuestionID questionID;

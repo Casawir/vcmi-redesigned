@@ -511,6 +511,7 @@
 	"vcmi.alliance.status.offered": "your offer is waiting",
 	"vcmi.alliance.status.offers": "offers you an alliance",
 	"vcmi.alliance.computer": "computer",
+	"vcmi.alliance.noDealWithComputer": "No deals with a computer player",
 	"vcmi.alliance.button.offer": "Offer alliance",
 	"vcmi.alliance.button.accept": "Accept alliance",
 	"vcmi.alliance.button.leave": "Break alliance",
@@ -1443,6 +1444,7 @@
 	"spell.core.imbueArrows.description.advanced": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
 	"spell.core.imbueArrows.description.expert": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
 	"vcmi.battleWindow.heroOrders.zeal": "Zeal",
+	"vcmi.battleWindow.heroOrders.target": "%s\n%s",
 	"vcmi.battleWindow.heroOrders.imbue.choose": "Choose the spell for the arrows",
 	"vcmi.battleWindow.heroOrders.imbue.loaded": "The arrows carry: %s",
 	"vcmi.battleWindow.heroOrders.imbue.item": "%s (mana: %d)"

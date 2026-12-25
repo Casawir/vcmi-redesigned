@@ -17,6 +17,7 @@
 #include "../gui/WindowHandler.h"
 #include "../render/Colors.h"
 #include "../widgets/Buttons.h"
+#include "../widgets/GraphicalPrimitiveCanvas.h"
 #include "../widgets/Images.h"
 #include "../widgets/TextControls.h"
 
@@ -31,7 +32,7 @@ namespace
 
 constexpr int WIDTH = 560;
 constexpr int ROWS_TOP = 52;
-constexpr int ROW_HEIGHT = 66;
+constexpr int ROW_HEIGHT = 74;
 constexpr int FOOTER_HEIGHT = 52;
 
 std::vector<PlayerColor> otherPlayersInGame()
@@ -111,9 +112,14 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 		statusColor = Colors::YELLOW;
 	}
 
-	items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), other.getNum(), 0, 16, top));
-	items.push_back(std::make_shared<CLabel>(86, top + 20, FONT_MEDIUM, ETextAlignment::CENTERLEFT, Colors::WHITE, name, 250));
-	items.push_back(std::make_shared<CLabel>(86, top + 44, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate(status), 250));
+	// created first, to lie below the row
+	items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(16, top - 3, WIDTH - 32, 70), ColorRGBA(0, 0, 0, 70), ColorRGBA(128, 100, 60)));
+	items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), other.getNum(), 0, 20, top));
+	items.push_back(std::make_shared<CLabel>(90, top + 20, FONT_MEDIUM, ETextAlignment::CENTERLEFT, Colors::WHITE, name, 250));
+	items.push_back(std::make_shared<CLabel>(90, top + 44, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate(status), 250));
+	if(!human)
+		items.push_back(std::make_shared<CLabel>(WIDTH - 28, top + 32, FONT_SMALL, ETextAlignment::CENTERRIGHT, ColorRGBA(170, 160, 140),
+			LIBRARY->generaltexth->translate("vcmi.alliance.noDealWithComputer")));
 
 	if(!human || offeredByUs || hasComputerInTeam(player) || (!ally && hasComputerInTeam(other)))
 		return;

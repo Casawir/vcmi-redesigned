@@ -402,6 +402,14 @@ void CSelectableComponent::clickDouble(const Point & cursorPosition)
 	}
 }
 
+void CSelectableComponent::hover(bool on)
+{
+	if(!onHover)
+		return;
+	onHover(on);
+	redraw();
+}
+
 void CSelectableComponent::init()
 {
 	selected = false;
@@ -411,7 +419,7 @@ CSelectableComponent::CSelectableComponent(const Component &c, std::function<voi
 	CComponent(c, imageSize),onSelect(OnSelect)
 {
 	setRedrawParent(true);
-	addUsedEvents(LCLICK | DOUBLECLICK | KEYBOARD);
+	addUsedEvents(LCLICK | DOUBLECLICK | KEYBOARD | HOVER);
 	init();
 }
 
@@ -419,7 +427,7 @@ CSelectableComponent::CSelectableComponent(ComponentType Type, ComponentSubType 
 	CComponent(Type,Sub,Val, imageSize),onSelect(OnSelect)
 {
 	setRedrawParent(true);
-	addUsedEvents(LCLICK | DOUBLECLICK | KEYBOARD);
+	addUsedEvents(LCLICK | DOUBLECLICK | KEYBOARD | HOVER);
 	init();
 }
 
@@ -438,6 +446,10 @@ void CSelectableComponent::showAll(Canvas & to)
 	if(selected)
 	{
 		to.drawBorder(Rect::createAround(image->pos, 1), Colors::BRIGHT_YELLOW);
+	}
+	else if(onHover && isHovered())
+	{
+		to.drawBorder(Rect::createAround(image->pos, 1), Colors::METALLIC_GOLD);
 	}
 }
 

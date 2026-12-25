@@ -36,7 +36,7 @@ static constexpr int CELL_HEIGHT = 72;
 static constexpr int ICON_SIZE = 44;
 static constexpr int MARGIN = 14;
 static constexpr int GRID_TOP = 56;
-static constexpr int DESCRIPTION_HEIGHT = 156;
+static constexpr int DESCRIPTION_HEIGHT = 112;
 static constexpr int FOOTER_HEIGHT = 50;
 
 CSpecializationWindow::CSpecializationWindow(const CGHeroInstance * hero)
@@ -78,11 +78,23 @@ CSpecializationWindow::CSpecializationWindow(CPlayerInterface * owner, const CGH
 		addEntry(ids[i], Rect(MARGIN + static_cast<int>(i) % columns * CELL_WIDTH, GRID_TOP + static_cast<int>(i) / columns * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT));
 
 	items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(MARGIN, gridBottom, width - 2 * MARGIN, DESCRIPTION_HEIGHT - 8), ColorRGBA(0, 0, 0, 90), Colors::METALLIC_GOLD));
+	// the picture of the clicked specialization stands left of its description
+	descriptionIconPosition = Point(MARGIN + 10, gridBottom + (DESCRIPTION_HEIGHT - 8 - ICON_SIZE) / 2);
 	description = std::make_shared<CTextBox>(LIBRARY->generaltexth->translate("vcmi.specialization.hint"),
-		Rect(MARGIN + 8, gridBottom + 4, width - 2 * MARGIN - 16, DESCRIPTION_HEIGHT - 16), 0, FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE);
+		Rect(MARGIN + ICON_SIZE + 18, gridBottom + 4, width - 2 * MARGIN - ICON_SIZE - 26, DESCRIPTION_HEIGHT - 16), 0, FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE);
 
 	ok = std::make_shared<CButton>(Point(width / 2 - 32, pos.h - 42), AnimationPath::builtin("IOKAY"), CButton::tooltip(), [this](){ submit(); }, EShortcut::GLOBAL_ACCEPT);
 	ok->block(owner != nullptr);
+}
+
+std::shared_ptr<CIntObject> CSpecializationWindow::makePicture(const std::string & id, const Point & position) const
+{
+	const HeroSpecialization specialization(id, hero->cb->getSettings());
+	if(const auto source = specialization.copiedHeroType())
+		return std::make_shared<CAnimImage>(AnimationPath::builtin("UN44"), source->toHeroType()->imageIndex, 0, position.x, position.y);
+	if(!specialization.getImage().empty())
+		return std::make_shared<CPicture>(ImagePath::builtin(specialization.getImage()), position.x, position.y);
+	return nullptr;
 }
 
 std::string CSpecializationWindow::descriptionOf(const std::string & id) const
@@ -111,10 +123,8 @@ void CSpecializationWindow::addEntry(const std::string & id, const Rect & cell)
 	// without a question, what the hero can still gain later is shown as bright as the rest
 	const bool dimmed = !taken && (owner ? !offered : !specialization.isAvailableTo(*hero));
 
-	if(const auto source = specialization.copiedHeroType())
-		items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("UN44"), source->toHeroType()->imageIndex, 0, icon.x, icon.y));
-	else if(!specialization.getImage().empty())
-		items.push_back(std::make_shared<CPicture>(ImagePath::builtin(specialization.getImage()), icon.x, icon.y));
+	if(auto picture = makePicture(id, icon))
+		items.push_back(picture);
 
 	if(dimmed)
 		items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(icon, Point(ICON_SIZE, ICON_SIZE)), ColorRGBA(0, 0, 0, 160)));
@@ -126,12 +136,14 @@ void CSpecializationWindow::addEntry(const std::string & id, const Rect & cell)
 
 	const auto onClick = [this, id, offered, icon]()
 	{
+		OBJECT_CONSTRUCTION;
 		description->setText(descriptionOf(id));
+		descriptionIcon = makePicture(id, descriptionIconPosition);
+		redraw();
 		if(!offered)
 			return;
 
 		selected = static_cast<int>(vstd::find_pos(options, id));
-		OBJECT_CONSTRUCTION;
 		selectionFrame = std::make_shared<TransparentFilledRectangle>(
 			Rect(icon - Point(3, 3), Point(ICON_SIZE + 6, ICON_SIZE + 6)), ColorRGBA(0, 0, 0, 0), Colors::BRIGHT_YELLOW, 3);
 		ok->block(false);

@@ -42,6 +42,27 @@ static constexpr int STEP = ICON + 4;
 static constexpr int ZEAL_WIDTH = 60;
 static constexpr int ZEAL_HEIGHT = 44;
 
+/// Edge around a button icon: raised for an order that can be given, sunk for one that can not
+static std::shared_ptr<GraphicalPrimitiveCanvas> makeBevel(const Rect & area, bool raised)
+{
+	const ColorRGBA light = raised ? ColorRGBA(172, 140, 92) : ColorRGBA(110, 84, 52);
+	const ColorRGBA dark(24, 12, 5);
+	const Rect outer = area.resize(1);
+	auto bevel = std::make_shared<GraphicalPrimitiveCanvas>(outer);
+	for(int i = 0; i < 2; ++i)
+	{
+		const Point topLeft(i, i);
+		const Point bottomRight(outer.w - 1 - i, outer.h - 1 - i);
+		const Point topRight(bottomRight.x, topLeft.y);
+		const Point bottomLeft(topLeft.x, bottomRight.y);
+		bevel->addLine(topLeft, topRight, raised ? light : dark);
+		bevel->addLine(topLeft, bottomLeft, raised ? light : dark);
+		bevel->addLine(topRight, bottomRight, raised ? dark : light);
+		bevel->addLine(bottomLeft, bottomRight, raised ? dark : light);
+	}
+	return bevel;
+}
+
 /// Window that lists the spells the arrows can carry. The chosen one is sent as the order of the hero
 static void chooseArrowSpell(BattleInterface & owner, SpellID order, const CGHeroInstance * hero)
 {
@@ -101,7 +122,8 @@ void HeroOrdersPanel::create(bool column)
 	builtAsColumn = column;
 	buttons.clear();
 	hovers.clear();
-	shades.clear();
+	bevels.clear();
+	costBoxes.clear();
 	icons.clear();
 	labels.clear();
 	frame.reset();
@@ -139,13 +161,23 @@ void HeroOrdersPanel::create(bool column)
 			? Rect((COLUMN_WIDTH - ICON) / 2, ZEAL_HEIGHT + i * STEP, ICON, ICON)
 			: Rect(ZEAL_WIDTH + i * STEP, 2, ICON, ICON);
 
-		icons.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("spellint"), id.num + 1, 0, area.x, area.y));
+		const bool ready = spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spellint"), id.num + 1, 0, EImageBlitMode::COLORKEY);
+		if(!ready)
+		{
+			image->setColorMultiplier(ColorRGBA(110, 110, 110));
+			image->setAlpha(190);
+		}
+		icons.push_back(std::make_shared<CPicture>(image, area.topLeft()));
+		bevels.push_back(makeBevel(area, ready));
 
 		if(spell->getCost(0) > 0)
-			labels.push_back(std::make_shared<CLabel>(area.x + ICON - 2, area.y + ICON - 2, FONT_SMALL, ETextAlignment::BOTTOMRIGHT, Colors::WHITE, std::to_string(spell->getCost(0))));
-
-		if(!spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero))
-			shades.push_back(std::make_shared<TransparentFilledRectangle>(area, ColorRGBA(0, 0, 0, 160)));
+		{
+			const Rect box(area.x + ICON - 13, area.y + ICON - 14, 13, 14);
+			costBoxes.push_back(std::make_shared<TransparentFilledRectangle>(box, ColorRGBA(16, 8, 3), ColorRGBA(140, 112, 66)));
+			labels.push_back(std::make_shared<CLabel>(box.center().x, box.center().y, FONT_SMALL, ETextAlignment::CENTER,
+				ready ? Colors::WHITE : ColorRGBA(130, 120, 105), std::to_string(spell->getCost(0))));
+		}
 
 		const bool imbues = spell->getHeroOrder()->imbueArrows;
 		auto hover = std::make_shared<CHoverableArea>();

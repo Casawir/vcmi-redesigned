@@ -1147,6 +1147,27 @@ void BattleFieldController::tick(uint32_t msPassed)
 	owner.projectilesController->tick(msPassed);
 }
 
+void BattleFieldController::showCursorNote(Canvas & canvas) const
+{
+	const std::string & note = owner.actionsController->getCursorNote();
+	if(note.empty() || !isActive())
+		return;
+
+	const auto font = ENGINE->renderHandler().loadFont(FONT_BIG);
+	const int width = static_cast<int>(font->getStringWidth(note));
+	const int height = static_cast<int>(font->getLineHeight());
+	const Point cursor = ENGINE->getCursorPosition();
+	// the drawing is clipped to the battlefield, so near its edges the note moves above or left of the cursor
+	Point position = cursor + Point(10, 20);
+	if(position.y + height >= pos.y + pos.h)
+		position.y = cursor.y - height - 4;
+	if(position.x + width >= pos.x + pos.w)
+		position.x = cursor.x - width - 4;
+	for(const Point outline : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1), Point(1, 1)})
+		canvas.drawText(position + outline, FONT_BIG, Colors::BLACK, ETextAlignment::TOPLEFT, note);
+	canvas.drawText(position, FONT_BIG, ColorRGBA(255, 232, 140), ETextAlignment::TOPLEFT, note);
+}
+
 void BattleFieldController::showControllerPrompts(Canvas & canvas)
 {
 	if(!isActive() || ENGINE->input().getCurrentInputMode() != InputMode::CONTROLLER)
@@ -1273,6 +1294,7 @@ void BattleFieldController::show(Canvas & to)
 		if (isActive() && (isGesturing() || (usesNativeController() && owner.stacksController->getActiveStack())) && getHoveredHex() != BattleHex::INVALID)
 			layer.draw(ENGINE->cursor().getCurrentImage(), hexPositionAbsolute(getHoveredHex()).center() - ENGINE->cursor().getPivotOffset());
 
+		showCursorNote(layer);
 		showControllerPrompts(layer);
 		return;
 	}
@@ -1283,6 +1305,7 @@ void BattleFieldController::show(Canvas & to)
 
 	if (isActive() && (isGesturing() || (usesNativeController() && owner.stacksController->getActiveStack())) && getHoveredHex() != BattleHex::INVALID)
 		to.draw(ENGINE->cursor().getCurrentImage(), hexPositionAbsolute(getHoveredHex()).center() - ENGINE->cursor().getPivotOffset());
+	showCursorNote(to);
 	showControllerPrompts(to);
 }
 

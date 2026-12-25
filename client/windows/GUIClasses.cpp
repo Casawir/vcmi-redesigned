@@ -590,6 +590,14 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 		// the number keys pick the secondary skill only, one key press must not change both choices
 		for(auto & comp : comps)
 			comp->assignedKey = EShortcut::NONE;
+
+		// the filled area covers a line of the window picture and reaches below the top of the skill name,
+		// so the name is moved in front of it
+		if(!skillGrid.empty())
+		{
+			removeChild(skillName.get());
+			addChild(skillName.get());
+		}
 		return;
 	}
 
@@ -618,6 +626,7 @@ void CLevelWindow::createSkillBox()
 	box.reset();
 	skillIcon.reset();
 	skillGrid.clear();
+	skillNames.clear();
 	skillName.reset();
 	gridSelection = -1;
 
@@ -647,14 +656,14 @@ void CLevelWindow::createSkillGrid()
 	OBJECT_CONSTRUCTION;
 
 	constexpr int iconSize = 32;
-	constexpr int top = 280;
+	constexpr int top = 275;
 	constexpr int rowStep = 33;
 	// four rows fit above the OK button, a longer list gets more columns, closer together
 	const int columns = std::max<int>(10, (sortedSkills.size() + 3) / 4);
 	const int columnStep = std::min(35, (pos.w - 40 - iconSize) / (columns - 1));
 
 	// with no primary skill to show, the name goes into the caption bar of the window picture
-	const int nameHeight = startingSkill ? 253 : 272;
+	const int nameHeight = startingSkill ? 253 : 266;
 	skillName = std::make_shared<CLabel>(192, nameHeight, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.levelUp.chooseSkill"));
 
 	for(int i = 0; i < static_cast<int>(sortedSkills.size()); ++i)
@@ -676,6 +685,13 @@ void CLevelWindow::createSkillGrid()
 		// the number keys can not reach a list of this size
 		comp->assignedKey = EShortcut::NONE;
 		const int level = hero->getSecSkillLevel(skill) + 1;
+		// the yellow line names the skill under the cursor, and the picked one when the cursor is elsewhere
+		comp->onHover = [this, name](bool on)
+		{
+			const std::string picked = gridSelection >= 0 ? skillNames[gridSelection] : LIBRARY->generaltexth->translate("vcmi.levelUp.chooseSkill");
+			skillName->setText(on ? name : picked);
+		};
+		skillNames.push_back(name);
 		comp->onSelect = [this, i, name, skill, level]()
 		{
 			OBJECT_CONSTRUCTION;

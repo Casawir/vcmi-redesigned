@@ -47,6 +47,7 @@ class BattleActionsController
 
 	/// cached message that was set by this class in status bar
 	std::string currentConsoleMsg;
+	std::string cursorNote; ///< drawn beside the cursor: the bonus of the hovered attack, "!" for a free strike it gives
 
 	/// Spell that the active unit rolled for its turn out of its weighted SPELLCASTER bonuses, if any
 	SpellID rolledCreatureSpell = SpellID::NONE;
@@ -113,6 +114,9 @@ public:
 
 	/// called when cursor is no longer over battlefield and cursor/battle log should be reset
 	void onHoverEnded();
+	const std::string & getCursorNote() const { return cursorNote; }
+	/// for when no unit is active: no hover replaces the note until one is
+	void clearCursorNote() { cursorNote.clear(); }
 
 	/// performs action according to selected hex
 	void onHexLeftClicked(const BattleHex & clickedHex, const std::function<void(const CStack *)> & showStackInfo = {});

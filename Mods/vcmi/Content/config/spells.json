@@ -19,11 +19,11 @@
 	},
 	"core:counterspell" : {
 		"graphics" : {
-			"iconBook" : "generated/heroOrderCounterspell",
-			"iconEffect" : "generated/heroOrderCounterspell",
-			"iconImmune" : "generated/heroOrderCounterspell",
-			"iconScenarioBonus" : "generated/heroOrderCounterspell",
-			"iconScroll" : "generated/heroOrderCounterspell"
+			"iconBook" : "heroOrders/counterspell",
+			"iconEffect" : "heroOrders/counterspell",
+			"iconImmune" : "heroOrders/counterspell",
+			"iconScenarioBonus" : "heroOrders/counterspell",
+			"iconScroll" : "heroOrders/counterspell"
 		}
 	},
 	"core:orderCharge" : {

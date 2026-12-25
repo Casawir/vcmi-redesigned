@@ -53,6 +53,7 @@ class BattleStacksController
 	std::shared_ptr<IImage> amountPositive;
 	std::shared_ptr<IImage> amountEffNeutral;
 	std::shared_ptr<IImage> amountDefending;
+	std::shared_ptr<IImage> commanderStar; ///< drawn above the amount box of a commander
 
 	/// currently displayed animations <anim, initialized>
 	std::vector<BattleAnimation *> currentAnimations;

@@ -61,6 +61,7 @@ struct ProjectileFallingSword : ProjectileBase
 {
 	static constexpr int FALL_FRAMES = 4; ///< frames of a spell effect that the fall takes
 	static constexpr int POINT_MARGIN = 12; ///< rows of the sword pictures below the point of the sword
+	static constexpr int POINT_OFFSET = 9; ///< columns of the sword pictures from their middle to the point
 
 	void show(Canvas & canvas) override;
 	void tick(uint32_t msPassed) override;
@@ -143,6 +144,8 @@ public:
 	void createCatapultProjectile(const CStack * shooter, Point from, Point dest);
 	/// creates (but not emits!) a sword that falls from above, `dest` is the point on the ground where it lands
 	void createFallingSword(Point dest, const std::string & picture);
+	/// takes a falling sword off the screen once the picture of the sword left in the ground replaces it
+	void removeFallingSwords();
 
 	/// creates and immediately emits a jagged ray chaining through the given points (e.g. chain lightning)
 	void createSpellRayProjectile(const CStack * caster, const std::vector<Point> & targetPoints, const std::vector<RayColor> & rayConfig, float jaggedness, float hopDelay, int width);

@@ -31,6 +31,8 @@ class BattleFieldController : public CIntObject
 
 	ControllerPrompt::Renderer promptRenderer;
 	void showControllerPrompts(Canvas & canvas);
+	/// draws what the hovered attack gains or risks beside the cursor
+	void showCursorNote(Canvas & canvas) const;
 	bool nativeController = true;
 	bool controllerFocusInitialized = false;
 	std::array<double, 2> navigationAxis{};

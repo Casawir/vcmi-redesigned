@@ -87,6 +87,7 @@ BattleStacksController::BattleStacksController(BattleInterface & owner):
 	amountNegative   = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowNegative"), EImageBlitMode::COLORKEY);
 	amountEffNeutral = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowNeutral"), EImageBlitMode::COLORKEY);
 	amountDefending  = ENGINE->renderHandler().loadImage(ImagePath::builtin("combatUnitNumberWindowDefending"), EImageBlitMode::COLORKEY);
+	commanderStar    = ENGINE->renderHandler().loadImage(ImagePath::builtin("battle/commanderStar"), EImageBlitMode::COLORKEY);
 
 	std::vector<const CStack*> stacks = owner.getBattle()->battleGetAllStacks(true);
 	for(const CStack * s : stacks)
@@ -241,6 +242,9 @@ void BattleStacksController::setActiveStack(const CStack *stack)
 
 	activeStack = stack;
 	owner.fieldController->activeStackChanged();
+	// a hover sets no note without an active unit, so the last one would stay beside the cursor
+	if(!activeStack)
+		owner.actionsController->clearCursorNote();
 
 	if (activeStack) // update UI
 		stackAnimation[activeStack->unitId()]->setBorderColor(AnimationControls::getGoldBorder());
@@ -358,6 +362,9 @@ void BattleStacksController::showStackAmountBox(Canvas & canvas, const CStack * 
 	}
 	canvas.draw(amountBG, boxPosition);
 	canvas.drawText(textPosition, EFonts::FONT_TINY, Colors::WHITE, ETextAlignment::CENTER, TextOperations::formatMetric(displayedCount, 4));
+	// above the place of the health bar, so that the star does not move when the bar is turned off
+	if(stack->isCommander())
+		canvas.draw(commanderStar, boxPosition + Point((amountBG->width() - commanderStar->width()) / 2, -4 - commanderStar->height()));
 }
 
 void BattleStacksController::showStack(Canvas & canvas, const CStack * stack)

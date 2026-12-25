@@ -28,6 +28,8 @@ class CSpecializationWindow : public CWindowObject
 	std::vector<std::shared_ptr<CIntObject>> items;
 	std::shared_ptr<TransparentFilledRectangle> selectionFrame;
 	std::shared_ptr<CTextBox> description;
+	std::shared_ptr<CIntObject> descriptionIcon; ///< picture of the clicked specialization
+	Point descriptionIconPosition;
 	std::shared_ptr<CButton> ok;
 
 	const CGHeroInstance * hero;
@@ -38,6 +40,8 @@ class CSpecializationWindow : public CWindowObject
 
 	void addEntry(const std::string & id, const Rect & cell);
 	std::string descriptionOf(const std::string & id) const;
+	/// Null for a specialization without a picture
+	std::shared_ptr<CIntObject> makePicture(const std::string & id, const Point & position) const;
 	void submit();
 
 public:

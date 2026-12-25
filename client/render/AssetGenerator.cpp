@@ -150,7 +150,6 @@ void AssetGenerator::initialize()
 
 	animationFiles[AnimationPath::builtin("SPRITES/heroStrikeDust")] = createHeroStrikeDust();
 	imageFiles[ImagePath::builtin("generated/heroOrderFinishOff")] = [this](){ return createHeroOrderFinishOffIcon();};
-	imageFiles[ImagePath::builtin("generated/heroOrderCounterspell")] = [this](){ return createHeroOrderCounterspellIcon();};
 	imageFiles[ImagePath::builtin("generated/heroOrderImbueArrows")] = [this](){ return createHeroOrderImbueArrowsIcon();};
 
 	createPaletteShiftedSprites();
@@ -1139,7 +1138,8 @@ AssetGenerator::CanvasPtr AssetGenerator::createQuestWindow() const
 
 AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 {
-	// a swordsman stabbing down into a fallen pikeman, both from the creature frames of the game
+	// a swordsman stabbing down into a fallen pikeman, both from the creature frames of the game, with a brighter
+	// blade and blood drawn here. All positions are in pixels of the swordsman, from the top left of what is drawn
 	struct Pixels
 	{
 		Point size;
@@ -1147,9 +1147,14 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 
 		explicit Pixels(const Point & size) : size(size), data(size.x * size.y, ColorRGBA(0, 0, 0, 0)) {}
 		ColorRGBA & at(int x, int y) { return data.at(y * size.x + x); }
+		/// the color at a position that may lie outside, where it is transparent
+		ColorRGBA get(int x, int y) const
+		{
+			return x >= 0 && y >= 0 && x < size.x && y < size.y ? data.at(y * size.x + x) : ColorRGBA(0, 0, 0, 0);
+		}
 
-		/// smallest rectangle with everything that is not transparent
-		Rect used()
+		/// the smallest rectangle with everything that is not transparent, as pixels of its own
+		Pixels cut()
 		{
 			Point from = size;
 			Point to(0, 0);
@@ -1160,16 +1165,12 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 						from = Point(std::min(from.x, x), std::min(from.y, y));
 						to = Point(std::max(to.x, x + 1), std::max(to.y, y + 1));
 					}
-			return Rect(from, to - from);
-		}
 
-		/// draws `other` with its top left corner at `dest`, transparent pixels left out
-		void put(Pixels & other, const Rect & part, const Point & dest)
-		{
-			for(int y = 0; y < part.h; ++y)
-				for(int x = 0; x < part.w; ++x)
-					if(other.at(part.x + x, part.y + y).a)
-						at(dest.x + x, dest.y + y) = other.at(part.x + x, part.y + y);
+			Pixels result(to - from);
+			for(int y = 0; y < result.size.y; ++y)
+				for(int x = 0; x < result.size.x; ++x)
+					result.at(x, y) = at(from.x + x, from.y + y);
+			return result;
 		}
 	};
 
@@ -1185,33 +1186,100 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 			for(int x = 0; x < result.size.x; ++x)
 				if(const auto color = canvas.getPixel(Point(x, y)); color.a > 200)
 					result.at(x, y) = color;
-		return result;
+		return result.cut();
+	};
+
+	// brightness, contrast around the mean of the frame, saturation and gamma, to stand out at icon size
+	const auto tone = [](Pixels & picture, float brightness, float mean, float contrast, float gamma)
+	{
+		for(auto & color : picture.data)
+		{
+			if(!color.a)
+				continue;
+
+			std::array<float, 3> value = {static_cast<float>(color.r), static_cast<float>(color.g), static_cast<float>(color.b)};
+			for(auto & channel : value)
+				channel = std::clamp((channel * brightness - mean) * contrast + mean, 0.f, 255.f);
+			const float grey = .299f * value[0] + .587f * value[1] + .114f * value[2];
+			for(auto & channel : value)
+				channel = 255.f * std::pow(std::clamp(grey + (channel - grey) * 1.2f, 0.f, 255.f) / 255.f, gamma);
+			color = ColorRGBA(value[0], value[1], value[2], 255);
+		}
 	};
 
 	Pixels knight = load("CSWORD", 13, 3);
 	Pixels fallen = load("CPKMAN", 5, 4);
-	const Rect knightPart = knight.used();
-	const Rect fallenPart = fallen.used();
+	tone(knight, 1.10f, 30.f, 1.12f, .72f);
+	tone(fallen, 1.35f, 31.f, 1.15f, .85f);
+	// blue cloth of the fallen turns brown, so that it does not merge with the swordsman
+	for(auto & color : fallen.data)
+		if(color.a && color.b > color.r + 8)
+		{
+			const int value = std::max({color.r, color.g, color.b}) * 3 / 4;
+			color = ColorRGBA(value, value * 3 / 5, value * 3 / 10, 255);
+		}
 
-	Pixels scene(Point(200, 200));
-	const Point knightAt(40, 30);
-	const Point blade = knightAt + Point(knightPart.w - 8, knightPart.h - 6); // where the sword meets the ground
+	// the sword from the guard to the tip, lit from above
+	const auto blade = [](float x, float y) -> ColorRGBA
+	{
+		constexpr float guardX = 14;
+		constexpr float guardY = 44;
+		constexpr float tipX = 35;
+		constexpr float tipY = 79;
+		const float length = std::hypot(tipX - guardX, tipY - guardY);
+		const float ux = (tipX - guardX) / length;
+		const float uy = (tipY - guardY) / length;
+		const float along = (x - guardX) * ux + (y - guardY) * uy;
+		const float across = (y - guardY) * ux - (x - guardX) * uy;
+		if(along < 0 || along > length)
+			return ColorRGBA(0, 0, 0, 0);
 
-	// blood under the fallen: a few overlapping blots, x, y, radius x, radius y in a 44x16 area
-	static constexpr std::array<std::array<float, 4>, 5> blots = {{ {.45f, .55f, .30f, .34f}, {.66f, .60f, .22f, .28f}, {.30f, .62f, .18f, .22f}, {.55f, .40f, .16f, .22f}, {.88f, .50f, .05f, .09f} }};
-	for(int y = 0; y < 16; ++y)
-		for(int x = 0; x < 44; ++x)
-			for(const auto & [cx, cy, rx, ry] : blots)
-				if(std::pow((x / 44.f - cx) / rx, 2) + std::pow((y / 16.f - cy) / ry, 2) <= 1)
-					scene.at(blade.x - 22 + x, blade.y - 2 + y) = ColorRGBA(84, 8, 3, 255);
+		const float halfWidth = along < length - 5 ? 3.f - .48f * along / (length - 5) : 2.52f * (length - along) / 5;
+		if(std::abs(across) > halfWidth)
+			return ColorRGBA(0, 0, 0, 0);
+		if(std::abs(across) < .25f)
+			return ColorRGBA(190, 198, 214, 255);
+		return across > 0 ? ColorRGBA(128, 138, 160, 255) : ColorRGBA(246, 248, 252, 255);
+	};
 
-	scene.put(fallen, fallenPart, blade - Point(fallenPart.w / 2, fallenPart.h / 2));
-	scene.put(knight, knightPart, knightAt);
+	// blood under the fallen: a few overlapping blots, x, y, radius x, radius y in a 58x20 area, and a highlight
+	const auto blood = [](float x, float y) -> ColorRGBA
+	{
+		static constexpr std::array<std::array<float, 4>, 5> blots = {{ {.45f, .52f, .36f, .38f}, {.66f, .58f, .26f, .32f}, {.26f, .60f, .20f, .26f}, {.92f, .45f, .05f, .10f}, {.06f, .36f, .04f, .09f} }};
+		const float u = (x - 8) / 58;
+		const float v = (y - 73) / 20;
+		const auto inside = [u, v](float cx, float cy, float rx, float ry)
+		{
+			return std::pow((u - cx) / rx, 2) + std::pow((v - cy) / ry, 2) <= 1;
+		};
 
-	// shrink to the size of an icon, each pixel the average of the area it covers
-	const Rect part = scene.used();
-	const float scale = 43.f / std::max(part.w, part.h);
-	Pixels small(Point(std::lround(part.w * scale), std::lround(part.h * scale)));
+		if(inside(.42f, .71f, .08f, .05f))
+			return ColorRGBA(204, 52, 40, 255);
+		for(const auto & [cx, cy, rx, ry] : blots)
+			if(inside(cx, cy, rx * .8f, ry * .8f))
+				return ColorRGBA(146, 12, 7, 255);
+		for(const auto & [cx, cy, rx, ry] : blots)
+			if(inside(cx, cy, rx, ry))
+				return ColorRGBA(82, 6, 3, 255);
+		return ColorRGBA(0, 0, 0, 0);
+	};
+
+	// from the top: the sword, the swordsman, the fallen a little enlarged, the blood
+	const auto scene = [&](float x, float y)
+	{
+		if(const ColorRGBA color = blade(x, y); color.a)
+			return color;
+		if(const ColorRGBA color = knight.get(std::floor(x), std::floor(y)); color.a)
+			return color;
+		if(const ColorRGBA color = fallen.get(std::floor((x - 20) / 1.3f), std::floor((y - 59) / 1.3f)); color.a)
+			return color;
+		return blood(x, y);
+	};
+
+	// shrink the 64x91 scene to the size of an icon, each pixel the average of a grid of samples
+	constexpr int samples = 8;
+	const float scale = 43.f / 91;
+	Pixels small(Point(std::lround(64 * scale), std::lround(91 * scale)));
 	for(int y = 0; y < small.size.y; ++y)
 		for(int x = 0; x < small.size.x; ++x)
 		{
@@ -1219,10 +1287,9 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 			int g = 0;
 			int b = 0;
 			int opaque = 0;
-			int total = 0;
-			for(int sy = y * part.h / small.size.y; sy < (y + 1) * part.h / small.size.y; ++sy)
-				for(int sx = x * part.w / small.size.x; sx < (x + 1) * part.w / small.size.x; ++sx, ++total)
-					if(const auto & color = scene.at(part.x + sx, part.y + sy); color.a)
+			for(int sy = 0; sy < samples; ++sy)
+				for(int sx = 0; sx < samples; ++sx)
+					if(const ColorRGBA color = scene((x + (sx + .5f) / samples) / scale, (y + (sy + .5f) / samples) / scale); color.a)
 					{
 						r += color.r;
 						g += color.g;
@@ -1230,43 +1297,58 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 						++opaque;
 					}
 
-			if(opaque * 5 > total * 2)
-			{
-				// a little brighter and with more contrast, as the pictures of artifacts are
-				const auto brighten = [opaque](int sum){ return static_cast<uint8_t>(std::clamp(static_cast<int>((sum * 1.12f / opaque - 100) * 1.15f + 100), 0, 255)); };
-				small.at(x, y) = ColorRGBA(brighten(r), brighten(g), brighten(b), 255);
-			}
+			if(opaque * 5 > samples * samples * 2)
+				small.at(x, y) = ColorRGBA(r / opaque, g / opaque, b / opaque, 255);
+		}
+
+	// sharpened against the solid neighbours, weighted 1 2 1 / 2 4 2 / 1 2 1
+	Pixels sharp(small.size);
+	for(int y = 0; y < small.size.y; ++y)
+		for(int x = 0; x < small.size.x; ++x)
+		{
+			const ColorRGBA color = small.at(x, y);
+			if(!color.a)
+				continue;
+
+			int r = 0;
+			int g = 0;
+			int b = 0;
+			int weights = 0;
+			for(int dy = -1; dy <= 1; ++dy)
+				for(int dx = -1; dx <= 1; ++dx)
+					if(const ColorRGBA neighbour = small.get(x + dx, y + dy); neighbour.a)
+					{
+						const int weight = (2 - std::abs(dx)) * (2 - std::abs(dy));
+						r += weight * neighbour.r;
+						g += weight * neighbour.g;
+						b += weight * neighbour.b;
+						weights += weight;
+					}
+
+			const auto sharpened = [weights](int value, int sum){ return static_cast<uint8_t>(std::clamp(2 * value - sum / weights, 0, 255)); };
+			sharp.at(x, y) = ColorRGBA(sharpened(color.r, r), sharpened(color.g, g), sharpened(color.b, b), 255);
 		}
 
 	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
 	auto canvas = result->getCanvas();
-	const Point offset = (Point(44, 44) - small.size) / 2;
+	// left of the centre, as the panel draws the cost over the bottom right corner
+	const Point offset((44 - sharp.size.x) / 2 - 4, (44 - sharp.size.y) / 2);
 	for(int y = 0; y < 44; ++y)
 		for(int x = 0; x < 44; ++x)
 		{
 			const Point at = Point(x, y) - offset;
-			const auto solid = [&small](const Point & p){ return p.x >= 0 && p.y >= 0 && p.x < small.size.x && p.y < small.size.y && small.at(p.x, p.y).a; };
-			if(solid(at))
+			if(const ColorRGBA color = sharp.get(at.x, at.y); color.a)
 			{
-				canvas.drawPoint(Point(x, y), small.at(at.x, at.y));
+				canvas.drawPoint(Point(x, y), color);
 				continue;
 			}
 			// dark outline
 			for(int dy = -1; dy <= 1; ++dy)
 				for(int dx = -1; dx <= 1; ++dx)
-					if(solid(at + Point(dx, dy)))
+					if(sharp.get(at.x + dx, at.y + dy).a)
 						canvas.drawPoint(Point(x, y), ColorRGBA(20, 10, 4, 255));
 		}
 
-	return result;
-}
-
-AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderCounterspellIcon() const
-{
-	// the Orb of Inhibition, the artifact of the game that stops spells
-	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
-	const auto picture = ENGINE->renderHandler().loadImage(AnimationPath::builtin("Artifact"), 126, 0, EImageBlitMode::COLORKEY);
-	result->getCanvas().draw(picture, Point(0, 0));
 	return result;
 }
 

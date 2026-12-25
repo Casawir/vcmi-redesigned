@@ -15,8 +15,9 @@ class CFilledTexture;
 class TransparentFilledRectangle;
 class LRClickableArea;
 class CHoverableArea;
-class CAnimImage;
+class CPicture;
 class CLabel;
+class GraphicalPrimitiveCanvas;
 class BattleInterface;
 
 /// Zeal of the hero and a button for every order the hero can give
@@ -25,8 +26,9 @@ class HeroOrdersPanel : public CIntObject
 	std::shared_ptr<CFilledTexture> background;
 	std::shared_ptr<TransparentFilledRectangle> frame;
 	std::vector<std::shared_ptr<CLabel>> labels;
-	std::vector<std::shared_ptr<CAnimImage>> icons;
-	std::vector<std::shared_ptr<TransparentFilledRectangle>> shades;
+	std::vector<std::shared_ptr<CPicture>> icons;
+	std::vector<std::shared_ptr<GraphicalPrimitiveCanvas>> bevels;
+	std::vector<std::shared_ptr<TransparentFilledRectangle>> costBoxes;
 	std::vector<std::shared_ptr<CHoverableArea>> hovers;
 	std::vector<std::shared_ptr<LRClickableArea>> buttons;
 

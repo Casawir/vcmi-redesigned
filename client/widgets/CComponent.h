@@ -70,12 +70,14 @@ public:
 	bool selected; //if true, this component is selected
 	std::function<void()> onSelect; //function called on selection change
 	std::function<void()> onChoose; //function called on doubleclick
+	std::function<void(bool)> onHover; ///< the cursor entered or left, a component with it is framed while under the cursor
 
 	void showAll(Canvas & to) override;
 	void select(bool on);
 
 	void clickPressed(const Point & cursorPosition) override; //call-in
 	void clickDouble(const Point & cursorPosition) override; //call-in
+	void hover(bool on) override;
 	CSelectableComponent(ComponentType Type, ComponentSubType Sub, int Val, ESize imageSize=large, std::function<void()> OnSelect = nullptr);
 	CSelectableComponent(const Component & c, std::function<void()> OnSelect = nullptr, ESize imageSize = large);
 };
