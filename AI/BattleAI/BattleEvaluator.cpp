@@ -156,6 +156,44 @@ bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
 	return shootingSupport;
 }
 
+bool BattleEvaluator::walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack) const
+{
+	// a unit that returns after the strike ends the turn on the hex it would wait on
+	if(attack.attack.shooting || stack->hasBonusOfType(BonusType::RETURN_AFTER_STRIKE) || !enemyHasToApproach(stack))
+		return false;
+
+	const auto battle = cb->getBattle(battleID);
+	const auto owner = battle->battleGetOwner(stack);
+	const auto isEnemy = [&](const battle::Unit * unit)
+	{
+		return battle->battleGetOwner(unit) != owner;
+	};
+
+	// a unit already in melee gains nothing by waiting, and an enemy next to an own shooter has to be attacked
+	if(std::ranges::any_of(battle->battleAdjacentUnits(stack), isEnemy))
+		return false;
+
+	for(const auto * unit : hb->battleAdjacentUnits(attack.attack.defender))
+		if(unit->canShoot() && !isEnemy(unit))
+			return false;
+
+	const auto & attackHexes = stack->getSurroundingHexes(attack.from);
+	const auto others = battle->battleGetStacksIf([&](const CStack * unit)
+		{
+			if(!unit->alive() || !unit->canMove() || unit->hasBonusOfType(BonusType::SIEGE_WEAPON)
+				|| !isEnemy(unit) || unit->unitId() == attack.attack.defender->unitId())
+				return false;
+
+			const auto reachable = battle->battleGetAvailableHexes(unit, false);
+			return std::ranges::any_of(attackHexes, [&](const BattleHex & hex)
+				{
+					return reachable.contains(hex);
+				});
+		});
+
+	return others.size() >= 2;
+}
+
 float BattleEvaluator::scoreBonusEffects(const battle::Units & units, const DamageCache & cache) const
 {
 	float result = 0;
@@ -333,6 +371,12 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 						&& score < 0)
 					{
 						return BattleAction::makeDefend(stack);
+					}
+
+					if(walksIntoSeveralEnemies(stack, bestAttack))
+					{
+						cachedAttack.waited = true;
+						return stack->waited() ? BattleAction::makeDefend(stack) : BattleAction::makeWait(stack);
 					}
 
 					bool isTargetOutsideFort = !hb->battleIsInsideWalls(bestAttack.from);
