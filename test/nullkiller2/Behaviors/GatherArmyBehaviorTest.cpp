@@ -105,6 +105,34 @@ TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, upgradesPikemenCarriedByGarriso
 	EXPECT_EQ(hero->getStackPtr(SlotID(0))->getCreatureID(), halberdier);
 }
 
+TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, upgradesPikemenThatAreASmallPartOfAStrongArmy)
+{
+	startWithMap(makeGarrisonUpgradeMap());
+
+	auto * hero = findHeroByOwner(PLAYER);
+	auto * town = findFirst<CGTownInstance>();
+	ASSERT_NE(hero, nullptr);
+	ASSERT_NE(town, nullptr);
+
+	const CreatureID pikeman(CreatureID::decode("pikeman"));
+	const CreatureID halberdier(CreatureID::decode("halberdier"));
+	town->addBuilding(BuildingID::DWELL_LVL_1_UP);
+	town->creatures.at(0).second.push_back(halberdier);
+	hero->clearSlots();
+	ASSERT_TRUE(hero->setCreature(SlotID(0), pikeman, 1000));
+	// the upgrade adds less than a quarter of the hero's strength
+	ASSERT_TRUE(hero->setCreature(SlotID(1), CreatureID(CreatureID::decode("angel")), 20));
+	putHeroInGarrison(*hero, *town);
+	grantResources(PLAYER, GameResID(GameResID::GOLD), 1000000);
+
+	GameHandlerTestClient client(gameState(), PLAYER);
+	const auto gateway = makeGateway(PLAYER, &client);
+	gateway->nullkiller->makeTurn();
+
+	ASSERT_NE(hero->getStackPtr(SlotID(0)), nullptr);
+	EXPECT_EQ(hero->getStackPtr(SlotID(0))->getCreatureID(), halberdier);
+}
+
 TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, reservesTownAcrossCompetingUpgradeRoutes)
 {
 	startWithMap(makeSharedUpgradeDestinationMap());

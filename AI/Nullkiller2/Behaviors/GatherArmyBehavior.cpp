@@ -326,7 +326,7 @@ Goals::TGoalVec GatherArmyBehavior::upgradeArmy(const Nullkiller * aiNk, const C
 
 		auto armyValue = static_cast<float>(upgrade.upgradeValue) / path.getHeroStrength();
 		// TODO: Mircea: Move to constants
-		if((armyValue < 0.25f && upgrade.upgradeValue < 40000) || upgrade.upgradeValue < 2000) // avoid small upgrades
+		if((armyValue < 0.05f && upgrade.upgradeValue < 8000) || upgrade.upgradeValue < 2000) // avoid small upgrades
 		{
 #if NK2AI_TRACE_LEVEL >= 2
 			logAi->trace("Ignore path. Army value is too small (%f)", armyValue);
