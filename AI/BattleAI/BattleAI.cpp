@@ -134,8 +134,9 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	result = evaluator.selectStackAction(stack);
 
 	// re-evaluating spells after each cast is slow when hero has many casts per turn (e.g. from cheats),
-	// so no more than two are looked for before one unit, which a hero with two casts and one unit left needs
-	constexpr int maxCastsBeforeUnit = 2;
+	// so no more than two are looked for before one unit, which a hero with two casts and one unit left needs.
+	// Quick combat and auto-fight of a human player look for one, to stay weaker than a computer player
+	const int maxCastsBeforeUnit = evaluator.fightsForHuman() ? 1 : 2;
 	const int casts = state.heroCastBeforeUnit == stack->unitId() ? state.castsBeforeUnit : 0;
 
 	if(autobattlePreferences.enableSpellsUsage && casts < maxCastsBeforeUnit && evaluator.canCastSpell())
