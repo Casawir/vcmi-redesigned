@@ -128,6 +128,62 @@ TEST_F(BattleEvaluatorTest, HypnotizedUnitGoesForItsFormerAllies)
 	EXPECT_EQ(action.target[1].hexValue, elf->getPosition());
 }
 
+TEST_F(BattleEvaluatorTest, DoesNotChargeWhereSeveralWalkingEnemiesCanReach)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 3), 20);
+	const auto * third = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 7), 20);
+
+	const auto action = [&]()
+	{
+		evaluateAsDefender();
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return evaluator.selectStackAction(swordsmen);
+	};
+
+	EXPECT_EQ(action().actionType, BattleActionID::WAIT);
+
+	// with one enemy besides the target the attack is still made
+	std::erase_if(battle()->stacks, [third](const auto & stack) { return stack->unitId() == third->unitId(); });
+	EXPECT_EQ(action().actionType, BattleActionID::MELEE_ATTACK);
+
+	// a war machine next to the hex of the strike does not walk anywhere
+	addStack(BattleSide::ATTACKER, creatureByName("core:ballista"), BattleHex(8, 4), 1);
+	EXPECT_EQ(action().actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorTest, ReturningUnitStrikesWhereSeveralWalkingEnemiesCanReach)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 1), 30);
+	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpy"), BattleHex(14, 5), 100);
+	for(BattleHex hex : {BattleHex(8, 5), BattleHex(7, 3), BattleHex(7, 7)})
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 20);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, harpies,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(harpies).actionType, BattleActionID::MELEE_ATTACK_AND_RETURN);
+}
+
+TEST_F(BattleEvaluatorTest, TwoHexUnitCountsTheEnemiesThatReachItsRearHex)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 0), 30);
+	const auto * cavaliers = addStack(BattleSide::DEFENDER, creatureByName("core:cavalier"), BattleHex(13, 5), 30);
+	// of the two enemies besides the target one reaches only the rear hex of the strike
+	for(BattleHex hex : {BattleHex(7, 5), BattleHex(5, 0), BattleHex(13, 3)})
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 20);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, cavaliers,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(cavaliers).actionType, BattleActionID::WAIT);
+}
+
 TEST_F(BattleEvaluatorTest, AttacksSuitableTargetOnWayToMovementWaypoint)
 {
 	auto * elf = addStack(BattleSide::ATTACKER, creatureByName("core:woodElf"), BattleHex(1, 8), 30);
