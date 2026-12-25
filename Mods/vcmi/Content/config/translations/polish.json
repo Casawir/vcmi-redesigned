@@ -488,6 +488,7 @@
 	"vcmi.specialization.and": " i ",
 	"vcmi.specialization.or": " albo ",
 	"vcmi.specialization.inArmy": " w armii",
+	"vcmi.specialization.heroLevel": "poziom bohatera",
 	"vcmi.specialization.level.1": "poziom podstawowy",
 	"vcmi.specialization.level.2": "poziom zaawansowany",
 	"vcmi.specialization.level.3": "poziom mistrzowski",

@@ -66,6 +66,13 @@ static void describe(const JsonNode & requirement, MetaString & text)
 		first = false;
 	};
 
+	if(!requirement["level"].isNull())
+	{
+		next();
+		text.appendTextID("vcmi.specialization.heroLevel");
+		text.appendRawString(" " + std::to_string(requirement["level"].Integer()));
+	}
+
 	for(const auto & [name, level] : requirement["skills"].Struct())
 	{
 		const auto skill = LIBRARY->identifiers()->getIdentifier(level.getModScope(), "secondarySkill", name);
@@ -119,6 +126,9 @@ static void describe(const JsonNode & requirement, MetaString & text)
 
 static bool meets(const JsonNode & requirement, const CGHeroInstance & hero)
 {
+	if(static_cast<int64_t>(hero.level) < requirement["level"].Integer())
+		return false;
+
 	for(const auto & [name, level] : requirement["skills"].Struct())
 	{
 		const auto skill = LIBRARY->identifiers()->getIdentifier(level.getModScope(), "secondarySkill", name);

@@ -495,6 +495,7 @@
 	"vcmi.specialization.and": " and ",
 	"vcmi.specialization.or": " or ",
 	"vcmi.specialization.inArmy": " in the army",
+	"vcmi.specialization.heroLevel": "hero level",
 	"vcmi.specialization.level.1": "Basic",
 	"vcmi.specialization.level.2": "Advanced",
 	"vcmi.specialization.level.3": "Expert",

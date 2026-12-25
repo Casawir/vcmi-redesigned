@@ -1683,6 +1683,9 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	list["ownType"]["hero"].String() = "orrin";
 	list["otherType"]["order"].Integer() = 3;
 	list["otherType"]["hero"].String() = "cragHack";
+	// the hero is at level 1
+	list["recruit"]["requires"]["level"].Integer() = 1;
+	list["veteran"]["requires"]["level"].Integer() = 25;
 	list.setModScope(ModScope::scopeBuiltin());
 
 	overrideSettingBeforeInit(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP, step);
@@ -1696,7 +1699,7 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	ASSERT_TRUE(hero->setCreature(SlotID(0), CreatureID(0), 1));
 	ASSERT_TRUE(hero->setCreature(SlotID(6), CreatureID(12), 100000));
 
-	const std::vector<std::string> expected{"army", "either", "otherType"};
+	const std::vector<std::string> expected{"recruit", "army", "either", "otherType"};
 	EXPECT_EQ(hero->specializationsToChooseFrom(), expected);
 
 	const auto & settings = gameState()->getSettings();
@@ -1709,6 +1712,8 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	const auto mixed = HeroSpecialization("mixed", settings).requirementsText().toString(LIBRARY->staticTexts());
 	EXPECT_NE(mixed.find('('), std::string::npos) << mixed;
 	EXPECT_EQ(mixed.back(), ')') << mixed;
+	const auto veteran = HeroSpecialization("veteran", settings).requirementsText().toString(LIBRARY->staticTexts());
+	EXPECT_NE(veteran.find("25"), std::string::npos) << veteran;
 }
 
 TEST_F(LevelUpActivityTest, answerNamingASupersededQuestionIsIgnored)
