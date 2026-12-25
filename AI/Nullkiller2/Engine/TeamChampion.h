@@ -37,6 +37,10 @@ public:
 	/// Sends everything free above keptByHelper() through a marketplace in an own town
 	static void sendSpareResources(Nullkiller & ai);
 
+	/// Whether a helper leaves the object to the champion: a chest, scholar or Pandora's box
+	/// nearer to the champion than to any town of the helper
+	static bool leftForChampion(const CCallback & cc, PlayerColor player, const CGObjectInstance & object);
+
 	/// The champion's strongest hero outside a garrison; nullptr for the champion itself and without such a hero
 	static const CGHeroInstance * heroToFeed(const CCallback & cc, PlayerColor player);
 

@@ -11,6 +11,7 @@
 #include "AIUtility.h"
 #include "AIGateway.h"
 #include "Engine/Nullkiller.h"
+#include "Engine/TeamChampion.h"
 #include "Goals/Goals.h"
 
 #include "../../lib/UnlockGuard.h"
@@ -667,6 +668,9 @@ int getDuplicatingSlots(const CArmedInstance * army)
 bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGObjectInstance * obj)
 {
 	if (!canInteractWithObject(aiNk, obj))
+		return false;
+
+	if(TeamChampion::leftForChampion(*aiNk->cc, hero->getOwner(), *obj))
 		return false;
 
 	auto relations = aiNk->cc->getPlayerRelations(obj->tempOwner, hero->tempOwner);
