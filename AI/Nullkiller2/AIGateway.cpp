@@ -1302,6 +1302,16 @@ HeroMovementResult AIGateway::moveHeroToTile(const int3 dst, const HeroPtr & her
 		moveCreaturesToHero(heroPtr->getVisitedTown());
 	}
 
+	// single creatures take enemy turns and retaliations; one slot stays free for units won in a battle
+	const bool spread = nullkiller->armyFormation->addSingleCreatureStacks(*heroPtr, 1);
+
+	// merged back before a visited object is used, as an upgrade would be paid for each stack separately
+	auto gatherSingles = [&]()
+	{
+		if(spread && heroPtr.isVerified())
+			nullkiller->armyFormation->gatherSingleCreatureStacks(*heroPtr);
+	};
+
 	//TODO: consider if blockVisit objects change something in our checks: AIUtility::isBlockVisitObj()
 
 	auto afterMovementCheck = [&]() -> void
@@ -1354,6 +1364,7 @@ HeroMovementResult AIGateway::moveHeroToTile(const int3 dst, const HeroPtr & her
 		if(path.nodes.empty())
 		{
 			logAi->debug("Hero %s has no current path to %s.", heroPtr->getNameTextID(), dst.toString());
+			gatherSingles();
 			return HeroMovementResult::BLOCKED;
 		}
 		int i = (int)path.nodes.size() - 1;
@@ -1519,6 +1530,7 @@ HeroMovementResult AIGateway::moveHeroToTile(const int3 dst, const HeroPtr & her
 			if(nextNode.turns)
 			{
 				//blockedHeroes.insert(h); //to avoid attempts of moving heroes with very little MPs
+				gatherSingles();
 				return startHpos == heroPtr->visitablePos()
 					? HeroMovementResult::BLOCKED
 					: HeroMovementResult::PROGRESSED;
@@ -1538,6 +1550,7 @@ HeroMovementResult AIGateway::moveHeroToTile(const int3 dst, const HeroPtr & her
 					nextCoord.toString(),
 					movementPoints,
 					stepCost);
+				gatherSingles();
 				return startHpos == heroPtr->visitablePos()
 					? HeroMovementResult::BLOCKED
 					: HeroMovementResult::PROGRESSED;
@@ -1598,6 +1611,7 @@ HeroMovementResult AIGateway::moveHeroToTile(const int3 dst, const HeroPtr & her
 			ret = heroPtr.isVerified() && i == 0;
 		}
 	}
+	gatherSingles();
 	if(heroPtr.isVerified())
 	{
 		if(auto visitedObject = vstd::frontOrNull(cc->getVisitableObjs(heroPtr->visitablePos()))) //we stand on something interesting
