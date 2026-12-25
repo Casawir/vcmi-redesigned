@@ -132,9 +132,9 @@ TEST_F(BattleEvaluatorTest, DoesNotChargeWhereSeveralWalkingEnemiesCanReach)
 {
 	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
 	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 100);
-	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 20);
-	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 3), 20);
-	const auto * third = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 7), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 3), 200);
+	const auto * third = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 7), 200);
 
 	const auto action = [&]()
 	{
@@ -155,12 +155,26 @@ TEST_F(BattleEvaluatorTest, DoesNotChargeWhereSeveralWalkingEnemiesCanReach)
 	EXPECT_EQ(action().actionType, BattleActionID::MELEE_ATTACK);
 }
 
+TEST_F(BattleEvaluatorTest, ChargesAmongSeveralEnemiesToWipeOutTheTarget)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 100);
+	for(BattleHex hex : {BattleHex(7, 5), BattleHex(6, 3), BattleHex(6, 7)})
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 1);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(swordsmen).actionType, BattleActionID::MELEE_ATTACK);
+}
+
 TEST_F(BattleEvaluatorTest, ReturningUnitStrikesWhereSeveralWalkingEnemiesCanReach)
 {
 	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 1), 30);
-	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpy"), BattleHex(14, 5), 100);
+	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpyHag"), BattleHex(14, 5), 100);
 	for(BattleHex hex : {BattleHex(8, 5), BattleHex(7, 3), BattleHex(7, 7)})
-		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 20);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 200);
 
 	evaluateAsDefender();
 	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, harpies,
@@ -173,8 +187,9 @@ TEST_F(BattleEvaluatorTest, TwoHexUnitCountsTheEnemiesThatReachItsRearHex)
 {
 	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 0), 30);
 	const auto * cavaliers = addStack(BattleSide::DEFENDER, creatureByName("core:cavalier"), BattleHex(13, 5), 30);
-	// of the two enemies besides the target one reaches only the rear hex of the strike
-	for(BattleHex hex : {BattleHex(7, 5), BattleHex(5, 0), BattleHex(13, 3)})
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100); // too many to wipe out
+	// of these two one reaches only the rear hex of the strike
+	for(BattleHex hex : {BattleHex(5, 0), BattleHex(13, 3)})
 		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 20);
 
 	evaluateAsDefender();
