@@ -1112,11 +1112,13 @@ void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle,
 		return;
 
 	const CSpell * spell = loaded.toSpell();
-	// at expert level a mass spell would take the whole enemy army
-	spells::AbilityCaster caster(attacker, std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED));
+	const int32_t level = std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED);
+	spells::AbilityCaster caster(attacker, level);
 	spells::Target target;
 	target.emplace_back(defender);
 	spells::BattleCast parameters(&battle, &caster, spells::Mode::PASSIVE, spell);
+	// at expert level a mass spell would take the whole enemy army, and a battlefield may raise the caster to it
+	parameters.setSpellLevel(level);
 
 	const int chance = hero->valOfBonuses(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded));
 	if(spell->battleMechanics(&parameters)->canBeCastAt(target)

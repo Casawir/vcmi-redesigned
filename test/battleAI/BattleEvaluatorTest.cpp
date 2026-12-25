@@ -167,6 +167,29 @@ TEST_F(BattleEvaluatorOrdersTest, HeroPutsACurseOnTheArrowsOfTheShooters)
 	EXPECT_EQ(client.actions[0].subtype, BonusSubtypeID(SpellID(SpellID::CURSE)));
 }
 
+TEST_F(BattleEvaluatorOrdersTest, HeroKeepsTheManaWhenTheBattleIsAboutToEnd)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 300);
+	auto * peasant = addStack(BattleSide::ATTACKER, creatureByName("core:peasant"), BattleHex(1, 5), 1);
+	// the battle counts as ending only while no enemy is in the turn order, so the last one is blinded
+	peasant->addNewBonus(std::make_shared<Bonus>(BonusDuration::UNTIL_BEING_ATTACKED, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID()));
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	EXPECT_FALSE(evaluator.attemptCastingSpell(elves));
+	EXPECT_TRUE(client.actions.empty());
+}
+
 TEST_F(BattleEvaluatorOrdersTest, HeroWithoutSpellbookStrikes)
 {
 	expectStrike();
@@ -492,6 +515,71 @@ TEST_F(BattleEvaluatorTest, EndingTheTurnWithAnEnemyBehindCostsMore)
 	const auto flanked = evaluateMelee(ours, enemy, ours->getPosition());
 	EXPECT_GT(flanked.positionRiskReduce, 0);
 	EXPECT_LT(flanked.attackValue(), flanked.defenderDamageReduce - flanked.attackerDamageReduce);
+}
+
+TEST_F(BattleEvaluatorTest, RiskFollowsTheFlankingBonusesOfBothSides)
+{
+	// a unit of the defending side faces left, so both enemies stand in front of it and only flank
+	const BattleHex center(8, 5);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	auto * second = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), center.cloneInDirection(BattleHex::TOP_LEFT), 20);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), center, 10);
+	const float plain = evaluateMelee(ours, enemy, center).positionRiskReduce;
+	ASSERT_GT(plain, 0);
+
+	for(const auto * unit : {enemy, static_cast<const CStack *>(second)})
+		const_cast<CStack *>(unit)->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT,
+			BonusType::FLANKING_DAMAGE_PERCENTAGE, BonusSource::OTHER, 100, BonusSourceID()));
+	damageCache = DamageCache();
+	EXPECT_GT(evaluateMelee(ours, enemy, center).positionRiskReduce, plain);
+
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::FLANKING_IMMUNITY, BonusSource::OTHER, 1, BonusSourceID()));
+	damageCache = DamageCache();
+	EXPECT_EQ(evaluateMelee(ours, enemy, center).positionRiskReduce, 0);
+}
+
+TEST_F(BattleEvaluatorTest, UnitThatCannotActIsNoRiskUnlessTheAttackWakesIt)
+{
+	const BattleHex center(8, 5);
+	auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	auto * second = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), center.cloneInDirection(BattleHex::TOP_LEFT), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), center, 10);
+	const float bothAwake = evaluateMelee(ours, enemy, center).positionRiskReduce;
+
+	const auto blind = std::make_shared<Bonus>(BonusDuration::UNTIL_BEING_ATTACKED, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID());
+	second->addNewBonus(blind);
+	damageCache = DamageCache();
+	const float otherBlinded = evaluateMelee(ours, enemy, center).positionRiskReduce;
+	EXPECT_LT(otherBlinded, bothAwake);
+
+	second->removeBonus(blind);
+	enemy->addNewBonus(blind);
+	damageCache = DamageCache();
+	EXPECT_GT(evaluateMelee(ours, enemy, center).positionRiskReduce, otherBlinded);
+}
+
+TEST_F(BattleEvaluatorTest, BlindedEnemyThatTheExchangeOnlyReachesIsNoRisk)
+{
+	// the dragon has already retaliated, so its breath does not wake the unit behind ours
+	const BattleHex center(8, 5);
+	auto * dragon = addStack(BattleSide::ATTACKER, creatureByName("core:blackDragon"), BattleHex(7, 5), 1);
+	dragon->counterAttacks.use();
+	auto * behind = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), center, 10);
+	const auto riskWith = [&](const std::shared_ptr<Bonus> & bonus)
+	{
+		behind->addNewBonus(bonus);
+		damageCache = DamageCache();
+		const float risk = evaluateMelee(ours, dragon, center).positionRiskReduce;
+		behind->removeBonus(bonus);
+		return risk;
+	};
+
+	const float blinded = riskWith(std::make_shared<Bonus>(BonusDuration::UNTIL_BEING_ATTACKED, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID()));
+	const float petrified = riskWith(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID()));
+
+	EXPECT_GT(petrified, 0);
+	EXPECT_EQ(blinded, petrified);
 }
 
 TEST_F(BattleEvaluatorTest, EnemyKilledByTheAttackNoLongerFlanks)

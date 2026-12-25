@@ -203,7 +203,13 @@ int64_t BattleSpellMechanics::adjustEffectValue(const battle::Unit * target) con
 			bonus += change;
 	}
 
-	return result * (100 + bonus) / 100 * damagePercent / 100;
+	result = result * (100 + bonus) / 100 * damagePercent / 100;
+
+	// CSpell::adjustRawDamage has applied this cap before the bonuses above, so it is applied again
+	if(const int cap = target ? target->valOfBonuses(BonusType::DAMAGE_RECEIVED_CAP) : 0; cap > 0)
+		result = std::min<int64_t>(result, static_cast<int64_t>(target->getMaxHealth()) * cap / 100);
+
+	return result;
 }
 
 void BattleSpellMechanics::echoSpell(ServerCallback * server, const BattleSpellCast & cast)
@@ -1006,8 +1012,8 @@ TargetStepDescription BattleSpellMechanics::describeTargetStep(const Target & pa
 
 	if(types.at(step) == AimType::CREATURE)
 	{
-		// "Cast %s on %s"
-		MetaString text = MetaString::createFromTextID("core.genrltxt.27");
+		// "Cast %s on %s"; an order is not a spell to its player, so it is named on a line of its own
+		MetaString text = MetaString::createFromTextID(owner->isHeroOrder() ? "vcmi.battleWindow.heroOrders.target" : "core.genrltxt.27");
 		text.replaceName(getSpellId());
 		if(hoveredUnit)
 			text.replaceName(hoveredUnit->creatureId(), hoveredUnit->getCount());

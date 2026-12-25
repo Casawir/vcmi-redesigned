@@ -340,6 +340,16 @@ int64_t AttackPossibility::evaluateBlockedShootersDmg(
 	return res;
 }
 
+/// false for a blinded or petrified enemy, unless damage from the attack has just ended that state
+static bool canAttackNext(const battle::Unit & enemy, bool damaged)
+{
+	const auto disabled = enemy.getBonusesOfType(BonusType::NOT_ACTIVE);
+	return std::ranges::all_of(*disabled, [damaged](const auto & bonus)
+	{
+		return damaged && (bonus->duration & BonusDuration::UNTIL_BEING_ATTACKED);
+	});
+}
+
 /// Extra damage the enemies next to a unit would deal it for attacking it from behind or with allies around
 static int64_t estimatePositionRisk(
 	const battle::Unit & unit,
@@ -371,9 +381,17 @@ static int64_t estimatePositionRisk(
 
 	for(const auto * enemy : enemies)
 	{
+		// the states also hold units the attack reaches without damaging them
+		const bool damaged = enemy->getAvailableHealth() < state->battleGetUnitByID(enemy->unitId())->getAvailableHealth();
+		if(!canAttackNext(*enemy, damaged))
+			continue;
+
 		BattleAttackInfo attack(enemy, &unit, 0, false);
 		attack.defenderPos = unit.getPosition();
-		const int bonusPercent = state->battleGetPositionBonus(attack).backstabPercent + flankingPercent;
+		AttackPositionBonus flanking;
+		flanking.flankingPercent = flankingPercent;
+		flanking.applyUnitBonuses(*enemy, unit);
+		const int bonusPercent = state->battleGetPositionBonus(attack).backstabPercent + flanking.flankingPercent;
 
 		if(bonusPercent == 0)
 			continue;

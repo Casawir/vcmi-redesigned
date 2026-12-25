@@ -32,6 +32,8 @@ struct DLL_LINKAGE AttackPositionBonus
 	int flankingPercent = 0;
 
 	int totalPercent() const { return backstabPercent + flankingPercent; }
+	/// applies what the attacker adds and a defending target takes away; an immune target takes no bonus
+	void applyUnitBonuses(const battle::Unit & attacker, const battle::Unit & defender);
 	/// appends one sentence for each bonus that applies, nothing if neither does
 	void addText(MetaString & text) const;
 };

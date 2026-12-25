@@ -870,11 +870,6 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 		}
 	}
 	LOGFL("Found %d spell-target combinations.", possibleCasts.size());
-	if(tryCounterspell(hero, false) || tryImbueArrows(hero))
-		return true;
-	if(possibleCasts.empty())
-		return tryCounterspell(hero, true);
-
 	using ValueMap = PossibleSpellcast::ValueMap;
 
 	auto evaluateQueue = [&](ValueMap & values, const std::vector<battle::Units> & queue, std::shared_ptr<HypotheticBattle> state, size_t minTurnSpan, bool * enemyHadTurnOut) -> bool
@@ -1026,6 +1021,12 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 			}
 		}
 	}
+
+	// the orders cost mana or zeal, so they too wait for the check above
+	if(tryCounterspell(hero, false) || tryImbueArrows(hero))
+		return true;
+	if(possibleCasts.empty())
+		return tryCounterspell(hero, true);
 
 	CStopWatch timer;
 

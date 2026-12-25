@@ -31,6 +31,27 @@ BattleAttackInfo BattleAttackInfo::reverse() const
 	return ret;
 }
 
+void AttackPositionBonus::applyUnitBonuses(const battle::Unit & attacker, const battle::Unit & defender)
+{
+	if(defender.hasBonusOfType(BonusType::FLANKING_IMMUNITY))
+	{
+		backstabPercent = 0;
+		flankingPercent = 0;
+		return;
+	}
+
+	const int larger = 100 + attacker.valOfBonuses(BonusType::FLANKING_DAMAGE_PERCENTAGE);
+	backstabPercent = backstabPercent * larger / 100;
+	flankingPercent = flankingPercent * larger / 100;
+
+	if(defender.hasBonusOfType(BonusType::UNIT_DEFENDING))
+	{
+		const int kept = 100 - DEFENDING_REDUCTION_PERCENT;
+		backstabPercent = backstabPercent * kept / 100;
+		flankingPercent = flankingPercent * kept / 100;
+	}
+}
+
 void AttackPositionBonus::addText(MetaString & text) const
 {
 	const auto addSentence = [&text](const char * textID, int percent)

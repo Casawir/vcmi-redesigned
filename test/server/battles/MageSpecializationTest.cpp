@@ -222,6 +222,35 @@ TEST_F(MageSpecializationTest, shotsPutTheChosenSpellOnTheTargetOnly)
 	EXPECT_FALSE(isCursed(other));
 }
 
+TEST_F(MageSpecializationTest, shotsStayOnTheTargetWhereTheFieldRaisesEverySpellToExpert)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(SpellID(SpellID::CURSE)));
+	// what Magic Plains give; the units of the army take it from their hero
+	grant(attackerSideHero, BonusType::MAGIC_SCHOOL_SKILL, 3, BonusSubtypeID(SpellSchool::ANY));
+	const CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 10);
+	const CStack * other = addStack(BattleSide::DEFENDER, CreatureID(pikeman), secondEnemyHex, 1000);
+
+	ASSERT_TRUE(loadArrows(SpellID::CURSE));
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, enemy)));
+
+	EXPECT_TRUE(isCursed(enemy));
+	EXPECT_FALSE(isCursed(other));
+}
+
+TEST_F(MageSpecializationTest, specializationsDoNotRaiseDamageAboveTheCapOfTheTarget)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_SCHOOL_SWITCH_DAMAGE, 30);
+	// a pikeman has 10 health, so no spell may take more than that
+	enemy->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::DAMAGE_RECEIVED_CAP,
+		BonusSource::OTHER, 100, BonusSourceID()));
+	EXPECT_EQ(damageOf(SpellID::ICE_BOLT, enemy), 10);
+	endRound();
+
+	EXPECT_EQ(damageOf(SpellID::LIGHTNING_BOLT, enemy), 10);
+}
+
 TEST_F(MageSpecializationTest, anOrdinaryCastPutsNothingOnTheArrows)
 {
 	startMageBattle();
