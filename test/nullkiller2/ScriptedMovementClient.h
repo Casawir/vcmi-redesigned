@@ -51,6 +51,12 @@ public:
 			return ++requestID;
 		}
 
+		if(const auto * arrange = dynamic_cast<const ArrangeStacks *>(&request))
+		{
+			applyArrangement(*arrange);
+			return ++requestID;
+		}
+
 		const auto * movement = dynamic_cast<const MoveHero *>(&request);
 		auto * hero = movement ? gameState->getHero(movement->hid) : nullptr;
 		if(!hero || movement->path.empty())
@@ -88,12 +94,36 @@ public:
 	}
 
 	int movementRequests = 0;
+	/// Creatures put into an empty slot by each requested split
+	std::vector<int> splitSizes;
 	int castleTeleportRequests = 0;
 
 	/// Runs after every applied movement, e.g. to emulate a map event visited on the way
 	std::function<void()> afterMovement;
 
 private:
+	/// Merges and splits only, without the checks of the server
+	void applyArrangement(const ArrangeStacks & request)
+	{
+		if(request.what != 2 && request.what != 3)
+			return;
+
+		RebalanceStacks pack;
+		pack.srcArmy = request.id1;
+		pack.dstArmy = request.id2;
+		pack.srcSlot = request.p1;
+		pack.dstSlot = request.p2;
+		if(request.what == 2)
+			pack.count = gameState->getArmyInstance(request.id1)->getStackCount(request.p1);
+		else
+		{
+			pack.count = request.val;
+			splitSizes.push_back(request.val);
+		}
+
+		gameState->apply(pack);
+	}
+
 	void applyMovement(CGHeroInstance & hero, const int3 & destination, TryMoveHero::EResult result)
 	{
 		TryMoveHero reply;

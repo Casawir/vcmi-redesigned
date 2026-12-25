@@ -34,7 +34,11 @@ public:
 
 	void rearrangeArmyForWhirlpool(const CGHeroInstance * hero);
 
-	void addSingleCreatureStacks(const CGHeroInstance * hero);
+	/// Returns whether any stack was split off
+	bool addSingleCreatureStacks(const CGHeroInstance * hero, int slotsLeftFree = 0);
+
+	/// Merges single creature stacks back into the largest stack of their creature
+	void gatherSingleCreatureStacks(const CGHeroInstance * hero);
 };
 
 }

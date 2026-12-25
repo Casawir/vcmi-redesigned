@@ -149,6 +149,47 @@ protected:
 };
 }
 
+TEST_F(Nullkiller2_AIGateway, movesWithSingleCreaturesInAllFreeSlotsButOne)
+{
+	startGame();
+	hero->setStackCount(SlotID(0), 10);
+	int stacksOnTheWay = 0;
+	client->afterMovement = [&]() { stacksOnTheWay = hero->stacksCount(); };
+
+	moveHeroTo(distantDestination());
+
+	EXPECT_EQ(client->splitSizes, std::vector<int>(GameConstants::ARMY_SIZE - 2, 1));
+	EXPECT_EQ(stacksOnTheWay, GameConstants::ARMY_SIZE - 1);
+	EXPECT_EQ(hero->stacksCount(), 1);
+	EXPECT_EQ(hero->getStackCount(SlotID(0)), 10);
+}
+
+TEST_F(Nullkiller2_AIGateway, mergesSingleCreaturesBackWhenTheRouteStopsEarly)
+{
+	startGame();
+	hero->setStackCount(SlotID(0), 10);
+	client->drainMovement(0);
+
+	EXPECT_EQ(moveHeroTo(distantDestination()), NK2AI::HeroMovementResult::PROGRESSED);
+
+	EXPECT_EQ(hero->stacksCount(), 1);
+}
+
+TEST_F(Nullkiller2_AIGateway, mergesSingleCreaturesBackBeforePlanning)
+{
+	startGame();
+	hero->setStackCount(SlotID(0), 10);
+	for(int i = 1; i <= 3; ++i)
+		ASSERT_TRUE(hero->setCreature(SlotID(i), CreatureID::ARCHER, 1));
+	// without movement points the turn can not split the army again
+	hero->setMovementPoints(0);
+
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_EQ(hero->stacksCount(), 1);
+	EXPECT_EQ(hero->getStackCount(SlotID(0)), 13);
+}
+
 TEST_F(Nullkiller2_AIGateway, stopsRouteWhenMoveConsumesLastMovementPoint)
 {
 	startGame();

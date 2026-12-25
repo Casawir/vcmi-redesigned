@@ -350,6 +350,9 @@ void Nullkiller::updateState()
 	logAi->trace("PERFORMANCE: NK2 AI updateState started");
 
 	makingTurnInterruption.interruptionPoint();
+	// planning expects one stack per creature; done before the lock, as the server replies to each merge
+	for(const auto * hero : cc->getHeroesInfo())
+		armyFormation->gatherSingleCreatureStacks(hero);
 	std::unique_lock lockGuard(aiStateMutex);
 
 	resetTaskExecutionContext();
