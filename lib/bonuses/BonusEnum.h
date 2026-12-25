@@ -217,6 +217,12 @@ class JsonNode;
 	BONUS_NAME(OPPORTUNITY_ATTACK_IMMUNITY) /*enemies get no free strike when this unit moves away from them*/\
 	BONUS_NAME(FLANKING_IMMUNITY) /*attacks on this unit get no flanking and no backstab bonus*/\
 	BONUS_NAME(FLANKING_DAMAGE_PERCENTAGE) /*val = percent by which flanking and backstab bonuses of this unit's attacks are larger*/\
+	BONUS_NAME(SPELL_ECHO_CHANCE) /*val = percent chance that a damage spell of the hero hits again for half of its damage*/\
+	BONUS_NAME(SPELL_SCHOOL_SWITCH_DAMAGE) /*val = percent of damage added to a spell of one school when the last spell of the hero that damaged the target was of another*/\
+	BONUS_NAME(SPELL_SCHOOL_MARK) /*subtype = spell school that last damaged the unit, val = side of the hero who cast it; added in battle*/\
+	BONUS_NAME(SPELL_FOCUS_DAMAGE) /*val = percent of damage added to the first spell after a round in which the hero cast none*/\
+	BONUS_NAME(IMBUED_ARROWS) /*subtype = spell, val = chance in percent that a shot of the hero's unit casts it, once the hero has put it on the arrows*/\
+	BONUS_NAME(COUNTERSPELL) /*the hero may once per battle prepare to stop the next spell of the enemy hero*/\
 
 	/* end of list */
 

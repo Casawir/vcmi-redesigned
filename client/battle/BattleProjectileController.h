@@ -46,6 +46,7 @@ struct ProjectileMissile : ProjectileBase
 	std::shared_ptr<CAnimation> animation;
 	int frameNum;  // frame to display from projectile animation
 	bool reverse;  // if true, projectile will be flipped by vertical axis
+	float opacity = 1.f;
 };
 
 /// Projectile for spell - render animation moving in straight line from origin to destination
@@ -138,7 +139,7 @@ public:
 
 	/// creates (but not emits!) projectile and initializes it based on parameters
 	void createProjectile(const CStack * shooter, Point from, Point dest);
-	void createSpellProjectile(const CStack * shooter, Point from, Point dest, const CSpell * spell);
+	void createSpellProjectile(const CStack * shooter, Point from, Point dest, const CSpell * spell, float opacity = 1.f);
 	void createCatapultProjectile(const CStack * shooter, Point from, Point dest);
 	/// creates (but not emits!) a sword that falls from above, `dest` is the point on the ground where it lands
 	void createFallingSword(Point dest, const std::string & picture);

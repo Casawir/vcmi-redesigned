@@ -150,6 +150,8 @@ class BattleActionProcessor : boost::noncopyable
 	/// Associates spell-like hits with their spell for client animation
 	void markSpellLikeAttack(const CStack * attacker, BattleAttack & bat) const;
 
+	/// a shot may cast the spell that the hero has put on the arrows
+	void castImbuedArrows(const CBattleInfoCallback & battle, const CStack * attacker, const CStack * defender);
 	void handleAfterAttackCasting(const CBattleInfoCallback & battle, const CStack * attacker, const CStack * defender, const BattleEventPayload & payload);
 	void attackCasting(const CBattleInfoCallback & battle, bool ranged, BonusType attackMode, const battle::Unit * attacker, const CStack * defender);
 

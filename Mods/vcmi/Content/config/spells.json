@@ -8,6 +8,24 @@
 			"iconScroll" : "heroOrders/strike"
 		}
 	},
+	"core:imbueArrows" : {
+		"graphics" : {
+			"iconBook" : "generated/heroOrderImbueArrows",
+			"iconEffect" : "generated/heroOrderImbueArrows",
+			"iconImmune" : "generated/heroOrderImbueArrows",
+			"iconScenarioBonus" : "generated/heroOrderImbueArrows",
+			"iconScroll" : "generated/heroOrderImbueArrows"
+		}
+	},
+	"core:counterspell" : {
+		"graphics" : {
+			"iconBook" : "generated/heroOrderCounterspell",
+			"iconEffect" : "generated/heroOrderCounterspell",
+			"iconImmune" : "generated/heroOrderCounterspell",
+			"iconScenarioBonus" : "generated/heroOrderCounterspell",
+			"iconScroll" : "generated/heroOrderCounterspell"
+		}
+	},
 	"core:orderCharge" : {
 		"graphics" : {
 			"iconBook" : "heroOrders/charge",

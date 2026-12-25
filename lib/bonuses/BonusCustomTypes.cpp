@@ -93,6 +93,7 @@ EntityTypeEnum bonusSubtypeEntityType(BonusType type)
 	{
 		case BonusType::MAGIC_SCHOOL_SKILL:
 		case BonusType::SPELL_DAMAGE:
+		case BonusType::SPELL_SCHOOL_MARK:
 		case BonusType::SPELLS_OF_SCHOOL:
 		case BonusType::SPELL_DAMAGE_REDUCTION:
 		case BonusType::SPELL_SCHOOL_IMMUNITY:
@@ -129,6 +130,7 @@ EntityTypeEnum bonusSubtypeEntityType(BonusType type)
 		case BonusType::SPECIAL_SPELL_LEV:
 		case BonusType::SPECIAL_SPELL_SCALING:
 		case BonusType::SPECIFIC_SPELL_DAMAGE:
+		case BonusType::IMBUED_ARROWS:
 		case BonusType::SPECIFIC_SPELL_RANGE:
 		case BonusType::SPELL:
 		case BonusType::OPENING_BATTLE_SPELL:

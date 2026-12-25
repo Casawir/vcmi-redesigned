@@ -119,6 +119,11 @@ int32_t BattleProxy::getZeal(BattleSide side) const
 	return subject->getBattle()->getZeal(side);
 }
 
+MageState BattleProxy::getMageState(BattleSide side) const
+{
+	return subject->getBattle()->getMageState(side);
+}
+
 int32_t BattleProxy::getEnchanterCounter(BattleSide side) const
 {
 	return subject->battleGetEnchanterCounter(side);

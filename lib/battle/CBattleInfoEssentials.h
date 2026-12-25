@@ -10,6 +10,7 @@
 #pragma once
 #include "IBattleInfoCallback.h"
 #include "BattleSide.h"
+#include "SideInBattle.h"
 #include "../bonuses/BonusEnum.h"
 
 class CGTownInstance;
@@ -85,6 +86,7 @@ public:
 	bool battleHasHero(BattleSide side) const;
 	int32_t battleCastSpells(BattleSide side) const; //how many spells has given side cast
 	int32_t battleGetZeal(BattleSide side) const; //what the side can spend on hero orders
+	MageState battleGetMageState(BattleSide side) const;
 	const CGHeroInstance * battleGetFightingHero(BattleSide side) const; //deprecated for players callback, easy to get wrong
 	const CArmedInstance * battleGetArmyObject(BattleSide side) const;
 	InfoAboutHero battleGetHeroInfo(BattleSide side) const;

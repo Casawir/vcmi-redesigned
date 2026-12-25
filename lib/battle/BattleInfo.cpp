@@ -649,6 +649,11 @@ int32_t BattleInfo::getZeal(BattleSide side) const
 	return getSide(side).zeal;
 }
 
+MageState BattleInfo::getMageState(BattleSide side) const
+{
+	return getSide(side).mage;
+}
+
 int32_t BattleInfo::getEnchanterCounter(BattleSide side) const
 {
 	return getSide(side).enchanterCounter;
@@ -698,6 +703,13 @@ void BattleInfo::nextRound()
 	// first round starts right after pre-battle effects (built-in enchants, OPENING_BATTLE_SPELL)
 	// are applied, so skip the decrement here to grant them their full configured duration
 	bool isFirstRound = round == 0;
+	for(auto & side : sides)
+	{
+		// no round has passed yet when the first one starts
+		if(!isFirstRound && !side.mage.castThisRound)
+			side.mage.focused = true;
+		side.mage.castThisRound = false;
+	}
 	round += 1;
 
 	for(auto & s : stacks)

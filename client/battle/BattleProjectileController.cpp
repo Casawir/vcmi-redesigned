@@ -58,6 +58,8 @@ void ProjectileMissile::show(Canvas & canvas)
 			vstd::lerp(from.y, dest.y, progress) - image->height() / 2,
 		};
 
+		// set on every draw: the image may be shared with a projectile of another opacity
+		image->setAlpha(255 * opacity);
 		canvas.draw(image, pos);
 	}
 }
@@ -401,7 +403,7 @@ void BattleProjectileController::createProjectile(const CStack * shooter, Point 
 	projectiles.push_back(projectile);
 }
 
-void BattleProjectileController::createSpellProjectile(const CStack * shooter, Point from, Point dest, const CSpell * spell)
+void BattleProjectileController::createSpellProjectile(const CStack * shooter, Point from, Point dest, const CSpell * spell, float opacity)
 {
 	double projectileAngle = std::abs(atan2(dest.x - from.x, dest.y - from.y));
 	AnimationPath animToDisplay = spell->animationInfo.selectProjectile(projectileAngle);
@@ -413,6 +415,7 @@ void BattleProjectileController::createSpellProjectile(const CStack * shooter, P
 		auto projectile = new ProjectileAnimatedMissile();
 
 		projectile->animation     = createProjectileImage(animToDisplay);
+		projectile->opacity       = opacity;
 		projectile->frameProgress = 0;
 		projectile->frameNum      = 0;
 		projectile->reverse       = from.x > dest.x;

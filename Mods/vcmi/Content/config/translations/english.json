@@ -1429,5 +1429,21 @@
 	"vcmi.wiki.glossary.vcmi.description": "VCMI is a complete open-source remake of Heroes of Might and Magic III, built from the ground up using modern C++. It uses the original game's graphics, sounds, and text assets, achieving near-perfect compatibility with classic Heroes 3 gameplay while offering the technical advantages of a modern engine.\n\nEverything in VCMI has been rewritten from scratch: game file loading, graphics rendering, pathfinding, AI, battle mechanics, and the modding framework. The project aims to overcome the limitations of the original Heroes 3 engine, support popular community mods such as HotA, WoG, and HD Mod, and open up entirely new modding possibilities.\n\nVCMI is cross-platform and runs on Windows, Linux, macOS, iOS, and Android.\n\n{VCMI} is an acronym of the Quenya phrase {Vinyar Callor Meletyo ar Ingoleo}, meaning {New Heroes of Might and Magic}.",
 
 	"vcmi.battle.heroOrder.log": "%s: %s!",
-	"vcmi.battleWindow.heroOrders.zeal": "Zeal"
+	"vcmi.battle.spellEcho.log": "The spell echoes: %s hits again for half.",
+	"vcmi.battle.counterspell.log": "A counterspell stops %s.",
+	"vcmi.battle.imbueArrows.log": "%s enchants the arrows with %s.",
+	"spell.core.counterspell.name": "Counterspell",
+	"spell.core.counterspell.description.none": "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+	"spell.core.counterspell.description.basic": "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+	"spell.core.counterspell.description.advanced": "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+	"spell.core.counterspell.description.expert": "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+	"spell.core.imbueArrows.name": "Enchanted Arrows",
+	"spell.core.imbueArrows.description.none": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+	"spell.core.imbueArrows.description.basic": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+	"spell.core.imbueArrows.description.advanced": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+	"spell.core.imbueArrows.description.expert": "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+	"vcmi.battleWindow.heroOrders.zeal": "Zeal",
+	"vcmi.battleWindow.heroOrders.imbue.choose": "Choose the spell for the arrows",
+	"vcmi.battleWindow.heroOrders.imbue.loaded": "The arrows carry: %s",
+	"vcmi.battleWindow.heroOrders.imbue.item": "%s (mana: %d)"
 }

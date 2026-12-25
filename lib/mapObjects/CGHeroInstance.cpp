@@ -1134,8 +1134,12 @@ bool CGHeroInstance::canCastThisSpell(const spells::Spell * spell) const
 
 	if(spell->isHeroOrder())
 	{
-		const bool mightOnly = spell->getId().toSpell()->getHeroOrder()->mightHeroesOnly;
-		return canGiveOrders() && (!mightOnly || getHeroClass()->affinity == CHeroClass::MIGHT);
+		const auto & order = spell->getId().toSpell()->getHeroOrder();
+		if(order->counterspell && !hasBonusOfType(BonusType::COUNTERSPELL))
+			return false;
+		if(order->imbueArrows && !hasBonusOfType(BonusType::IMBUED_ARROWS))
+			return false;
+		return canGiveOrders() && (!order->mightHeroesOnly || getHeroClass()->affinity == CHeroClass::MIGHT);
 	}
 
 	if(spell->isSpecial())

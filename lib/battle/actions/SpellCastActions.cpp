@@ -206,9 +206,34 @@ bool HeroSpellAction::validateCaster(const CBattleInfoCallback & battle, const B
 	return false;
 }
 
+/// The spell that the action puts on the arrows, or none for an action of another spell
+static SpellID getImbuedSpell(const BattleAction & action)
+{
+	const CSpell * spell = action.spell.toSpell();
+	if(spell->isHeroOrder() && spell->getHeroOrder()->imbueArrows)
+		return action.subtype.as<SpellID>();
+	return SpellID();
+}
+
+bool HeroSpellAction::validate(const IGameInfoCallback & game, const CBattleInfoCallback & battle, const BattleAction & action, spells::Problem & problem) const
+{
+	if(!SpellCastAction::validate(game, battle, action, problem))
+		return false;
+
+	const CSpell * spell = action.spell.toSpell();
+	if(spell->isHeroOrder() && spell->getHeroOrder()->imbueArrows
+		&& !vstd::contains(battle.battleGetImbuableSpells(battle.battleGetFightingHero(action.side)), getImbuedSpell(action)))
+	{
+		problem.add(MetaString::createFromRawString("This spell can't be put on arrows: " + action.toString()));
+		return false;
+	}
+
+	return true;
+}
+
 void HeroSpellAction::apply(IBattleActionEnvironment & env, const CBattleInfoCallback & battle, const BattleAction & action) const
 {
-	env.castHeroSpell(action.side, action.spell.toSpell(), action.getTarget(&battle));
+	env.castHeroSpell(action.side, action.spell.toSpell(), action.getTarget(&battle), getImbuedSpell(action));
 }
 
 bool UnitSpellAction::isUnitAction() const

@@ -229,6 +229,41 @@
 		"hidden": true
 	},
 
+	"SPELL_ECHO_CHANCE":
+	{
+		"hidden": true,
+		"blockDescriptionPropagation": true
+	},
+
+	"SPELL_SCHOOL_SWITCH_DAMAGE":
+	{
+		"hidden": true,
+		"blockDescriptionPropagation": true
+	},
+
+	"SPELL_SCHOOL_MARK":
+	{
+		"hidden": true
+	},
+
+	"SPELL_FOCUS_DAMAGE":
+	{
+		"hidden": true,
+		"blockDescriptionPropagation": true
+	},
+
+	"IMBUED_ARROWS":
+	{
+		"hidden": true,
+		"blockDescriptionPropagation": true
+	},
+
+	"COUNTERSPELL":
+	{
+		"hidden": true,
+		"blockDescriptionPropagation": true
+	},
+
 	"HATE":
 	{
 	},

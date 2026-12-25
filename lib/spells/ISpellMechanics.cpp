@@ -179,6 +179,11 @@ bool BattleCast::isForceMassive() const
 	return forceMassive;
 }
 
+SpellID BattleCast::getImbuedSpell() const
+{
+	return imbuedSpell;
+}
+
 void BattleCast::setSpellLevel(BattleCast::Value value)
 {
 	magicSkillLevel = std::make_optional(value);

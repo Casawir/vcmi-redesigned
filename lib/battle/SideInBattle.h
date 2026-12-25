@@ -31,6 +31,25 @@ struct DLL_LINKAGE InitialArtifactCharges
 	}
 };
 
+/// State of a side that the specializations of a spellcasting hero read
+struct DLL_LINKAGE MageState
+{
+	bool focused = false; ///< the hero cast no spell in an earlier round, and none since
+	bool castThisRound = false;
+	bool counterspellReady = false; ///< the next spell of the enemy hero is stopped
+	bool counterspellUsed = false;
+	SpellID imbuedSpell; ///< spell that the arrows of the shooters carry
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & focused;
+		h & castThisRound;
+		h & counterspellReady;
+		h & counterspellUsed;
+		h & imbuedSpell;
+	}
+};
+
 struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 {
 	using GameCallbackHolder::GameCallbackHolder;
@@ -43,6 +62,7 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 	std::vector<SpellID> usedSpellsHistory; //every time hero casts spell, it's inserted here -> eagle eye skill
 	int32_t enchanterCounter = 0; //tends to pass through 0, so sign is needed
 	int32_t zeal = 0; //pays for hero orders
+	MageState mage;
 	int32_t initialMana = 0;
 	int32_t additionalMana = 0;
 	std::vector<InitialArtifactCharges> initialArtifactCharges;
@@ -63,6 +83,8 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 		h & additionalMana;
 		if(h.version >= Handler::Version::HERO_ORDERS)
 			h & zeal;
+		if(h.version >= Handler::Version::MAGE_SPECIALIZATIONS)
+			h & mage;
 		if (h.hasFeature(Handler::Version::BATTLE_RESTORE_ARTIFACT_CHARGES))
 			h & initialArtifactCharges;
 	}

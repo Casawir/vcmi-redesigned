@@ -68,6 +68,9 @@ public:
 
 	const Spell * getSpell() const override;
 
+	/// adds what the specializations of the casting hero give a damage spell
+	int64_t adjustEffectValue(const battle::Unit * target) const override;
+
 	bool counteringSelector(const Bonus * bonus) const;
 
 private:
@@ -77,6 +80,14 @@ private:
 	battle::Units affectedUnits;
 	std::set<uint32_t> resistantUnitIds; // ids of units that would resist the spell (used in chain lightning computation)
 	effects::Effects::EffectsToApply effectsToApply;
+	int32_t damagePercent = 100; ///< below 100 while a spell echoes
+	int32_t focusDamage = 0; ///< read before the cast, which takes the focus away ahead of its effects
+	SpellID imbuedSpell; ///< spell that the cast order puts on the arrows
+
+	/// the casting hero, if this is a spell of theirs that deals magical damage; nullptr otherwise
+	const CGHeroInstance * damageSpellHero() const;
+	void echoSpell(ServerCallback * server, const BattleSpellCast & cast);
+	void markSpellSchool(ServerCallback * server, const std::vector<uint32_t> & targets);
 
 	void beforeCast(BattleSpellCast & sc, vstd::RNG & rng, const Target & target);
 	bool isReflected(const battle::Unit * unit, vstd::RNG & rng);

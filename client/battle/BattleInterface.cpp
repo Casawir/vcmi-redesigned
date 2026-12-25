@@ -400,6 +400,7 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 
 	const CSpell * spell = spellID.toSpell();
 	auto targetedTile = sc->tile;
+	const float opacity = sc->echo ? 0.45f : 1.f; // the echo of a spell is drawn faded
 
 	const AudioPath & castSoundPath = spell->getCastSound();
 
@@ -440,15 +441,18 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 			auto hero = sc->side == BattleSide::DEFENDER ? defendingHero : attackingHero;
 			assert(hero);
 
-			addToAnimationStage(EAnimationEvents::BEFORE_HIT, [this, hero, targetedTile, spell]()
+			addToAnimationStage(EAnimationEvents::BEFORE_HIT, [this, hero, targetedTile, spell, opacity]()
 			{
-				stacksController->addNewAnim(new HeroCastAnimation(*this, hero, targetedTile, getBattle()->battleGetStackByPos(targetedTile), spell));
+				stacksController->addNewAnim(new HeroCastAnimation(*this, hero, targetedTile, getBattle()->battleGetStackByPos(targetedTile), spell, opacity));
 			});
 		}
 	}
 
-	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile](){
-		displaySpellHit(spell, targetedTile);
+	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile, opacity, countered = sc->countered](){
+		if(countered)
+			ENGINE->sound().playSound(AudioPath::builtin("ANTIMAGK"));
+		else
+			displaySpellHit(spell, targetedTile, opacity);
 	});
 
 	if(spell->getHeroOrder() && spell->getHeroOrder()->fallingSword)
@@ -486,9 +490,9 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 
 			BattleHex hex = stack->getPosition();
 			if(i == 0)
-				addToAnimationStage(EAnimationEvents::HIT, [this, spell, hex](){ displaySpellEffect(spell, hex); });
+				addToAnimationStage(EAnimationEvents::HIT, [this, spell, hex, opacity](){ displaySpellEffect(spell, hex, opacity); });
 			else
-				addToAnimationStage(EAnimationEvents::HIT, [this, spell, sparks, hex](){ displaySpellAnimationQueue(spell, sparks, hex, false); });
+				addToAnimationStage(EAnimationEvents::HIT, [this, spell, sparks, hex, opacity](){ displaySpellAnimationQueue(spell, sparks, hex, false, opacity); });
 
 			Point directionOffset(30, 0);
 			targetPoints.push_back(stacksController->getStackPositionAtHex(hex, stack) + Point(225, 225) + (stacksController->facingRight(stack) ? -directionOffset : directionOffset));
@@ -510,11 +514,11 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 			{
 				// secondary affected targets (e.g. the sacrificed unit) use a distinct effect if the spell defines one
 				bool useSecondary = affectedIndex > 0 && !spell->animationInfo.affectSecondary.empty();
-				addToAnimationStage(EAnimationEvents::HIT, [this, stack, spell, useSecondary](){
+				addToAnimationStage(EAnimationEvents::HIT, [this, stack, spell, useSecondary, opacity](){
 					if(useSecondary)
-						displaySpellAnimationQueue(spell, spell->animationInfo.affectSecondary, stack->getPosition(), false);
+						displaySpellAnimationQueue(spell, spell->animationInfo.affectSecondary, stack->getPosition(), false, opacity);
 					else
-						displaySpellEffect(spell, stack->getPosition());
+						displaySpellEffect(spell, stack->getPosition(), opacity);
 				});
 			}
 			++affectedIndex;
@@ -592,7 +596,7 @@ void BattleInterface::displayBattleLog(const std::vector<MetaString> & battleLog
 	}
 }
 
-void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit)
+void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity)
 {
 	for(const auto & animation : q)
 	{
@@ -621,9 +625,9 @@ void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const Spe
 				flags |= EffectAnimation::SCREEN_FILL;
 
 			if (!destinationTile.isValid())
-				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, flags, animation.transparency));
+				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, flags, animation.transparency * opacity));
 			else
-				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, destinationTile, flags, animation.transparency));
+				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, destinationTile, flags, animation.transparency * opacity));
 		}
 	}
 }
@@ -634,16 +638,16 @@ void BattleInterface::displaySpellCast(const CSpell * spell, const BattleHex & d
 		displaySpellAnimationQueue(spell, spell->animationInfo.cast, destinationTile, false);
 }
 
-void BattleInterface::displaySpellEffect(const CSpell * spell, const BattleHex & destinationTile)
+void BattleInterface::displaySpellEffect(const CSpell * spell, const BattleHex & destinationTile, float opacity)
 {
 	if(spell)
-		displaySpellAnimationQueue(spell, spell->animationInfo.affect, destinationTile, false);
+		displaySpellAnimationQueue(spell, spell->animationInfo.affect, destinationTile, false, opacity);
 }
 
-void BattleInterface::displaySpellHit(const CSpell * spell, const BattleHex & destinationTile)
+void BattleInterface::displaySpellHit(const CSpell * spell, const BattleHex & destinationTile, float opacity)
 {
 	if(spell)
-		displaySpellAnimationQueue(spell, spell->animationInfo.hit, destinationTile, true);
+		displaySpellAnimationQueue(spell, spell->animationInfo.hit, destinationTile, true, opacity);
 }
 
 CPlayerInterface *BattleInterface::getCurrentPlayerInterface() const

@@ -1499,3 +1499,39 @@ Attacks on the affected unit get no backstab bonus and no flanking bonus.
 Makes the backstab and flanking bonuses of the affected unit's attacks larger.
 
 - val: increase, in percent of the bonus. With 50 a backstab adds 37% damage instead of 25%.
+
+### SPELL_ECHO_CHANCE
+
+A spell of the affected hero that deals damage may hit a second time for half of its damage. There is no second hit if the first one left no damaged unit alive, or only placed obstacles.
+
+- val: chance, in percent
+
+### SPELL_SCHOOL_SWITCH_DAMAGE
+
+A spell of the affected hero that has one school deals more damage to a unit whose last damage from this hero's spells came from another school.
+
+- val: increase, in percent
+
+### SPELL_SCHOOL_MARK
+
+Added in battle to a unit damaged by a spell of a hero with SPELL_SCHOOL_SWITCH_DAMAGE.
+
+- subtype: the spell school
+- val: the side of the hero
+
+### SPELL_FOCUS_DAMAGE
+
+After a round in which the affected hero cast no spell, their next spell is stronger if it deals damage. Any spell ends this, also one that deals no damage, and so does putting a spell on the arrows.
+
+- val: increase, in percent
+
+### IMBUED_ARROWS
+
+The affected hero can put the spell on the arrows with the Enchanted Arrows order, instead of casting a spell and for the mana of that spell. For the rest of the battle shots of the hero's units may cast it on the unit they hit, at the hero's school level, but no higher than advanced. Needs the game setting `combat.heroOrders`.
+
+- subtype: the spell
+- val: chance, in percent
+
+### COUNTERSPELL
+
+The affected hero may once per battle prepare to stop the next spell of the enemy hero. Needs the setting `combat.heroOrders`.

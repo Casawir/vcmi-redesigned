@@ -69,6 +69,11 @@ public:
 	float breachValue() const;
 	/// Whether last attemptCastingSpell found a cast that opens walls our walking units need opened
 	bool canBreachWalls() const { return breachCastFound; }
+	/// prepares a counterspell if the enemy hero can still cast; nothingBetter - there is no spell worth casting
+	bool tryCounterspell(const CGHeroInstance * hero, bool nothingBetter);
+	static constexpr int ENEMY_MANA_WORTH_COUNTERING = 10;
+	/// puts a weakening spell on the arrows, if none is there yet and the shooters are a fair part of the army
+	bool tryImbueArrows(const CGHeroInstance * hero);
 	void evaluateCreatureSpellcast(const CStack * stack, PossibleSpellcast & ps);
 	/// Value that bonuses of a simulated cast add to our army and take away from the enemy. Health that
 	/// the same cast changed is scored separately, so only what the bonuses are worth is counted here

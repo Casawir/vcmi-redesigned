@@ -205,7 +205,12 @@ public:
 		bool mightHeroesOnly = false;
 		bool woundedTargetsOnly = false;
 		bool fallingSword = false; ///< shown as a sword that falls on the target
+		bool counterspell = false; ///< has no effect of its own: stops the next spell of the enemy hero
+		bool imbueArrows = false; ///< puts a weakening spell, chosen by the player, on the arrows of the shooters
 		int32_t duration = 1; ///< rounds, counting the current one
+
+		/// True for an order that changes only the state of its side
+		bool hasNoEffects() const { return counterspell || imbueArrows; }
 	};
 
 	const std::optional<HeroOrder> & getHeroOrder() const;

@@ -1,0 +1,247 @@
+/*
+ * MageSpecializationTest.cpp, part of VCMI engine
+ *
+ * Authors: listed in file AUTHORS in main folder
+ *
+ * License: GNU General Public License v2.0 or later
+ * Full text of license available in license.txt file, in main folder
+ *
+ */
+#include "StdInc.h"
+
+#include "BattleTestFixture.h"
+
+#include "../../../lib/battle/CPlayerBattleCallback.h"
+#include "../../../lib/mapObjects/CGHeroInstance.h"
+#include "../../../lib/spells/CSpell.h"
+
+namespace
+{
+constexpr int pikeman = 0;
+constexpr int archer = 2;
+
+const std::string counterName = "core:counterspell";
+const std::string imbueName = "core:imbueArrows";
+
+bool isCursed(const CStack * unit)
+{
+	return unit->hasBonusFrom(BonusSource::SPELL_EFFECT, BonusSourceID(SpellID(SpellID::CURSE)));
+}
+}
+
+/// The bonuses that the specializations of a spellcasting hero grant
+class MageSpecializationTest : public BattleTestFixture
+{
+public:
+	static inline const BattleHex allyHex = BattleHex(3, 5);
+	static inline const BattleHex enemyHex = BattleHex(12, 5);
+	static inline const BattleHex secondEnemyHex = BattleHex(12, 8);
+
+	CStack * ally = nullptr;
+	CStack * enemy = nullptr;
+
+	void startMageBattle()
+	{
+		overrideSettingBeforeInit(EGameSettings::COMBAT_HERO_ORDERS, true);
+		startGame();
+		startBattle();
+		ally = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, 1000);
+		enemy = addStack(BattleSide::DEFENDER, CreatureID(pikeman), enemyHex, 1000);
+		for(auto * hero : {attackerSideHero, defenderSideHero})
+		{
+			for(const auto spell : {SpellID::MAGIC_ARROW, SpellID::ICE_BOLT, SpellID::LIGHTNING_BOLT, SpellID::CURSE})
+				teachSpell(hero, SpellID(spell));
+			hero->setPrimarySkill(PrimarySkill::SPELL_POWER, 10, ChangeValueMode::ABSOLUTE);
+		}
+	}
+
+	static void grant(CGHeroInstance * hero, BonusType type, int val, BonusSubtypeID subtype = BonusSubtypeID())
+	{
+		hero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, type, BonusSource::OTHER, val, BonusSourceID(), subtype));
+	}
+
+	bool loadArrows(SpellID spell)
+	{
+		BattleAction action = BattleAction::makeHeroSpell(BattleSide::ATTACKER, battle::Target(1), spellByName(imbueName));
+		action.subtype = BonusSubtypeID(spell);
+		// a hero action needs a unit of the side to be active
+		battle()->activeStack = ally->unitId();
+		return act(action);
+	}
+
+	/// Health that one cast of the attacking hero takes from the unit
+	int64_t damageOf(SpellID spell, CStack * target)
+	{
+		const auto before = target->getAvailableHealth();
+		EXPECT_TRUE(castAsHero(attackerSideHero, spell, target));
+		return before - target->getAvailableHealth();
+	}
+};
+
+TEST_F(MageSpecializationTest, echoHitsAgainForHalf)
+{
+	startMageBattle();
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+	endRound();
+
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain + plain / 2);
+	// the echo is shown as a second cast, but it is not one
+	EXPECT_EQ(gameState()->getBattle(BattleID(0))->getSide(BattleSide::ATTACKER).castSpellsCount, 1);
+}
+
+TEST_F(MageSpecializationTest, noEchoWithoutASurvivingVictim)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+	const CStack * single = addStack(BattleSide::DEFENDER, CreatureID(pikeman), secondEnemyHex, 1);
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, single));
+
+	EXPECT_FALSE(single->alive());
+	EXPECT_EQ(server.castsOf(SpellID(SpellID::MAGIC_ARROW)).size(), 1);
+}
+
+TEST_F(MageSpecializationTest, noEchoOfASpellThatOnlyPlacesObstacles)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+	teachSpell(attackerSideHero, SpellID(SpellID::FIRE_WALL));
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::FIRE_WALL, battle::Target{battle::Destination(BattleHex(8, 5))}));
+
+	EXPECT_EQ(server.castsOf(SpellID(SpellID::FIRE_WALL)).size(), 1);
+}
+
+TEST_F(MageSpecializationTest, echoKeepsTheShareOfEveryTargetOfAChain)
+{
+	startMageBattle();
+	teachSpell(attackerSideHero, SpellID(SpellID::CHAIN_LIGHTNING));
+	// two casts of a spell of level 4
+	attackerSideHero->mana = 100;
+	// the chain goes from the single pikeman, who dies of the first hit, on to the large stack
+	const CStack * first = addStack(BattleSide::DEFENDER, CreatureID(pikeman), BattleHex(12, 7), 1);
+	const auto chainAt = [this](const CStack * target)
+	{
+		const auto before = enemy->getAvailableHealth();
+		EXPECT_TRUE(castAsHero(attackerSideHero, SpellID::CHAIN_LIGHTNING, target));
+		EXPECT_FALSE(target->alive());
+		return before - enemy->getAvailableHealth();
+	};
+	const auto plain = chainAt(first);
+	ASSERT_GT(plain, 0);
+	endRound();
+
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+	// added only now, or the first chain would have reached and killed him
+	const CStack * second = addStack(BattleSide::DEFENDER, CreatureID(pikeman), BattleHex(12, 3), 1);
+
+	EXPECT_EQ(chainAt(second), plain + plain / 2);
+}
+
+TEST_F(MageSpecializationTest, spellOfAnotherSchoolThanTheLastHitsHarder)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_SCHOOL_SWITCH_DAMAGE, 30);
+	const auto ice = damageOf(SpellID::ICE_BOLT, enemy);
+	endRound();
+	EXPECT_EQ(damageOf(SpellID::ICE_BOLT, enemy), ice);
+	endRound();
+	damageOf(SpellID::LIGHTNING_BOLT, enemy);
+	endRound();
+
+	EXPECT_EQ(damageOf(SpellID::ICE_BOLT, enemy), ice * 130 / 100);
+}
+
+TEST_F(MageSpecializationTest, roundWithoutASpellStrengthensTheNextOne)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_FOCUS_DAMAGE, 30);
+	// endRound() needs an active unit, which the fixture has only after an action
+	const auto passRound = [this]()
+	{
+		ASSERT_TRUE(act(BattleAction::makeDefend(ally)));
+		endRound();
+	};
+	passRound(); // the fixture starts at round 0, which gives no focus
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+	endRound();
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain);
+	endRound();
+	passRound();
+
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain * 130 / 100);
+}
+
+TEST_F(MageSpecializationTest, counterspellStopsOnlyTheNextEnemySpell)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::COUNTERSPELL, 1);
+	ASSERT_TRUE(castAsHero(attackerSideHero, spellByName(counterName), battle::Target(1)));
+
+	const auto healthBefore = ally->getAvailableHealth();
+	const auto manaBefore = defenderSideHero->mana;
+	ASSERT_TRUE(castAsHero(defenderSideHero, SpellID::MAGIC_ARROW, ally));
+	EXPECT_EQ(ally->getAvailableHealth(), healthBefore);
+	EXPECT_LT(defenderSideHero->mana, manaBefore);
+	endRound();
+
+	ASSERT_TRUE(castAsHero(defenderSideHero, SpellID::MAGIC_ARROW, ally));
+	EXPECT_LT(ally->getAvailableHealth(), healthBefore);
+	EXPECT_FALSE(castAsHero(attackerSideHero, spellByName(counterName), battle::Target(1)));
+}
+
+TEST_F(MageSpecializationTest, counterspellNeedsItsSpecialization)
+{
+	startMageBattle();
+
+	EXPECT_FALSE(attackerSideHero->canCastThisSpell(spellByName(counterName).toSpell()));
+}
+
+TEST_F(MageSpecializationTest, shotsPutTheChosenSpellOnTheTargetOnly)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(SpellID(SpellID::CURSE)));
+	// at expert level an ordinary curse takes the whole army
+	attackerSideHero->setSecSkillLevel(SecondarySkill::FIRE_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	const CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 10);
+	const CStack * other = addStack(BattleSide::DEFENDER, CreatureID(pikeman), secondEnemyHex, 1000);
+	const auto manaBefore = attackerSideHero->mana;
+	const auto cost = battle()->battleGetSpellCost(SpellID(SpellID::CURSE).toSpell(), attackerSideHero);
+
+	ASSERT_TRUE(loadArrows(SpellID::CURSE));
+	EXPECT_EQ(attackerSideHero->mana, manaBefore - cost);
+	EXPECT_FALSE(isCursed(enemy));
+	// loading the arrows takes the place of the spell of the round
+	EXPECT_FALSE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, enemy)));
+
+	EXPECT_TRUE(isCursed(enemy));
+	EXPECT_FALSE(isCursed(other));
+}
+
+TEST_F(MageSpecializationTest, anOrdinaryCastPutsNothingOnTheArrows)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(SpellID(SpellID::CURSE)));
+	const CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 10);
+	const CStack * other = addStack(BattleSide::DEFENDER, CreatureID(pikeman), secondEnemyHex, 1000);
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::CURSE, other));
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, enemy)));
+
+	EXPECT_FALSE(isCursed(enemy));
+}
+
+TEST_F(MageSpecializationTest, onlyASpellOfTheSpecializationGoesOnTheArrows)
+{
+	startMageBattle();
+	EXPECT_FALSE(attackerSideHero->canCastThisSpell(spellByName(imbueName).toSpell()));
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(SpellID(SpellID::CURSE)));
+
+	EXPECT_FALSE(loadArrows(SpellID::MAGIC_ARROW));
+	attackerSideHero->mana = 0;
+	EXPECT_FALSE(loadArrows(SpellID::CURSE));
+}

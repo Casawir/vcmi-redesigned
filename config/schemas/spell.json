@@ -573,6 +573,8 @@
 				"mightHeroesOnly" : { "type" : "boolean" },
 				"woundedTargetsOnly" : { "type" : "boolean" },
 				"fallingSword" : { "type" : "boolean" },
+				"counterspell" : { "type" : "boolean" },
+				"imbueArrows" : { "type" : "boolean" },
 				"duration" : { "type" : "number", "minimum" : 1 }
 			}
 		},

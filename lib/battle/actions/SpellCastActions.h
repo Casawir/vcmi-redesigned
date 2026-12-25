@@ -48,6 +48,7 @@ class HeroSpellAction : public SpellCastAction
 public:
 	using SpellCastAction::SpellCastAction;
 
+	bool validate(const IGameInfoCallback & game, const CBattleInfoCallback & battle, const BattleAction & action, spells::Problem & problem) const override;
 	void apply(IBattleActionEnvironment & env, const CBattleInfoCallback & battle, const BattleAction & action) const override;
 
 protected:

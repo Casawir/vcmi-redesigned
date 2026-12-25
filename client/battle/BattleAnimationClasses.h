@@ -372,6 +372,7 @@ class HeroCastAnimation : public BattleAnimation
 	const CStack * target;
 	const CSpell * spell;
 	BattleHex tile;
+	float opacity; ///< of the projectile
 	bool projectileEmitted;
 	bool hitEmitted = false;
 
@@ -382,7 +383,7 @@ class HeroCastAnimation : public BattleAnimation
 	bool hasOngoingSpellEffectAnimation();
 
 public:
-	HeroCastAnimation(BattleInterface & owner, std::shared_ptr<BattleHero> hero, BattleHex dest, const CStack * defender, const CSpell * spell);
+	HeroCastAnimation(BattleInterface & owner, std::shared_ptr<BattleHero> hero, BattleHex dest, const CStack * defender, const CSpell * spell, float opacity);
 
 	void tick(uint32_t msPassed) override;
 	bool init() override;

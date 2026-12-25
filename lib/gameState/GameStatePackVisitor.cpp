@@ -1573,16 +1573,37 @@ void GameStatePackVisitor::visitStartAction(StartAction & pack)
 
 void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 {
-	if(pack.castByHero && pack.side != BattleSide::NONE)
+	if(pack.castByHero && !pack.echo && pack.side != BattleSide::NONE)
 	{
 		auto & side = gs.getBattle(pack.battleID)->getSide(pack.side);
 		side.castSpellsCount++;
 
 		// orders cannot be learned from the enemy, so they are not part of the history
 		if(const CSpell * spell = pack.spellID.toSpell(); spell->isHeroOrder())
+		{
 			side.zeal -= spell->getCost(0);
+			if(spell->getHeroOrder()->counterspell)
+			{
+				side.mage.counterspellReady = true;
+				side.mage.counterspellUsed = true;
+			}
+			if(pack.imbuedSpell.hasValue())
+			{
+				// the mana of the loaded spell is spent, so it counts as a cast for Spell Focus
+				side.mage.imbuedSpell = pack.imbuedSpell;
+				side.mage.focused = false;
+				side.mage.castThisRound = true;
+			}
+		}
 		else
-			side.usedSpellsHistory.push_back(pack.spellID);
+		{
+			side.mage.focused = false;
+			side.mage.castThisRound = true;
+			if(pack.countered)
+				gs.getBattle(pack.battleID)->getSide(CBattleInfoEssentials::otherSide(pack.side)).mage.counterspellReady = false;
+			else
+				side.usedSpellsHistory.push_back(pack.spellID);
+		}
 	}
 }
 

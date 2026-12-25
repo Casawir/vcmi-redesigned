@@ -1142,13 +1142,14 @@ EffectAnimation::~EffectAnimation()
 	assert(effectFinished);
 }
 
-HeroCastAnimation::HeroCastAnimation(BattleInterface & owner, std::shared_ptr<BattleHero> hero, BattleHex dest, const CStack * defender, const CSpell * spell):
+HeroCastAnimation::HeroCastAnimation(BattleInterface & owner, std::shared_ptr<BattleHero> hero, BattleHex dest, const CStack * defender, const CSpell * spell, float opacity):
 	BattleAnimation(owner),
 	projectileEmitted(false),
 	hero(hero),
 	target(defender),
 	tile(dest),
-	spell(spell)
+	spell(spell),
+	opacity(opacity)
 {
 }
 
@@ -1187,7 +1188,7 @@ void HeroCastAnimation::initializeProjectile()
 		owner.projectilesController->createFallingSword(owner.stacksController->getStrikePoint(target), hero->strikeSword());
 	}
 	else
-		owner.projectilesController->createSpellProjectile( nullptr, srccoord, destcoord, spell);
+		owner.projectilesController->createSpellProjectile( nullptr, srccoord, destcoord, spell, opacity);
 }
 
 bool HeroCastAnimation::hasProjectile() const

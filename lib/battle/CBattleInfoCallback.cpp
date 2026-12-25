@@ -28,6 +28,7 @@
 #include "../spells/ISpellMechanics.h"
 #include "../spells/Problem.h"
 #include "../spells/CSpell.h"
+#include "../spells/CSpellHandler.h"
 #include "../mapObjects/CGTownInstance.h"
 #include "../networkPacks/PacksForClientBattle.h"
 #include "../BattleFieldHandler.h"
@@ -2167,6 +2168,19 @@ int32_t CBattleInfoCallback::battleGetSpellCost(const spells::Spell * sp, const 
 	}
 
 	return std::max(0, ret - manaReduction + manaIncrease);
+}
+
+std::vector<SpellID> CBattleInfoCallback::battleGetImbuableSpells(const CGHeroInstance * hero) const
+{
+	std::vector<SpellID> result;
+	for(const auto & spell : LIBRARY->spellh->getObjects())
+	{
+		if(!spell->isHeroOrder()
+			&& hero->hasBonusOfType(BonusType::IMBUED_ARROWS, BonusSubtypeID(spell->getId()))
+			&& spell->canBeCast(this, spells::Mode::HERO, hero))
+			result.push_back(spell->getId());
+	}
+	return result;
 }
 
 bool CBattleInfoCallback::battleHasShootingPenalty(const battle::Unit * shooter, const BattleHex & destHex) const

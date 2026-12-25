@@ -20,6 +20,7 @@ class BattleHex;
 class GameResID;
 class MetaString;
 class PlayerColor;
+class SpellID;
 enum class BattleSide : int8_t;
 
 namespace battle
@@ -65,8 +66,9 @@ public:
 	virtual void rangedAttack(const battle::Unit & attacker, const BattleHex & destination) = 0;
 	/// Casts the spell of the unit at the target with the given mode and spell level
 	virtual void castSpell(const battle::Unit & caster, const CSpell * spell, spells::Mode mode, int level, const battle::Target & target) = 0;
-	/// Casts the spell of the hero of the side at the target, and spends the charge of a spell cast from an artifact
-	virtual void castHeroSpell(BattleSide side, const CSpell * spell, const battle::Target & target) = 0;
+	/// Casts the spell of the hero of the side at the target, and spends the charge of a spell cast from an artifact.
+	/// imbuedSpell - the spell that an order puts on the arrows, if any
+	virtual void castHeroSpell(BattleSide side, const CSpell * spell, const battle::Target & target, SpellID imbuedSpell) = 0;
 	/// Random generator of the server
 	virtual vstd::RNG & getRandom() = 0;
 	virtual void endBattle(EBattleResult result, BattleSide winner) = 0;

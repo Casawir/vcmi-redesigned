@@ -260,5 +260,73 @@
 			"persistent" : true,
 			"special" : true
 		}
+	},
+	"counterspell" : {
+		"type" : "combat",
+		"name" : "Counterspell",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "counterspell" : true },
+		"sounds" : {
+			"cast" : "ANTIMAGK"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+				"cost" : 0,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {}
+			}
+		},
+		"flags" : {
+			"positive" : true,
+			"nonMagical" : true,
+			"special" : true
+		}
+	},
+	"imbueArrows" : {
+		"type" : "combat",
+		"name" : "Enchanted Arrows",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "imbueArrows" : true },
+		"sounds" : {
+			"cast" : "CURSE"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+				"cost" : 0,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {}
+			}
+		},
+		"flags" : {
+			"positive" : true,
+			"nonMagical" : true,
+			"special" : true
+		}
 	}
 }

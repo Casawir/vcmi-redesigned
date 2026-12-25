@@ -169,6 +169,7 @@ set(test_SRCS
 		server/battles/RangedActionTest.cpp
 		server/battles/RebirthTest.cpp
 		server/battles/HeroOrderTest.cpp
+		server/battles/MageSpecializationTest.cpp
 		server/battles/SoulStealTest.cpp
 		server/battles/SpellcastActionTest.cpp
 		server/battles/SpellTargetStepTest.cpp

@@ -21,6 +21,8 @@
 #include "../networkPacks/PacksForClientBattle.h"
 #include "../networkPacks/SetStackEffect.h"
 #include "../CStack.h"
+#include "../bonuses/Bonus.h"
+#include "../mapObjects/CGHeroInstance.h"
 #include "effects/Effect.h"
 
 #include <vstd/RNG.h>
@@ -130,13 +132,30 @@ namespace SRSLPraserHelpers
 	}
 }
 
+static std::optional<SpellSchool> onlySchool(const Spell & spell)
+{
+	std::optional<SpellSchool> result;
+	int schools = 0;
+	spell.forEachSchool([&](const SpellSchool & school, bool & stop)
+	{
+		result = school;
+		schools++;
+	});
+	return schools == 1 ? result : std::nullopt;
+}
+
 BattleSpellMechanics::BattleSpellMechanics(const IBattleCast * event,
 										   std::shared_ptr<effects::Effects> effects_,
 										   std::shared_ptr<IReceptiveCheck> targetCondition_):
 	BaseMechanics(event),
 	effects(std::move(effects_)),
 	targetCondition(std::move(targetCondition_))
-{}
+{
+	imbuedSpell = event->getImbuedSpell();
+	if(const auto * hero = damageSpellHero())
+		if(const int focus = hero->valOfBonuses(BonusType::SPELL_FOCUS_DAMAGE); focus && battle()->battleGetMageState(casterSide).focused)
+			focusDamage = focus;
+}
 
 void BattleSpellMechanics::forEachEffect(const std::function<bool (const spells::effects::Effect &)> & fn) const
 {
@@ -154,6 +173,96 @@ void BattleSpellMechanics::forEachEffect(const std::function<bool (const spells:
 }
 
 BattleSpellMechanics::~BattleSpellMechanics() = default;
+
+const CGHeroInstance * BattleSpellMechanics::damageSpellHero() const
+{
+	if(mode != Mode::HERO || !owner->isDamage() || !owner->isMagical())
+		return nullptr;
+	return dynamic_cast<const CGHeroInstance *>(caster);
+}
+
+int64_t BattleSpellMechanics::adjustEffectValue(const battle::Unit * target) const
+{
+	int64_t result = BaseMechanics::adjustEffectValue(target);
+	const auto * hero = damageSpellHero();
+	if(!hero)
+		return result;
+
+	int bonus = focusDamage;
+
+	const int change = hero->valOfBonuses(BonusType::SPELL_SCHOOL_SWITCH_DAMAGE);
+	const auto school = change && target ? onlySchool(*owner) : std::nullopt;
+	if(school)
+	{
+		const auto marks = target->getBonusesOfType(BonusType::SPELL_SCHOOL_MARK);
+		const bool switched = std::ranges::any_of(*marks, [&](const auto & mark)
+		{
+			return mark->val == static_cast<int>(casterSide) && mark->subtype.template as<SpellSchool>() != *school;
+		});
+		if(switched)
+			bonus += change;
+	}
+
+	return result * (100 + bonus) / 100 * damagePercent / 100;
+}
+
+void BattleSpellMechanics::echoSpell(ServerCallback * server, const BattleSpellCast & cast)
+{
+	BattleLogMessage log;
+	log.battleID = battle()->getBattle()->getBattleID();
+	MetaString line;
+	line.appendTextID("vcmi.battle.spellEcho.log");
+	line.replaceName(getSpellId());
+	log.lines.push_back(line);
+	server->apply(log);
+
+	BattleSpellCast again = cast;
+	again.echo = true;
+	again.manaGained = 0;
+	again.resistedCres.clear();
+	again.reflectedCres.clear();
+	std::erase_if(again.affectedCres, [this](uint32_t id)
+	{
+		const auto * unit = battle()->battleGetUnitByID(id);
+		return !unit || !unit->alive();
+	});
+	server->apply(again);
+
+	damagePercent = 50;
+	for(auto & p : effectsToApply)
+		p.first->apply(server, this, p.second);
+	damagePercent = 100;
+}
+
+void BattleSpellMechanics::markSpellSchool(ServerCallback * server, const std::vector<uint32_t> & targets)
+{
+	const auto school = onlySchool(*owner);
+	if(!school)
+		return;
+
+	const int side = static_cast<int>(casterSide);
+	const Bonus mark(BonusDuration::ONE_BATTLE, BonusType::SPELL_SCHOOL_MARK, BonusSource::OTHER, side, BonusSourceID(), BonusSubtypeID(*school));
+
+	SetStackEffect sse;
+	sse.battleID = battle()->getBattle()->getBattleID();
+	for(const uint32_t id : targets)
+	{
+		const auto * unit = battle()->battleGetUnitByID(id);
+		if(!unit || !unit->alive())
+			continue;
+
+		std::vector<Bonus> old;
+		for(const auto & bonus : *unit->getBonusesOfType(BonusType::SPELL_SCHOOL_MARK))
+			if(bonus->val == side)
+				old.push_back(*bonus);
+		if(!old.empty())
+			sse.toRemove.emplace_back(id, old);
+		sse.toAdd.emplace_back(id, std::vector<Bonus>{mark});
+	}
+
+	if(!sse.toAdd.empty())
+		server->apply(sse);
+}
 
 void BattleSpellMechanics::applyEffects(ServerCallback * server, const Target & targets, bool indirect, bool ignoreImmunity) const
 {
@@ -201,6 +310,10 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 			{
 				if(battle()->battleGetZeal(casterSide) < owner->getCost(0))
 					genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
+				else if(owner->getHeroOrder()->counterspell && battle()->battleGetMageState(casterSide).counterspellUsed)
+					genProblem = ESpellCastProblem::CASTS_PER_TURN_LIMIT;
+				else if(owner->getHeroOrder()->imbueArrows && battle()->battleGetImbuableSpells(castingHero).empty())
+					genProblem = ESpellCastProblem::NO_APPROPRIATE_TARGET;
 			}
 			else if(castingHero->mana < battle()->battleGetSpellCost(owner, castingHero)) //not enough mana
 				genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
@@ -236,6 +349,9 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 	//like Orb of Inhibition, spell level limits never block level-0 creature abilities
 	if(getSpellLevel() > 0 && (battle()->battleMaxSpellLevel(side) < getSpellLevel() || battle()->battleMinSpellLevel(side) > getSpellLevel()))
 		return adaptProblem(ESpellCastProblem::SPELL_LEVEL_LIMIT_EXCEEDED, problem);
+
+	if(owner->isHeroOrder() && owner->getHeroOrder()->hasNoEffects())
+		return true;
 
 	return effects->applicable(problem, this);
 }
@@ -290,6 +406,9 @@ bool BattleSpellMechanics::canBeCastAt(const Target & target, Problem & problem)
 {
 	if(!canBeCast(problem))
 		return false;
+
+	if(owner->isHeroOrder() && owner->getHeroOrder()->hasNoEffects())
+		return true;
 
 	Target spellTarget = transformSpellTarget(target);
 
@@ -383,6 +502,11 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 	//calculate spell cost; an order costs zeal, which the pack of the cast takes away
 	if(mode == Mode::HERO && owner->isHeroOrder())
 	{
+		if(owner->getHeroOrder()->imbueArrows)
+		{
+			sc.imbuedSpell = imbuedSpell;
+			spellCost = battle()->battleGetSpellCost(imbuedSpell.toSpell(), caster->getHeroCaster());
+		}
 		sc.activeCast = true;
 	}
 	else if(mode == Mode::HERO)
@@ -409,7 +533,12 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 		sc.activeCast = true;
 	}
 
-	beforeCast(sc, *server->getRNG(), target);
+	sc.countered = mode == Mode::HERO && !owner->isHeroOrder() && battle()->battleGetMageState(battle()->otherSide(casterSide)).counterspellReady;
+
+	if(sc.countered)
+		effectsToApply.clear(); // the mana and the cast are spent, and nothing else happens
+	else
+		beforeCast(sc, *server->getRNG(), target);
 
 	BattleLogMessage castDescription;
 	castDescription.battleID = battle()->getBattle()->getBattleID();
@@ -425,14 +554,22 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 			MetaString line;
 			if(mode == Mode::HERO && owner->isHeroOrder())
 			{
-				line.appendTextID("vcmi.battle.heroOrder.log");
+				const bool imbues = owner->getHeroOrder()->imbueArrows;
+				line.appendTextID(imbues ? "vcmi.battle.imbueArrows.log" : "vcmi.battle.heroOrder.log");
 				line.replaceTextID(caster->getHeroCaster()->getNameTextID());
-				line.replaceName(getSpellId());
+				line.replaceName(imbues ? imbuedSpell : getSpellId());
 			}
 			else
 				caster->getCastDescription(owner, affectedUnits, line);
 			if(!line.empty())
 				castDescription.lines.push_back(line);
+			if(sc.countered)
+			{
+				MetaString stopped;
+				stopped.appendTextID("vcmi.battle.counterspell.log");
+				stopped.replaceName(getSpellId());
+				castDescription.lines.push_back(stopped);
+			}
 		}
 		break;
 
@@ -471,8 +608,36 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 
 	server->apply(sc);
 
+	// ids, since a unit that dies of the spell may be removed from the battle
+	std::vector<uint32_t> damaged;
+	std::vector<int64_t> healthBefore;
+	const auto * damageHero = sc.countered ? nullptr : damageSpellHero();
+	if(damageHero)
+		for(const auto * unit : affectedUnits)
+		{
+			damaged.push_back(unit->unitId());
+			healthBefore.push_back(unit->getAvailableHealth());
+		}
+
 	for(auto & p : effectsToApply)
 		p.first->apply(server, this, p.second);
+
+	if(damageHero)
+	{
+		// obstacle spells count as damage spells too and hurt nobody here, and a spell can kill all it hits
+		bool hurtSurvivor = false;
+		for(size_t i = 0; i < damaged.size(); i++)
+		{
+			const auto * unit = battle()->battleGetUnitByID(damaged[i]);
+			hurtSurvivor |= unit && unit->alive() && unit->getAvailableHealth() < healthBefore[i];
+		}
+
+		const int echo = damageHero->valOfBonuses(BonusType::SPELL_ECHO_CHANCE);
+		if(hurtSurvivor && echo > 0 && server->getRNG()->nextInt(0, 99) < echo)
+			echoSpell(server, sc);
+		if(damageHero->hasBonusOfType(BonusType::SPELL_SCHOOL_SWITCH_DAMAGE))
+			markSpellSchool(server, damaged);
+	}
 
 	// send empty event to client
 	// temporary(?) workaround to force animations to trigger
@@ -481,7 +646,7 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 	server->apply(fakeEvent);
 
 	// Notify after applying all effects. Only deliberate casts generate SPELL_HIT.
-	if(sc.activeCast)
+	if(sc.activeCast && !sc.countered)
 	{
 		// Hero and unit IDs share a numeric range, so hero casts have no caster unit.
 		const auto * casterUnit = sc.castByHero ? nullptr : battle()->battleGetUnitByID(sc.casterStack);

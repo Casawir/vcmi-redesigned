@@ -150,6 +150,8 @@ void AssetGenerator::initialize()
 
 	animationFiles[AnimationPath::builtin("SPRITES/heroStrikeDust")] = createHeroStrikeDust();
 	imageFiles[ImagePath::builtin("generated/heroOrderFinishOff")] = [this](){ return createHeroOrderFinishOffIcon();};
+	imageFiles[ImagePath::builtin("generated/heroOrderCounterspell")] = [this](){ return createHeroOrderCounterspellIcon();};
+	imageFiles[ImagePath::builtin("generated/heroOrderImbueArrows")] = [this](){ return createHeroOrderImbueArrowsIcon();};
 
 	createPaletteShiftedSprites();
 }
@@ -1256,6 +1258,24 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
 						canvas.drawPoint(Point(x, y), ColorRGBA(20, 10, 4, 255));
 		}
 
+	return result;
+}
+
+AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderCounterspellIcon() const
+{
+	// the Orb of Inhibition, the artifact of the game that stops spells
+	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
+	const auto picture = ENGINE->renderHandler().loadImage(AnimationPath::builtin("Artifact"), 126, 0, EImageBlitMode::COLORKEY);
+	result->getCanvas().draw(picture, Point(0, 0));
+	return result;
+}
+
+AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderImbueArrowsIcon() const
+{
+	// the Angel Feather Arrows, an artifact of the game
+	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
+	const auto picture = ENGINE->renderHandler().loadImage(AnimationPath::builtin("Artifact"), 62, 0, EImageBlitMode::COLORKEY);
+	result->getCanvas().draw(picture, Point(0, 0));
 	return result;
 }
 

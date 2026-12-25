@@ -293,12 +293,13 @@ public:
 		parameters.cast(processor.gameHandler->spellcastEnvironment(), target);
 	}
 
-	void castHeroSpell(BattleSide side, const CSpell * spell, const battle::Target & target) override
+	void castHeroSpell(BattleSide side, const CSpell * spell, const battle::Target & target, SpellID imbuedSpell) override
 	{
 		const CGHeroInstance * hero = battle.battleGetFightingHero(side);
 		spells::BattleCast parameters(&battle, hero, spells::Mode::HERO, spell);
+		parameters.imbuedSpell = imbuedSpell;
 		parameters.cast(processor.gameHandler->spellcastEnvironment(), target);
-		processor.gameHandler->useChargeBasedSpell(hero->id, spell->getId());
+		processor.gameHandler->useChargeBasedSpell(hero->id, imbuedSpell.hasValue() ? imbuedSpell : spell->getId());
 	}
 
 	vstd::RNG & getRandom() override
@@ -1095,6 +1096,32 @@ void BattleActionProcessor::handleAfterAttackCasting(const CBattleInfoCallback &
 
 	if(defender->alive())
 		attackCasting(battle, payload.ranged, BonusType::SPELL_AFTER_ATTACK, attacker, defender);
+
+	if(payload.ranged && defender->alive())
+		castImbuedArrows(battle, attacker, defender);
+}
+
+void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle, const CStack * attacker, const CStack * defender)
+{
+	const CGHeroInstance * hero = battle.battleGetFightingHero(attacker->unitSide());
+	if(!hero || !hero->hasBonusOfType(BonusType::IMBUED_ARROWS))
+		return;
+
+	const SpellID loaded = battle.battleGetMageState(attacker->unitSide()).imbuedSpell;
+	if(!loaded.hasValue() || !hero->hasBonusOfType(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded)))
+		return;
+
+	const CSpell * spell = loaded.toSpell();
+	// at expert level a mass spell would take the whole enemy army
+	spells::AbilityCaster caster(attacker, std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED));
+	spells::Target target;
+	target.emplace_back(defender);
+	spells::BattleCast parameters(&battle, &caster, spells::Mode::PASSIVE, spell);
+
+	const int chance = hero->valOfBonuses(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded));
+	if(spell->battleMechanics(&parameters)->canBeCastAt(target)
+		&& gameHandler->randomizer->rollCombatAbility(battle.getBattle()->getSideArmy(attacker->unitSide())->id, std::min(chance, 100)))
+		parameters.cast(gameHandler->spellcastEnvironment(), target);
 }
 
 void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battle, BattleAttack & bat, std::shared_ptr<battle::CUnitState> attackerState, BattleEventPayload & payload, const battle::Unit * def, int distance, bool secondary) const
