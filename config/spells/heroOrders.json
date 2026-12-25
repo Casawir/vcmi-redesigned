@@ -1,0 +1,264 @@
+{
+	// Actions a hero takes in battle instead of casting a spell. They need no spellbook and their
+	// cost is paid with zeal, which grows when the units of the hero attack. See the settings
+	// combat.heroOrders, combat.heroOrderStartingZeal and combat.heroOrderMaxZeal.
+	"heroStrike" : {
+		"type" : "combat",
+		"name" : "Hero's Strike",
+		"school" : {},
+		"level" : 0,
+		"power" : 10,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "fallingSword" : true },
+		"sounds" : {
+			"cast" : "BALLSHOT"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Hero's Strike}\n\nThe hero strikes the chosen enemy unit. Damage is 20, plus 10 for every point of Attack. Costs no zeal, but takes the place of a spell this turn.",
+				"cost" : 0,
+				"power" : 20,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"directDamage" : { "type" : "damage" }
+				}
+			}
+		},
+		"flags" : {
+			"damage" : true,
+			"negative" : true,
+			"nonMagical" : true,
+			"special" : true
+		}
+	},
+	"orderCharge" : {
+		"type" : "combat",
+		"name" : "Charge",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"animation" : {
+			"affect" : [ { "effectName" : "bloodlust" } ]
+		},
+		"sounds" : {
+			"cast" : "BLOODLUS"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Charge}\n\nAll your units gain +2 speed and deal 15% more damage hand to hand, this round and the next. Costs 6 zeal.",
+				"cost" : 6,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"charge" : {
+						"type" : "timed",
+						"bonus" : {
+							"speed" : {
+								"type" : "STACKS_SPEED",
+								"val" : 2,
+								"duration" : "N_TURNS"
+							},
+							"meleeDamage" : {
+								"type" : "PERCENTAGE_DAMAGE_BOOST",
+								"subtype" : "damageTypeMelee",
+								"val" : 15,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			}
+		},
+		"flags" : {
+			"positive" : true,
+			"nonMagical" : true,
+			"persistent" : true,
+			"special" : true
+		}
+	},
+	"orderHoldLine" : {
+		"type" : "combat",
+		"name" : "Hold the Line",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"animation" : {
+			"affect" : [ "C13SPE0" ]
+		},
+		"sounds" : {
+			"cast" : "SHIELD"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Hold the Line}\n\nAll your units take 20% less damage, this round and the next. Costs 6 zeal.",
+				"cost" : 6,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"holdLine" : {
+						"type" : "timed",
+						"bonus" : {
+							"meleeReduction" : {
+								"type" : "GENERAL_DAMAGE_REDUCTION",
+								"subtype" : "damageTypeMelee",
+								"val" : 20,
+								"duration" : "N_TURNS"
+							},
+							"rangedReduction" : {
+								"type" : "GENERAL_DAMAGE_REDUCTION",
+								"subtype" : "damageTypeRanged",
+								"val" : 20,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			}
+		},
+		"flags" : {
+			"positive" : true,
+			"nonMagical" : true,
+			"persistent" : true,
+			"special" : true
+		}
+	},
+	"orderVolley" : {
+		"type" : "combat",
+		"name" : "Volley",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"animation" : {
+			"affect" : [ "C12SPA0" ]
+		},
+		"sounds" : {
+			"cast" : "PRECISON"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Volley}\n\nAll your shooters deal 25% more damage with shots, this round and the next. Costs 4 zeal.",
+				"cost" : 4,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"volley" : {
+						"type" : "timed",
+						"bonus" : {
+							"rangedDamage" : {
+								"type" : "PERCENTAGE_DAMAGE_BOOST",
+								"subtype" : "damageTypeRanged",
+								"val" : 25,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			}
+		},
+		"targetCondition" : {
+			"allOf" : {
+				"bonus.SHOOTER" : "absolute"
+			}
+		},
+		"flags" : {
+			"positive" : true,
+			"nonMagical" : true,
+			"persistent" : true,
+			"special" : true
+		}
+	},
+	"orderFinishOff" : {
+		"type" : "combat",
+		"name" : "Finish Off the Wounded",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"targetType" : "CREATURE",
+		"heroOrder" : { "mightHeroesOnly" : true, "woundedTargetsOnly" : true, "duration" : 2 },
+		"animation" : {
+			"affect" : [ "C04SPW" ]
+		},
+		"sounds" : {
+			"cast" : "CURSE"
+		},
+		"levels" : {
+			// a spell without legacy data needs every level listed, or "base" is not applied to it
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {},
+			"base" : {
+				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage, this round and the next. Costs 5 zeal.",
+				"cost" : 5,
+				"power" : 0,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"finishOff" : {
+						"type" : "timed",
+						"bonus" : {
+							"meleeWeakness" : {
+								"type" : "GENERAL_DAMAGE_REDUCTION",
+								"subtype" : "damageTypeMelee",
+								"val" : -35,
+								"duration" : "N_TURNS"
+							},
+							"rangedWeakness" : {
+								"type" : "GENERAL_DAMAGE_REDUCTION",
+								"subtype" : "damageTypeRanged",
+								"val" : -35,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			}
+		},
+		"flags" : {
+			"negative" : true,
+			"nonMagical" : true,
+			"persistent" : true,
+			"special" : true
+		}
+	}
+}

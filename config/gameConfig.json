@@ -97,7 +97,8 @@
 		"config/spells/timed.json",
 		"config/spells/ability.json",
 		"config/spells/vcmiAbility.json",
-		"config/spells/moats.json"
+		"config/spells/moats.json",
+		"config/spells/heroOrders.json"
 	],
 	"spellSchools" :
 	[
@@ -660,6 +661,11 @@
 			"oneHexTriggersObstacles": false,
 			// Allow area shooters with SPELL_LIKE_ATTACK bonus such as liches or magogs to target empty hexes
 			"areaShotCanTargetEmptyHex" : false,
+			// Heroes can strike an enemy unit, and might heroes can give orders, instead of casting a spell
+			"heroOrders" : false,
+			// Zeal a hero has when a battle starts, and the most they can hold. Each attack of their units adds 1.
+			"heroOrderStartingZeal" : 3,
+			"heroOrderMaxZeal" : 12,
 			// Amount of first rounds since battle start which disallow fleeing/surrendering as attacker after casting spell - part of established H3 PvP standard rules, HotA default is 1
 			"noSpellHitAndRunRounds" : 0,
 			// Cost of surrendering is recruit cost of hero army divided by this value, before any discounts are applied

@@ -114,6 +114,11 @@ int32_t BattleProxy::getCastSpells(BattleSide side) const
 	return subject->battleCastSpells(side);
 }
 
+int32_t BattleProxy::getZeal(BattleSide side) const
+{
+	return subject->getBattle()->getZeal(side);
+}
+
 int32_t BattleProxy::getEnchanterCounter(BattleSide side) const
 {
 	return subject->battleGetEnchanterCounter(side);

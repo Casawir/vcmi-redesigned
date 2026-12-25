@@ -4847,6 +4847,10 @@ void CGameHandler::useChargeBasedSpell(const ObjectInstanceID & heroObjectID, co
 	assert(hero);
 	assert(hero->canCastThisSpell(spellID.toSpell()));
 
+	// an order comes from the hero, not from a spellbook or an artifact
+	if(spellID.toSpell()->isHeroOrder())
+		return;
+
 	// Check if hero used charge based spell
 	// Try to find other sources of the spell besides the charged artifacts. If there are any, we use them.
 	std::optional<std::tuple<ArtifactPosition, ArtifactInstanceID, uint16_t>> chargedArt;

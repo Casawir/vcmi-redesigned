@@ -113,6 +113,9 @@
 			"additionalProperties" : false,
 			"properties" : {
 				"abilityBias" :                   { "type" : "number" },
+				"heroOrders" :                    { "type" : "boolean" },
+				"heroOrderStartingZeal" :         { "type" : "number" },
+				"heroOrderMaxZeal" :              { "type" : "number" },
 				"goodMoraleChance" :              { "type" : "array" },
 				"badMoraleChance" :               { "type" : "array" },
 				"moraleDiceSize" :                { "type" : "number" },

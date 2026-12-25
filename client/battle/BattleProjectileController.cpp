@@ -79,6 +79,22 @@ void ProjectileAnimatedMissile::tick(uint32_t msPassed)
 	frameNum = std::floor(frameProgress);
 }
 
+void ProjectileFallingSword::show(Canvas & canvas)
+{
+	static constexpr float FALL_HEIGHT = 450; // starts above the top of the battlefield
+	static constexpr float LEAN = 0.21f; // tangent of the slant of the sword picture
+
+	const float fallen = std::min(progress, 1.0f);
+	const int height = static_cast<int>((1 - fallen * fallen) * FALL_HEIGHT);
+
+	canvas.draw(sword, dest - Point(sword->width() / 2 - static_cast<int>(height * LEAN), sword->height() - POINT_MARGIN + height));
+}
+
+void ProjectileFallingSword::tick(uint32_t msPassed)
+{
+	progress += speed * msPassed / 1000.f;
+}
+
 void ProjectileCatapult::tick(uint32_t msPassed)
 {
 	frameProgress += AnimationControls::getSpellEffectSpeed() * msPassed / 1000;
@@ -313,6 +329,21 @@ int BattleProjectileController::computeProjectileFrameID( Point from, Point dest
 		}
 	}
 	return bestID;
+}
+
+void BattleProjectileController::createFallingSword(Point dest, const std::string & picture)
+{
+	auto sword = std::make_shared<ProjectileFallingSword>();
+
+	sword->sword = ENGINE->renderHandler().loadImage(ImagePath::builtin(picture), EImageBlitMode::COLORKEY);
+	sword->dest = dest;
+	sword->from = dest;
+	sword->shooterID = -1;
+	sword->progress = 0;
+	sword->speed = AnimationControls::getSpellEffectSpeed() / ProjectileFallingSword::FALL_FRAMES;
+	sword->playing = false;
+
+	projectiles.push_back(sword);
 }
 
 void BattleProjectileController::createCatapultProjectile(const CStack * shooter, Point from, Point dest)

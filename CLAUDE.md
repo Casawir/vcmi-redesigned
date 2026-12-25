@@ -10,7 +10,7 @@
 - Commit with the identity configured in the repository. Push only when asked.
 - `main` is the 1.8 line. A feature that does not build on unfinished work gets its own branch and worktree.
 - `commander-specializations` is parked. Do not merge, cherry-pick or push it unless asked.
-- Fork features already in the engine: flanking and backstab, opportunity attacks, alliances changed during a game, picking on level-up the primary skill and any secondary skill of the class, picking a hero's starting skills, hero specializations every N levels (settings `heroes.specializations`). The mod `rpg-rozwoj` in the installed game turns the picks and the specializations on.
+- Fork features already in the engine: flanking and backstab, opportunity attacks, alliances changed during a game, picking on level-up the primary skill and any secondary skill of the class, picking a hero's starting skills, hero specializations every N levels (settings `heroes.specializations`), hero strike and battle orders (setting `combat.heroOrders`, spells in `config/spells/heroOrders.json`). The mod `rpg-rozwoj` in the installed game turns the picks and the specializations on.
 
 ## The players
 

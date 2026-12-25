@@ -565,6 +565,17 @@
 				"allOf" :  { "type" : "object", "additionalProperties" : { "$ref" : "#/definitions/targetCondition" } }
 			}
 		},
+		"heroOrder" : {
+			"type" : "object",
+			"additionalProperties" : false,
+			"description" : "Spell that a hero uses as an order: it needs no spellbook and its cost is paid with zeal",
+			"properties" : {
+				"mightHeroesOnly" : { "type" : "boolean" },
+				"woundedTargetsOnly" : { "type" : "boolean" },
+				"fallingSword" : { "type" : "boolean" },
+				"duration" : { "type" : "number", "minimum" : 1 }
+			}
+		},
 		"animation" : {"$ref" : "#/definitions/animation"},
 		"graphics" : {
 			"type" : "object",

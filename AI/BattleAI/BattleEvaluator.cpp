@@ -771,7 +771,9 @@ bool BattleEvaluator::canCastSpell()
 	if(!hero)
 		return false;
 
-	return cb->getBattle(battleID)->battleCanCastSpell(hero, spells::Mode::HERO) == ESpellCastProblem::OK;
+	const auto problem = cb->getBattle(battleID)->battleCanCastSpell(hero, spells::Mode::HERO);
+	// orders are of no magic level, so a block of all magic does not stop them
+	return problem == ESpellCastProblem::OK || (problem == ESpellCastProblem::MAGIC_IS_BLOCKED && hero->canGiveOrders());
 }
 
 bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)

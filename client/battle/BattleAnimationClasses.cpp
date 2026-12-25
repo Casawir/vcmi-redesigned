@@ -1171,7 +1171,7 @@ bool HeroCastAnimation::init()
 void HeroCastAnimation::initializeProjectile()
 {
 	// spell has no projectile to play, ignore this step
-	if (spell->animationInfo.projectile.empty())
+	if (!hasProjectile())
 		return;
 
 	// targeted spells should have well, target
@@ -1181,7 +1181,19 @@ void HeroCastAnimation::initializeProjectile()
 	Point destcoord = owner.stacksController->getStackPositionAtHex(tile, target); //position attacked by projectile
 
 	destcoord += Point(225, 225); // offset from hex top-left to the target creature's center, as in ranged attacks
-	owner.projectilesController->createSpellProjectile( nullptr, srccoord, destcoord, spell);
+	if (spell->getHeroOrder() && spell->getHeroOrder()->fallingSword)
+	{
+		assert(target); // the order is aimed at a unit
+		owner.projectilesController->createFallingSword(owner.stacksController->getStrikePoint(target), hero->strikeSword());
+	}
+	else
+		owner.projectilesController->createSpellProjectile( nullptr, srccoord, destcoord, spell);
+}
+
+bool HeroCastAnimation::hasProjectile() const
+{
+	const auto & order = spell->getHeroOrder();
+	return !spell->animationInfo.projectile.empty() || (order && order->fallingSword);
 }
 
 void HeroCastAnimation::emitProjectile()
@@ -1190,7 +1202,7 @@ void HeroCastAnimation::emitProjectile()
 		return;
 
 	//spell has no projectile to play, skip this step and immediately play hit animations
-	if (spell->animationInfo.projectile.empty())
+	if (!hasProjectile())
 		emitAnimationEvent();
 	else
 		owner.projectilesController->emitStackProjectile( nullptr );

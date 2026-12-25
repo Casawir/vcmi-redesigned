@@ -163,6 +163,7 @@ public:
 
 	/// returns position of animation needed to place stack in specific hex
 	Point getStackPositionAtHex(const BattleHex & hexNum, const CStack * creature) const;
+	Point getStrikePoint(const CStack * stack) const; ///< ground at the feet of the unit, where the sword of a hero strike lands
 
 	friend class BattleAnimation; // for exposing pendingAnims/creAnims/creDir to animations
 };

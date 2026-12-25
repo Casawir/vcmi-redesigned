@@ -1,0 +1,22 @@
+{
+	"basepath" : "battle/heroStrike/",
+	"sequences" : [
+		{
+			"group" : 0,
+			"frames" : [
+				"dragon00.png",
+				"dragon01.png",
+				"dragon02.png",
+				"dragon03.png",
+				"dragon04.png",
+				"dragon05.png",
+				"dragon06.png",
+				"dragon07.png",
+				"dragon08.png",
+				"dragon09.png",
+				"dragon10.png",
+				"dragon11.png"
+			]
+		}
+	]
+}

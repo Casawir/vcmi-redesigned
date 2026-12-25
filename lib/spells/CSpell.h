@@ -190,6 +190,7 @@ public:
 	bool isOffensive() const override;
 
 	bool isSpecial() const override;
+	bool isHeroOrder() const override;
 	bool isCommonHeroSpell() const override;
 
 	bool isAdventure() const override;
@@ -197,6 +198,17 @@ public:
 	bool isCreatureAbility() const override;
 
 	void registerIcons(const IconRegistar & cb) const override;
+
+	/// Settings of a spell that a hero uses as an order
+	struct HeroOrder
+	{
+		bool mightHeroesOnly = false;
+		bool woundedTargetsOnly = false;
+		bool fallingSword = false; ///< shown as a sword that falls on the target
+		int32_t duration = 1; ///< rounds, counting the current one
+	};
+
+	const std::optional<HeroOrder> & getHeroOrder() const;
 
 	const ImagePath & getIconImmune() const; ///< Returns resource name of icon for SPELL_IMMUNITY bonus
 	const std::string & getIconBook() const;
@@ -249,6 +261,7 @@ private:
 	bool special;
 	bool nonMagical; //For creature abilities like bind
 	bool persistent;
+	std::optional<HeroOrder> heroOrder;
 
 	std::string attributes; //reference only attributes //todo: remove or include in configuration format, currently unused
 

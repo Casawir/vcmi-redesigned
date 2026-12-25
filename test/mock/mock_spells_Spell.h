@@ -45,6 +45,7 @@ public:
 	MOCK_CONST_METHOD0(isDamage, bool());
 	MOCK_CONST_METHOD0(isOffensive, bool());
 	MOCK_CONST_METHOD0(isSpecial, bool());
+	MOCK_CONST_METHOD0(isHeroOrder, bool());
 	MOCK_CONST_METHOD0(isMagical, bool());
 	MOCK_CONST_METHOD0(isCommonHeroSpell, bool());
 	MOCK_CONST_METHOD0(canCastOnSelf, bool());

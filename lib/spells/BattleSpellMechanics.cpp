@@ -197,6 +197,11 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 			}
 			else if(!castingHero->canCastThisSpell(owner))
 				genProblem = ESpellCastProblem::HERO_DOESNT_KNOW_SPELL;
+			else if(owner->isHeroOrder())
+			{
+				if(battle()->battleGetZeal(casterSide) < owner->getCost(0))
+					genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
+			}
 			else if(castingHero->mana < battle()->battleGetSpellCost(owner, castingHero)) //not enough mana
 				genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
 		}
@@ -375,8 +380,12 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 			otherHero = battle()->battleGetFightingHero(otherSide);
 	}
 
-	//calculate spell cost
-	if(mode == Mode::HERO)
+	//calculate spell cost; an order costs zeal, which the pack of the cast takes away
+	if(mode == Mode::HERO && owner->isHeroOrder())
+	{
+		sc.activeCast = true;
+	}
+	else if(mode == Mode::HERO)
 	{
 		const auto * casterHero = dynamic_cast<const CGHeroInstance *>(caster);
 		spellCost = battle()->battleGetSpellCost(owner, casterHero);
@@ -414,7 +423,14 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 	case Mode::MAGIC_MIRROR:
 		{
 			MetaString line;
-			caster->getCastDescription(owner, affectedUnits, line);
+			if(mode == Mode::HERO && owner->isHeroOrder())
+			{
+				line.appendTextID("vcmi.battle.heroOrder.log");
+				line.replaceTextID(caster->getHeroCaster()->getNameTextID());
+				line.replaceName(getSpellId());
+			}
+			else
+				caster->getCastDescription(owner, affectedUnits, line);
 			if(!line.empty())
 				castDescription.lines.push_back(line);
 		}
@@ -548,7 +564,7 @@ bool BattleSpellMechanics::isReflected(const battle::Unit * unit, vstd::RNG & rn
 		return false;
 	const std::vector<int> directSpellRange = { 0 };
 	bool isDirectSpell = !isMassive() && owner -> getLevelInfo(getRangeLevel()).range == directSpellRange;
-	bool spellIsReflectable = isDirectSpell && (mode == Mode::HERO || mode == Mode::MAGIC_MIRROR) && isNegativeSpell();
+	bool spellIsReflectable = isDirectSpell && (mode == Mode::HERO || mode == Mode::MAGIC_MIRROR) && isNegativeSpell() && !owner->isHeroOrder();
 	bool targetCanReflectSpell = spellIsReflectable && unit->getAllBonuses(Selector::type()(BonusType::MAGIC_MIRROR))->size()>0;
 	return targetCanReflectSpell && rng.nextInt(0, 99) < unit->valOfBonuses(BonusType::MAGIC_MIRROR);
 }
@@ -718,6 +734,9 @@ std::vector<AimType> BattleSpellMechanics::getTargetTypes() const
 
 bool BattleSpellMechanics::isReceptive(const battle::Unit * target) const
 {
+	if(owner->isHeroOrder() && owner->getHeroOrder()->woundedTargetsOnly && target->getAvailableHealth() >= target->getTotalHealth())
+		return false;
+
 	return targetCondition->isReceptive(this, target);
 }
 

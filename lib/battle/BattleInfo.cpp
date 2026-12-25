@@ -644,6 +644,11 @@ int32_t BattleInfo::getCastSpells(BattleSide side) const
 	return getSide(side).castSpellsCount;
 }
 
+int32_t BattleInfo::getZeal(BattleSide side) const
+{
+	return getSide(side).zeal;
+}
+
 int32_t BattleInfo::getEnchanterCounter(BattleSide side) const
 {
 	return getSide(side).enchanterCounter;

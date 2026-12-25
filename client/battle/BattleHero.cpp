@@ -36,6 +36,19 @@ const CGHeroInstance * BattleHero::instance() const
 	return hero;
 }
 
+std::string BattleHero::strikeSword() const
+{
+	switch(hero->getAlignment())
+	{
+		case EAlignment::GOOD:
+			return "battle/heroStrike/angel";
+		case EAlignment::EVIL:
+			return "battle/heroStrike/demon";
+		default:
+			return "battle/heroStrike/dragon";
+	}
+}
+
 void BattleHero::tick(uint32_t msPassed)
 {
 	size_t groupIndex = static_cast<size_t>(phase);
@@ -123,7 +136,7 @@ void BattleHero::heroLeftClicked()
 	if(owner.getBattle()->battleGetMySide() != (defender ? BattleSide::DEFENDER : BattleSide::ATTACKER))
 		return;
 
-	if(owner.getBattle()->battleCanCastSpell(hero, spells::Mode::HERO) == ESpellCastProblem::OK) //check conditions
+	if(hero->canCastSpells() && owner.getBattle()->battleCanCastSpell(hero, spells::Mode::HERO) == ESpellCastProblem::OK) //check conditions
 	{
 		ENGINE->cursor().set(Cursor::Map::POINTER);
 		ENGINE->windows().createAndPushWindow<CSpellWindow>(hero, owner.getCurrentPlayerInterface());

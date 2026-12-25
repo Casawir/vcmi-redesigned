@@ -208,6 +208,7 @@ public:
 
 	bool canLearnSpell(const spells::Spell * spell,  bool allowBanned = false) const;
 	bool canCastThisSpell(const spells::Spell * spell) const; //determines if this hero can cast given spell; takes into account existing spell in spellbook, existing spellbook and artifact bonuses
+	bool canGiveOrders() const; ///< hero orders are enabled in this game
 	/// True if spells of this level can not be cast where the hero is now, e.g. on cursed ground or with Recanter's Cloak
 	bool isSpellLevelBlocked(const spells::Spell * spell) const;
 	/// True if spells of this level can not be cast by this hero on a tile with given special terrain

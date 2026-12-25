@@ -35,6 +35,8 @@
 #include "media/IMusicPlayer.h"
 #include "media/ISoundPlayer.h"
 #include "render/Canvas.h"
+#include "render/IImage.h"
+#include "render/IRenderHandler.h"
 #include "../windows/CTutorialWindow.h"
 
 #include "../../lib/BattleFieldHandler.h"
@@ -448,6 +450,23 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile](){
 		displaySpellHit(spell, targetedTile);
 	});
+
+	if(spell->getHeroOrder() && spell->getHeroOrder()->fallingSword)
+	{
+		// dust and the sword left in the ground; the sword depends on the hero, so the spell config can't name it
+		const auto hero = sc->side == BattleSide::DEFENDER ? defendingHero : attackingHero;
+		const CStack * target = getBattle()->battleGetStackByPos(targetedTile, true);
+		assert(hero && target);
+		const Point strikePoint = stacksController->getStrikePoint(target);
+		// the hex of the unit and not the chosen one, which may be the rear hex of a two-hex creature
+		addToAnimationStage(EAnimationEvents::HIT, [this, sword = hero->strikeSword(), unitHex = target->getPosition(), strikePoint](){
+			stacksController->addNewAnim(new EffectAnimation(*this, AnimationPath::builtin("heroStrikeDust"), unitHex, EffectAnimation::FORCE_ON_TOP));
+
+			const auto picture = ENGINE->renderHandler().loadImage(ImagePath::builtin(sword), EImageBlitMode::COLORKEY);
+			const Point point(picture->width() / 2, picture->height() - ProjectileFallingSword::POINT_MARGIN);
+			stacksController->addNewAnim(new EffectAnimation(*this, AnimationPath::builtin(sword + "Stuck"), strikePoint - point, EffectAnimation::FORCE_ON_TOP));
+		});
+	}
 
 	const bool usesChainRay = !spell->animationInfo.ray.empty() && !sc->affectedCres.empty();
 

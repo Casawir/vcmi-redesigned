@@ -376,6 +376,7 @@ class HeroCastAnimation : public BattleAnimation
 	bool hitEmitted = false;
 
 	void initializeProjectile();
+	bool hasProjectile() const;
 	void emitProjectile();
 	void emitAnimationEvent();
 	bool hasOngoingSpellEffectAnimation();

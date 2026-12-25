@@ -330,6 +330,10 @@ void CSpellWindow::processSpells()
 	{
 		bool searchTextFound = !searchBox || TextOperations::isFuzzyMatch(searchBox->getText(), spell->getNameTranslated());
 
+		// orders have their own panel in battle
+		if(spell->isHeroOrder())
+			continue;
+
 		if(onSpellSelect)
 		{
 			bool spellAvailable = myHero->canCastThisSpell(spell) || (showAllSpells->isSelected() && !spell->isSpecial());

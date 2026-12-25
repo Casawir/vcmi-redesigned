@@ -109,6 +109,7 @@ public:
 	EGateState getGateState() const override;
 
 	int32_t getCastSpells(BattleSide side) const override;
+	int32_t getZeal(BattleSide side) const override;
 	int32_t getEnchanterCounter(BattleSide side) const override;
 
 	const IBonusBearer * getBonusBearer() const override;

@@ -297,6 +297,14 @@ BaseMechanics::BaseMechanics(const IBattleCast * event):
 		effectDuration = value.value_or(caster->getEnchantPower(owner));
 		vstd::amax(effectDuration, 0); //???
 	}
+	// the strength of an order comes from the Attack of the hero instead of the spell power
+	if(const auto * hero = caster->getHeroCaster(); hero && owner->isHeroOrder())
+	{
+		if(!event->getEffectPower())
+			effectPower = std::max(0, hero->getPrimSkillLevel(PrimarySkill::ATTACK));
+		if(!event->getEffectDuration())
+			effectDuration = owner->getHeroOrder()->duration;
+	}
 	{
 		auto value = event->getEffectValue();
 		auto casterValue = caster->getEffectValue(owner) ? caster->getEffectValue(owner) : owner->calculateRawEffectValue(effectLevel, effectPower, 1);

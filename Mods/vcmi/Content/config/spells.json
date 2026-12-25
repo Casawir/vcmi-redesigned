@@ -1,4 +1,49 @@
 {
+	"core:heroStrike" : {
+		"graphics" : {
+			"iconBook" : "heroOrders/strike",
+			"iconEffect" : "heroOrders/strike",
+			"iconImmune" : "heroOrders/strike",
+			"iconScenarioBonus" : "heroOrders/strike",
+			"iconScroll" : "heroOrders/strike"
+		}
+	},
+	"core:orderCharge" : {
+		"graphics" : {
+			"iconBook" : "heroOrders/charge",
+			"iconEffect" : "heroOrders/charge",
+			"iconImmune" : "heroOrders/charge",
+			"iconScenarioBonus" : "heroOrders/charge",
+			"iconScroll" : "heroOrders/charge"
+		}
+	},
+	"core:orderHoldLine" : {
+		"graphics" : {
+			"iconBook" : "heroOrders/holdLine",
+			"iconEffect" : "heroOrders/holdLine",
+			"iconImmune" : "heroOrders/holdLine",
+			"iconScenarioBonus" : "heroOrders/holdLine",
+			"iconScroll" : "heroOrders/holdLine"
+		}
+	},
+	"core:orderVolley" : {
+		"graphics" : {
+			"iconBook" : "heroOrders/volley",
+			"iconEffect" : "heroOrders/volley",
+			"iconImmune" : "heroOrders/volley",
+			"iconScenarioBonus" : "heroOrders/volley",
+			"iconScroll" : "heroOrders/volley"
+		}
+	},
+	"core:orderFinishOff" : {
+		"graphics" : {
+			"iconBook" : "generated/heroOrderFinishOff",
+			"iconEffect" : "generated/heroOrderFinishOff",
+			"iconImmune" : "generated/heroOrderFinishOff",
+			"iconScenarioBonus" : "generated/heroOrderFinishOff",
+			"iconScroll" : "generated/heroOrderFinishOff"
+		}
+	},
 	"core:summonDemons" : {
 		"name": "Summon Demons",
 		"graphics" : {

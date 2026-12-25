@@ -107,6 +107,50 @@ public:
 	DamageCache damageCache;
 };
 
+class BattleEvaluatorOrdersTest : public BattleEvaluatorTest
+{
+public:
+	void SetUp() override
+	{
+		overrideSettingBeforeInit(EGameSettings::COMBAT_HERO_ORDERS, true);
+		BattleEvaluatorTest::SetUp();
+	}
+
+	/// a might hero without a spellbook defends with 30 elves, the evaluator acts for them
+	void expectStrike()
+	{
+		defenderSideHero->setPrimarySkill(PrimarySkill::ATTACK, 5, ChangeValueMode::ABSOLUTE);
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+		battle()->activeStack = elves->unitId();
+
+		ActionRecordingClient client;
+		evaluateAsDefender();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		evaluator.selectStackAction(elves);
+
+		ASSERT_TRUE(evaluator.canCastSpell());
+		ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+		ASSERT_EQ(client.actions.size(), 1);
+		EXPECT_EQ(client.actions[0].spell, spellByName("core:heroStrike"));
+	}
+};
+
+TEST_F(BattleEvaluatorOrdersTest, HeroWithoutSpellbookStrikes)
+{
+	expectStrike();
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroStrikesWhileAllMagicIsBlocked)
+{
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BLOCK_ALL_MAGIC,
+		BonusSource::OTHER, 1, BonusSourceID()));
+	expectStrike();
+}
+
 TEST_F(BattleEvaluatorTest, HypnotizedUnitGoesForItsFormerAllies)
 {
 	auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);

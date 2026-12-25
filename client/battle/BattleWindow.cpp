@@ -16,6 +16,7 @@
 #include "BattleInterface.h"
 #include "BattleStacksController.h"
 #include "HeroInfoWindow.h"
+#include "HeroOrdersPanel.h"
 #include "QuickSpellPanel.h"
 #include "StackInfoBasicPanel.h"
 #include "StackQueue.h"
@@ -206,6 +207,8 @@ void BattleWindow::createQuickSpellWindow()
 
 	quickSpellWindow = std::make_shared<QuickSpellPanel>(owner);
 	quickSpellWindow->moveTo(Point(pos.x - 52, pos.y));
+
+	heroOrdersPanel = std::make_shared<HeroOrdersPanel>(owner); // placed together with the hero info windows
 
 	if(!unitActionWindow)
 		unitActionWindow = std::make_shared<UnitActionPanel>(owner);
@@ -485,6 +488,37 @@ void BattleWindow::setPositionInfoWindow()
 		attackerStackWindow->moveTo(position);
 		attackerStackWindow->setAboveBattlefield(!placeInfoWindowsOutside());
 	}
+	placeHeroOrdersPanel();
+}
+
+void BattleWindow::placeHeroOrdersPanel()
+{
+	if(!heroOrdersPanel)
+		return;
+
+	// a column left of everything on the attacker's side, where it covers no unit
+	int left = pos.x;
+	if(!quickSpellWindow->isDisabled())
+		vstd::amin(left, quickSpellWindow->pos.x);
+	if(attackerHeroWindow && !attackerHeroWindow->isDisabled())
+		vstd::amin(left, attackerHeroWindow->pos.x);
+
+	const int column = left - HeroOrdersPanel::COLUMN_WIDTH - 2;
+	const bool beside = placeInfoWindowsOutside() && column >= 0;
+	// the hero info windows are placed again whenever the hovered unit changes
+	if(!heroOrdersPanel->isBuiltAs(beside))
+		heroOrdersPanel->create(beside);
+
+	if(beside)
+	{
+		heroOrdersPanel->moveTo(Point(column, pos.y + 100));
+		return;
+	}
+
+	// a narrow screen: at the top of the battlefield, below the turn queue when that is drawn inside the window
+	const bool queueInside = queue && !queue->isDisabled() && queue->embedded;
+	const int top = queueInside ? queue->pos.y + queue->pos.h + 2 : pos.y + 2;
+	heroOrdersPanel->moveTo(Point(pos.x + (pos.w - heroOrdersPanel->pos.w) / 2, top));
 }
 
 void BattleWindow::updateHeroInfoWindow(uint8_t side, const InfoAboutHero & hero)
@@ -821,7 +855,8 @@ void BattleWindow::bSpellf()
 		return;
 
 	auto myHero = owner.currentHero();
-	if(!myHero)
+	// a hero without a spellbook may still give orders, from their own panel
+	if(!myHero || !myHero->canCastSpells())
 		return;
 
 	ENGINE->cursor().set(Cursor::Map::POINTER);
@@ -919,7 +954,7 @@ void BattleWindow::blockUI(bool on)
 	bool canCastSpells = false;
 	auto hero = owner.getBattle()->battleGetMyHero();
 
-	if(hero)
+	if(hero && hero->canCastSpells())
 	{
 		ESpellCastProblem spellcastingProblem = owner.getBattle()->battleCanCastSpell(hero, spells::Mode::HERO);
 

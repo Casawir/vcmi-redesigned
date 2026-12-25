@@ -84,6 +84,8 @@ private:
 	enum CreatureInfoPanelElement{ BONUS_EFFECTS, SPELL_EFFECTS, BUTTON_PANEL, COMMANDER_BACKGROUND, COMMANDER_ABILITIES };
 	CanvasPtr createCreatureInfoPanelElement(CreatureInfoPanelElement element) const;
 	CanvasPtr createQuestWindow() const;
+	AnimationLayoutMap createHeroStrikeDust();
+	CanvasPtr createHeroOrderFinishOffIcon() const;
 	AnimationLayoutMap createGSPButtonClear();
 	AnimationLayoutMap createGSPButton2Arrow();
 	AnimationLayoutMap createQuickRecruitmentMinButton();

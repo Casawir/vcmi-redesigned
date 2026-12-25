@@ -1123,9 +1123,20 @@ bool CGHeroInstance::canCastSpells() const
 	return std::ranges::any_of(*getBonusesOfType(BonusType::SPELL), [](const auto & bonus){ return castableWithoutSpellbook(*bonus); });
 }
 
+bool CGHeroInstance::canGiveOrders() const
+{
+	return cb->getSettings().getBoolean(EGameSettings::COMBAT_HERO_ORDERS);
+}
+
 bool CGHeroInstance::canCastThisSpell(const spells::Spell * spell) const
 {
 	const bool inSpellBook = spellbookContainsSpell(spell->getId()) && hasSpellbook();
+
+	if(spell->isHeroOrder())
+	{
+		const bool mightOnly = spell->getId().toSpell()->getHeroOrder()->mightHeroesOnly;
+		return canGiveOrders() && (!mightOnly || getHeroClass()->affinity == CHeroClass::MIGHT);
+	}
 
 	if(spell->isSpecial())
 	{

@@ -1,0 +1,22 @@
+{
+	"basepath" : "battle/heroStrike/",
+	"sequences" : [
+		{
+			"group" : 0,
+			"frames" : [
+				"angel00.png",
+				"angel01.png",
+				"angel02.png",
+				"angel03.png",
+				"angel04.png",
+				"angel05.png",
+				"angel06.png",
+				"angel07.png",
+				"angel08.png",
+				"angel09.png",
+				"angel10.png",
+				"angel11.png"
+			]
+		}
+	]
+}

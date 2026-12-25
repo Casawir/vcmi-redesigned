@@ -1,0 +1,22 @@
+{
+	"basepath" : "battle/heroStrike/",
+	"sequences" : [
+		{
+			"group" : 0,
+			"frames" : [
+				"demon00.png",
+				"demon01.png",
+				"demon02.png",
+				"demon03.png",
+				"demon04.png",
+				"demon05.png",
+				"demon06.png",
+				"demon07.png",
+				"demon08.png",
+				"demon09.png",
+				"demon10.png",
+				"demon11.png"
+			]
+		}
+	]
+}

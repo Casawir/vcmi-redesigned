@@ -1446,6 +1446,8 @@ void GameStatePackVisitor::visitBattleStart(BattleStart & pack)
 
 	for(auto i : {BattleSide::ATTACKER, BattleSide::DEFENDER})
 	{
+		pack.info->getSide(i).zeal = gs.getSettings().getInteger(EGameSettings::COMBAT_HERO_ORDERS_STARTING_ZEAL);
+
 		if (pack.info->getSide(i).heroID.hasValue())
 		{
 			CGHeroInstance * hero = gs.getHero(pack.info->getSideHero(i)->id);
@@ -1543,6 +1545,9 @@ void GameStatePackVisitor::visitBattleAttack(BattleAttack & pack)
 
 	if(!pack.counter())
 		attacker->removeBonusesRecursive(Bonus::UntilOwnAttack);
+
+	auto & attackingSide = gs.getBattle(pack.battleID)->getSide(attacker->unitSide());
+	attackingSide.zeal = std::min<int32_t>(attackingSide.zeal + 1, gs.getSettings().getInteger(EGameSettings::COMBAT_HERO_ORDERS_MAX_ZEAL));
 }
 
 void GameStatePackVisitor::visitBattleTacticsEnded(BattleTacticsEnded & pack)
@@ -1572,7 +1577,12 @@ void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 	{
 		auto & side = gs.getBattle(pack.battleID)->getSide(pack.side);
 		side.castSpellsCount++;
-		side.usedSpellsHistory.push_back(pack.spellID);
+
+		// orders cannot be learned from the enemy, so they are not part of the history
+		if(const CSpell * spell = pack.spellID.toSpell(); spell->isHeroOrder())
+			side.zeal -= spell->getCost(0);
+		else
+			side.usedSpellsHistory.push_back(pack.spellID);
 	}
 }
 

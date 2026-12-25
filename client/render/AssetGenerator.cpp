@@ -148,6 +148,9 @@ void AssetGenerator::initialize()
 
 	imageFiles[ImagePath::builtin("AdventureOptionsBackground")] = [this](){ return createAdventureOptionsBackground(); };
 
+	animationFiles[AnimationPath::builtin("SPRITES/heroStrikeDust")] = createHeroStrikeDust();
+	imageFiles[ImagePath::builtin("generated/heroOrderFinishOff")] = [this](){ return createHeroOrderFinishOffIcon();};
+
 	createPaletteShiftedSprites();
 }
 
@@ -1130,6 +1133,181 @@ AssetGenerator::CanvasPtr AssetGenerator::createQuestWindow() const
 	canvas.drawBorder(r, borderColor);
 
 	return image;
+}
+
+AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderFinishOffIcon() const
+{
+	// a swordsman stabbing down into a fallen pikeman, both from the creature frames of the game
+	struct Pixels
+	{
+		Point size;
+		std::vector<ColorRGBA> data;
+
+		explicit Pixels(const Point & size) : size(size), data(size.x * size.y, ColorRGBA(0, 0, 0, 0)) {}
+		ColorRGBA & at(int x, int y) { return data.at(y * size.x + x); }
+
+		/// smallest rectangle with everything that is not transparent
+		Rect used()
+		{
+			Point from = size;
+			Point to(0, 0);
+			for(int y = 0; y < size.y; ++y)
+				for(int x = 0; x < size.x; ++x)
+					if(at(x, y).a)
+					{
+						from = Point(std::min(from.x, x), std::min(from.y, y));
+						to = Point(std::max(to.x, x + 1), std::max(to.y, y + 1));
+					}
+			return Rect(from, to - from);
+		}
+
+		/// draws `other` with its top left corner at `dest`, transparent pixels left out
+		void put(Pixels & other, const Rect & part, const Point & dest)
+		{
+			for(int y = 0; y < part.h; ++y)
+				for(int x = 0; x < part.w; ++x)
+					if(other.at(part.x + x, part.y + y).a)
+						at(dest.x + x, dest.y + y) = other.at(part.x + x, part.y + y);
+		}
+	};
+
+	const auto load = [](const std::string & creature, int group, int frame)
+	{
+		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin(creature), frame, group, EImageBlitMode::ONLY_BODY_HIDE_SELECTION);
+		auto drawn = ENGINE->renderHandler().createImage(image->dimensions(), CanvasScalingPolicy::IGNORE);
+		auto canvas = drawn->getCanvas();
+		canvas.draw(image, Point(0, 0));
+
+		Pixels result(image->dimensions());
+		for(int y = 0; y < result.size.y; ++y)
+			for(int x = 0; x < result.size.x; ++x)
+				if(const auto color = canvas.getPixel(Point(x, y)); color.a > 200)
+					result.at(x, y) = color;
+		return result;
+	};
+
+	Pixels knight = load("CSWORD", 13, 3);
+	Pixels fallen = load("CPKMAN", 5, 4);
+	const Rect knightPart = knight.used();
+	const Rect fallenPart = fallen.used();
+
+	Pixels scene(Point(200, 200));
+	const Point knightAt(40, 30);
+	const Point blade = knightAt + Point(knightPart.w - 8, knightPart.h - 6); // where the sword meets the ground
+
+	// blood under the fallen: a few overlapping blots, x, y, radius x, radius y in a 44x16 area
+	static constexpr std::array<std::array<float, 4>, 5> blots = {{ {.45f, .55f, .30f, .34f}, {.66f, .60f, .22f, .28f}, {.30f, .62f, .18f, .22f}, {.55f, .40f, .16f, .22f}, {.88f, .50f, .05f, .09f} }};
+	for(int y = 0; y < 16; ++y)
+		for(int x = 0; x < 44; ++x)
+			for(const auto & [cx, cy, rx, ry] : blots)
+				if(std::pow((x / 44.f - cx) / rx, 2) + std::pow((y / 16.f - cy) / ry, 2) <= 1)
+					scene.at(blade.x - 22 + x, blade.y - 2 + y) = ColorRGBA(84, 8, 3, 255);
+
+	scene.put(fallen, fallenPart, blade - Point(fallenPart.w / 2, fallenPart.h / 2));
+	scene.put(knight, knightPart, knightAt);
+
+	// shrink to the size of an icon, each pixel the average of the area it covers
+	const Rect part = scene.used();
+	const float scale = 43.f / std::max(part.w, part.h);
+	Pixels small(Point(std::lround(part.w * scale), std::lround(part.h * scale)));
+	for(int y = 0; y < small.size.y; ++y)
+		for(int x = 0; x < small.size.x; ++x)
+		{
+			int r = 0;
+			int g = 0;
+			int b = 0;
+			int opaque = 0;
+			int total = 0;
+			for(int sy = y * part.h / small.size.y; sy < (y + 1) * part.h / small.size.y; ++sy)
+				for(int sx = x * part.w / small.size.x; sx < (x + 1) * part.w / small.size.x; ++sx, ++total)
+					if(const auto & color = scene.at(part.x + sx, part.y + sy); color.a)
+					{
+						r += color.r;
+						g += color.g;
+						b += color.b;
+						++opaque;
+					}
+
+			if(opaque * 5 > total * 2)
+			{
+				// a little brighter and with more contrast, as the pictures of artifacts are
+				const auto brighten = [opaque](int sum){ return static_cast<uint8_t>(std::clamp(static_cast<int>((sum * 1.12f / opaque - 100) * 1.15f + 100), 0, 255)); };
+				small.at(x, y) = ColorRGBA(brighten(r), brighten(g), brighten(b), 255);
+			}
+		}
+
+	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
+	auto canvas = result->getCanvas();
+	const Point offset = (Point(44, 44) - small.size) / 2;
+	for(int y = 0; y < 44; ++y)
+		for(int x = 0; x < 44; ++x)
+		{
+			const Point at = Point(x, y) - offset;
+			const auto solid = [&small](const Point & p){ return p.x >= 0 && p.y >= 0 && p.x < small.size.x && p.y < small.size.y && small.at(p.x, p.y).a; };
+			if(solid(at))
+			{
+				canvas.drawPoint(Point(x, y), small.at(at.x, at.y));
+				continue;
+			}
+			// dark outline
+			for(int dy = -1; dy <= 1; ++dy)
+				for(int dx = -1; dx <= 1; ++dx)
+					if(solid(at + Point(dx, dy)))
+						canvas.drawPoint(Point(x, y), ColorRGBA(20, 10, 4, 255));
+		}
+
+	return result;
+}
+
+AssetGenerator::AnimationLayoutMap AssetGenerator::createHeroStrikeDust()
+{
+	// the white explosion cloud of the game in the colour of earth, with rocks of the game thrown to both sides
+	static constexpr std::array<std::pair<int, int>, 5> frames = {{ {2, 1}, {4, 3}, {6, 5}, {8, 7}, {-1, 9} }}; // cloud, rocks
+	static constexpr Point size(260, 260); // drawn centred on the top of the target hex
+
+	AnimationLayoutMap layout;
+	for(size_t i = 0; i < frames.size(); ++i)
+	{
+		const ImagePath spriteName = ImagePath::builtin("heroStrikeDust" + std::to_string(i) + ".png");
+		const auto [cloudFrame, rocksFrame] = frames[i];
+
+		imageFiles[spriteName] = [cloudFrame, rocksFrame](){
+			const auto toEarth = ColorFilter::genMuxerShifter(
+				{ 0.239f, 0.470f, 0.091f, 0.f }, { 0.191f, 0.376f, 0.073f, 0.f }, { 0.135f, 0.264f, 0.051f, 0.f }, 1.f);
+			auto newImg = ENGINE->renderHandler().createImage(size, CanvasScalingPolicy::IGNORE);
+			auto canvas = newImg->getCanvas();
+			const auto drawCentred = [&canvas](const std::shared_ptr<IImage> & image, const Point & offset)
+			{
+				canvas.draw(image, size / 2 + offset - image->dimensions() / 2);
+			};
+
+			if(cloudFrame >= 0)
+			{
+				auto cloud = ENGINE->renderHandler().loadImage(ImageLocator(AnimationPath::builtin("SGEXPL"), cloudFrame, 0, EImageBlitMode::COLORKEY));
+				cloud->adjustPalette(toEarth, 0);
+				// IImage::scaleTo draws at the screen scaling factor, so the frame is shrunk through a canvas of its own
+				auto full = ENGINE->renderHandler().createImage(cloud->dimensions(), CanvasScalingPolicy::IGNORE);
+				full->getCanvas().draw(cloud, Point(0, 0));
+				const Point cloudSize = cloud->dimensions() * 9 / 20;
+				canvas.drawScaled(full->getCanvas(), size / 2 + Point(0, 38) - cloudSize / 2, cloudSize);
+			}
+
+			ImageLocator rocks(AnimationPath::builtin("CSGRCK"), rocksFrame, 0, EImageBlitMode::COLORKEY);
+			auto rocksRight = ENGINE->renderHandler().loadImage(rocks);
+			rocks.horizontalFlip = true;
+			auto rocksLeft = ENGINE->renderHandler().loadImage(rocks);
+			rocksRight->adjustPalette(toEarth, 0);
+			rocksLeft->adjustPalette(toEarth, 0);
+			drawCentred(rocksRight, Point(0, 34));
+			drawCentred(rocksLeft, Point(0, 30));
+
+			return newImg;
+		};
+
+		layout[0].push_back(ImageLocator(spriteName, EImageBlitMode::SIMPLE));
+	}
+
+	return layout;
 }
 
 AssetGenerator::AnimationLayoutMap AssetGenerator::createGSPButtonClear()

@@ -363,6 +363,10 @@ static std::string animationFile(const CModHandler & modHandler, const JsonNode 
 
 static std::string imageFile(const CModHandler & modHandler, const JsonNode & node)
 {
+	// pictures that the client composes from the game's files when it starts, see AssetGenerator
+	if(node.String().starts_with("generated/"))
+		return "";
+
 	TEST_FILE(node.getModScope(), "Data/", node.String(), EResType::IMAGE);
 	TEST_FILE(node.getModScope(), "Sprites/", node.String(), EResType::IMAGE);
 	if (node.String().find(':') != std::string::npos)

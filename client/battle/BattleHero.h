@@ -45,6 +45,7 @@ class BattleHero : public CIntObject
 	void render(Canvas & canvas); //prints next frame of animation to to
 public:
 	const CGHeroInstance * instance() const;
+	std::string strikeSword() const; ///< picture of the sword of a hero strike, one for each alignment
 
 	void setPhase(EHeroAnimType newPhase); //sets phase of hero animation
 

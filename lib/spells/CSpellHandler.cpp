@@ -326,6 +326,17 @@ std::shared_ptr<CSpell> CSpellHandler::loadFromJson(LibraryLoadContext & context
 
 	spell->special = flags["special"].Bool();
 
+	if(const JsonNode & orderNode = json["heroOrder"]; !orderNode.isNull())
+	{
+		CSpell::HeroOrder order;
+		order.mightHeroesOnly = orderNode["mightHeroesOnly"].Bool();
+		order.woundedTargetsOnly = orderNode["woundedTargetsOnly"].Bool();
+		order.fallingSword = orderNode["fallingSword"].Bool();
+		if(!orderNode["duration"].isNull())
+			order.duration = orderNode["duration"].Integer();
+		spell->heroOrder = order;
+	}
+
 	spell->onlyOnWaterMap = json["onlyOnWaterMap"].Bool();
 
 	auto readBonusStruct = [&](const std::string & name, std::vector<BonusType> & vec)

@@ -26,6 +26,7 @@ class StackQueue;
 class TurnTimerWidget;
 class HeroInfoBasicPanel;
 class StackInfoBasicPanel;
+class HeroOrdersPanel;
 class QuickSpellPanel;
 class UnitActionPanel;
 
@@ -41,6 +42,7 @@ class BattleWindow : public InterfaceObjectConfigurable
 	std::shared_ptr<StackInfoBasicPanel> attackerStackWindow;
 	std::shared_ptr<StackInfoBasicPanel> defenderStackWindow;
 
+	std::shared_ptr<HeroOrdersPanel> heroOrdersPanel;
 	std::shared_ptr<QuickSpellPanel> quickSpellWindow;
 	std::shared_ptr<UnitActionPanel> unitActionWindow;
 
@@ -130,6 +132,7 @@ public:
 
 	// Set positions for hero & stack info window
 	void setPositionInfoWindow();
+	void placeHeroOrdersPanel();
 
 	/// Refresh sticky variant of hero info window after spellcast, side same as in BattleSpellCast::side
 	void updateHeroInfoWindow(uint8_t side, const InfoAboutHero & hero);

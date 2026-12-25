@@ -300,6 +300,12 @@ int32_t CBattleInfoEssentials::battleCastSpells(BattleSide side) const
 	return getBattle()->getCastSpells(side);
 }
 
+int32_t CBattleInfoEssentials::battleGetZeal(BattleSide side) const
+{
+	THROW_IF_NOT_BATTLE();
+	return getBattle()->getZeal(side);
+}
+
 const IBonusBearer * CBattleInfoEssentials::getBonusBearer() const
 {
 	return getBattle()->getBonusBearer();

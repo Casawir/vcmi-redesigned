@@ -42,6 +42,7 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 	uint32_t castSpellsCount = 0; //how many spells each side has been cast this turn
 	std::vector<SpellID> usedSpellsHistory; //every time hero casts spell, it's inserted here -> eagle eye skill
 	int32_t enchanterCounter = 0; //tends to pass through 0, so sign is needed
+	int32_t zeal = 0; //pays for hero orders
 	int32_t initialMana = 0;
 	int32_t additionalMana = 0;
 	std::vector<InitialArtifactCharges> initialArtifactCharges;
@@ -60,6 +61,8 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 		h & enchanterCounter;
 		h & initialMana;
 		h & additionalMana;
+		if(h.version >= Handler::Version::HERO_ORDERS)
+			h & zeal;
 		if (h.hasFeature(Handler::Version::BATTLE_RESTORE_ARTIFACT_CHARGES))
 			h & initialArtifactCharges;
 	}

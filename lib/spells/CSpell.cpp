@@ -239,6 +239,16 @@ bool CSpell::isSpecial() const
 	return special;
 }
 
+bool CSpell::isHeroOrder() const
+{
+	return heroOrder.has_value();
+}
+
+const std::optional<CSpell::HeroOrder> & CSpell::getHeroOrder() const
+{
+	return heroOrder;
+}
+
 bool CSpell::isCommonHeroSpell() const
 {
 	return !isSpecial() && !isCreatureAbility();

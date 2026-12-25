@@ -92,13 +92,14 @@ enum class ESerializationVersion : int32_t
 	ALLIANCES, // players store alliance offers and the alliances broken with them
 	STARTING_SKILL_PICKS, // heroes store how many starting secondary skills their player has yet to pick
 	HERO_SPECIALIZATIONS, // heroes store the specializations their player has picked
+	HERO_ORDERS, // sides of a battle store the zeal that pays for hero orders
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = HERO_SPECIALIZATIONS,
+	CURRENT = HERO_ORDERS,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

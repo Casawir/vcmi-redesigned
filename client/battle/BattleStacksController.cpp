@@ -804,6 +804,15 @@ bool BattleStacksController::facingRight(const CStack * stack) const
 	return stackFacingRight.at(stack->unitId());
 }
 
+Point BattleStacksController::getStrikePoint(const CStack * stack) const
+{
+	const Rect hex = owner.fieldController->hexPositionLocal(stack->getPosition());
+	Point point(hex.x + hex.w / 2, hex.y + hex.h - ProjectileFallingSword::POINT_MARGIN);
+	if(stack->doubleWide())
+		point.x += (stack->unitSide() == BattleSide::ATTACKER ? -1 : 1) * hex.w / 2;
+	return point;
+}
+
 Point BattleStacksController::getStackPositionAtHex(const BattleHex & hexNum, const CStack * stack) const
 {
 	Point ret(-500, -500); //returned value
