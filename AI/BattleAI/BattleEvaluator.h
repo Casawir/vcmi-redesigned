@@ -56,7 +56,10 @@ public:
 	BattleAction strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move);
 	std::vector<BattleHex> getBrokenWallMoatHexes() const;
 	bool hasWorkingTowers() const;
-	/// Whether the enemy has to walk up to shooters of this side, so a melee unit gains by waiting for it
+	/// Whether this AI fights for a human player (quick combat, auto-fight), which gets fewer tactics
+	bool fightsForHuman() const;
+	/// Whether the enemy has to walk up to shooters of this side, so a melee unit gains by waiting for it.
+	/// Always false for a human player, so that quick combat stays weaker than a computer player
 	bool enemyHasToApproach(const CStack * stack) const;
 	/// Whether an attack leaves the hex of a waiting melee unit for one that several walking enemies can reach
 	bool walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack) const;

@@ -16,6 +16,8 @@
 #include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
 #include "lib/ObstacleHandler.h"
+#include "lib/StartInfo.h"
+#include "lib/gameState/CGameState.h"
 #include "lib/battle/BattleAction.h"
 #include "lib/battle/CObstacleInstance.h"
 #include "lib/battle/CPlayerBattleCallback.h"
@@ -55,6 +57,9 @@ public:
 		startGame();
 		startBattle();
 		battle()->stacks.clear();
+		// the fixture starts with human players, these tests cover the tactics of computer players
+		for(auto & [color, settings] : gameState()->getStartInfo()->playerInfos)
+			settings.connectedPlayerIDs.clear();
 	}
 
 	/// Snapshots the battle as BattleAI of the defending player sees it
@@ -1006,6 +1011,48 @@ TEST_F(BattleEvaluatorTest, CastsASecondSpellBeforeTheSameUnit)
 
 	battleAI.activeStack(BattleID(0), pikemen);
 	ASSERT_EQ(client.actions.size(), 3u);
+	EXPECT_NE(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+}
+
+TEST_F(BattleEvaluatorTest, ChargesForAHumanPlayerWhereSeveralWalkingEnemiesCanReach)
+{
+	gameState()->getStartInfo()->playerInfos[defenderSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 100);
+	for(BattleHex hex : {BattleHex(7, 5), BattleHex(6, 3), BattleHex(6, 7)})
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 200);
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(swordsmen).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorTest, CastsOneSpellBeforeAUnitForAHumanPlayer)
+{
+	gameState()->getStartInfo()->playerInfos[attackerSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, BonusSource::OTHER, 1, BonusSourceID()));
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 50);
+	beginCombat();
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 1u);
+	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+	ASSERT_TRUE(act(client.actions.back()));
+
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 2u);
 	EXPECT_NE(client.actions.back().actionType, BattleActionID::HERO_SPELL);
 }
 }

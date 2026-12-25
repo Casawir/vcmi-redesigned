@@ -16,6 +16,8 @@
 #include "SpellTargetsEvaluator.h"
 #include "../../lib/CStopWatch.h"
 #include "../../lib/CThreadHelper.h"
+#include "../../lib/StartInfo.h"
+#include "../../lib/callback/IGameInfoCallback.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/callback/CBattleCallback.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
@@ -128,9 +130,17 @@ bool BattleEvaluator::hasWorkingTowers() const
 	return ::hasWorkingTowers(*cb->getBattle(battleID));
 }
 
+bool BattleEvaluator::fightsForHuman() const
+{
+	const auto & players = env->game()->getStartInfo()->playerInfos;
+	const auto player = players.find(playerID); // neutral creatures have no entry
+
+	return player != players.end() && player->second.isControlledByHuman();
+}
+
 bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
 {
-	if(stack->canShoot() || cb->getBattle(battleID)->battleGetFortifications().wallsHealth > 0)
+	if(fightsForHuman() || stack->canShoot() || cb->getBattle(battleID)->battleGetFortifications().wallsHealth > 0)
 		return false;
 
 	const auto fighters = hb->getUnitsIf([](const battle::Unit * unit)
