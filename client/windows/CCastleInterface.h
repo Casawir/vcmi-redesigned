@@ -311,6 +311,7 @@ class CBuildWindow: public CStatusbarWindow
 	std::shared_ptr<CTextBox> description;
 	std::shared_ptr<CTextBox> stateText;
 	std::shared_ptr<CComponentBox> cost;
+	std::shared_ptr<CTextBox> alternateUpgrades;
 
 	std::shared_ptr<CButton> buy;
 	std::shared_ptr<CButton> cancel;

@@ -1981,11 +1981,11 @@ CHallInterface::CHallInterface(const CGTownInstance * Town):
 	}
 }
 
-/// the description of the building, and for an upgraded dwelling also the creatures that its level can be
-/// upgraded to instead, each of which has a dwelling of its own that the description does not mention
-static std::string buildingDescription(const CGTownInstance * town, const CBuilding * building)
+/// for an upgraded dwelling, the creatures that its level can be upgraded to instead; each of them has
+/// a dwelling of its own that the description of the building does not mention
+static std::string alternateUpgradesOf(const CGTownInstance * town, const CBuilding * building)
 {
-	std::string result = building->getDescriptionTranslated();
+	std::string result;
 
 	if(!building->bid.isDwelling() || BuildingID::getUpgradeNoFromDwelling(building->bid) != 1)
 		return result;
@@ -2000,7 +2000,9 @@ static std::string buildingDescription(const CGTownInstance * town, const CBuild
 		MetaString line;
 		line.appendTextID("vcmi.buildWindow.alternateUpgrade");
 		line.replaceNamePlural(creatures[i]);
-		result += "\n\n" + line.toString(&GAME->translator());
+		if(!result.empty())
+			result += "\n";
+		result += line.toString(&GAME->translator());
 	}
 	return result;
 }
@@ -2025,7 +2027,7 @@ CBuildWindow::CBuildWindow(const CGTownInstance *Town, const CBuilding * Buildin
 	nameString.replaceTextID(building->getNameTextID());
 
 	name = std::make_shared<CLabel>(197, 30, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, nameString.toString(&GAME->translator()));
-	description = std::make_shared<CTextBox>(buildingDescription(town, building), Rect(33, 135, 329, 67), 0, FONT_MEDIUM, ETextAlignment::CENTER);
+	description = std::make_shared<CTextBox>(building->getDescriptionTranslated(), Rect(33, 135, 329, 67), 0, FONT_MEDIUM, ETextAlignment::CENTER);
 	stateText = std::make_shared<CTextBox>(getTextForState(state), Rect(33, 216, 329, 67), 0, FONT_SMALL, ETextAlignment::CENTER);
 
 	//Create components for all required resources
@@ -2052,7 +2054,19 @@ CBuildWindow::CBuildWindow(const CGTownInstance *Town, const CBuilding * Buildin
 		}
 	}
 
-	cost = std::make_shared<CComponentBox>(components, Rect(25, 300, pos.w - 50, 130));
+	const Rect costArea(25, 300, pos.w - 50, 130);
+	const std::string alternates = alternateUpgradesOf(town, building);
+	if(alternates.empty())
+	{
+		cost = std::make_shared<CComponentBox>(components, costArea);
+	}
+	else
+	{
+		// both framed boxes of the picture are full, so the note goes under the resources,
+		// which leaves room for one row of them: up to all seven with 16 px between the pictures
+		cost = std::make_shared<CComponentBox>(components, costArea, 16, 10, 22, 7);
+		alternateUpgrades = std::make_shared<CTextBox>(alternates, Rect(33, 402, 329, 40), 0, FONT_SMALL, ETextAlignment::CENTER);
+	}
 
 	if(!rightClick)
 	{	//normal window
