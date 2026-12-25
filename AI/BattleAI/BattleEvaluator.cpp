@@ -177,6 +177,10 @@ bool BattleEvaluator::walksIntoSeveralEnemies(const CStack * stack, const Attack
 		if(unit->canShoot() && !isEnemy(unit))
 			return false;
 
+	// a target wiped out by the attack is one attacker less
+	if(attack.defenderDead)
+		return false;
+
 	const auto & attackHexes = stack->getSurroundingHexes(attack.from);
 	const auto others = battle->battleGetStacksIf([&](const CStack * unit)
 		{
