@@ -52,7 +52,7 @@ public:
 	/// Drops a pending repaint, so that a destroyed object is never drawn
 	void cancelRedraw(CIntObject * object);
 
-	/// Repaints everything deferred by requestRedraw(). Runs on the rendering thread.
+	/// Repaints what requestRedraw() deferred, skipping objects no longer active. Runs on the rendering thread.
 	void processPendingRedraws();
 
 	/// update only top windows and draw background from buffer, sets a flag, method gets called at the end of the rendering
