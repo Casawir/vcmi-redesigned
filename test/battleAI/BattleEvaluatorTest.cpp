@@ -554,6 +554,79 @@ TEST_F(BattleEvaluatorNeutralsTest, ShooterWaitsForWalkersWhileTheEnemyShooterIs
 	EXPECT_EQ(evaluator.selectStackAction(archers).actionType, BattleActionID::WAIT);
 }
 
+TEST_F(BattleEvaluatorNeutralsTest, WalkersWaitForNeutralsInTheFirstRoundUnlessBlocked)
+{
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 1), 20);
+	// stays free to shoot when the other archers are blocked
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 9), 20);
+	auto * swordsmen = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+	// too many to wipe out in one strike
+	addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(11, 5), 100);
+
+	const auto action = [&]
+	{
+		battle()->activeStack = swordsmen->unitId();
+		callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+		damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+			attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+		return evaluator.selectStackAction(swordsmen).actionType;
+	};
+
+	EXPECT_EQ(action(), BattleActionID::WAIT);
+
+	// the extra turn from morale is taken at once
+	swordsmen->hadMorale = true;
+	EXPECT_EQ(action(), BattleActionID::MELEE_ATTACK);
+	swordsmen->hadMorale = false;
+
+	const auto * atShooter = addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(3, 1), 100);
+	EXPECT_NE(action(), BattleActionID::WAIT);
+	std::erase_if(battle()->stacks, [atShooter](const auto & stack) { return stack->unitId() == atShooter->unitId(); });
+
+	addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(8, 5), 5);
+	EXPECT_EQ(action(), BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, WalkersWipeOutAStackInTheFirstRoundInsteadOfWaiting)
+{
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 1), 20);
+	auto * swordsmen = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 100);
+	addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(11, 5), 1);
+	battle()->activeStack = swordsmen->unitId();
+
+	callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(swordsmen).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, ReturningUnitDoesNotWaitInTheFirstRound)
+{
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 1), 20);
+	auto * harpies = addStack(BattleSide::ATTACKER, creatureByName("core:harpyHag"), BattleHex(7, 5), 20);
+	addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(11, 5), 100);
+	battle()->activeStack = harpies->unitId();
+
+	callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, harpies,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(harpies).actionType, BattleActionID::MELEE_ATTACK_AND_RETURN);
+}
+
 TEST_F(BattleEvaluatorNeutralsTest, WaitedUnitApproachesNeutralsOnlyUpToTheirReach)
 {
 	auto evaluator = makeEvaluator("core:minotaur", PlayerColor::NEUTRAL);

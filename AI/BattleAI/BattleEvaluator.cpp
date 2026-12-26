@@ -307,7 +307,40 @@ std::optional<PossibleSpellcast> BattleEvaluator::findBestCreatureSpell(const CS
 	return std::nullopt;
 }
 
+bool BattleEvaluator::waitsInFirstRound(const CStack * stack) const
+{
+	const auto battle = cb->getBattle(battleID);
+
+	// after good morale waited() is false again, so waiting would move the extra turn to the end of the round.
+	// A unit that returns after the strike ends the turn on the hex it would wait on
+	if(stack->waitedThisRound() || stack->hadMorale || battle->battleGetRound() > 1 || stack->unitSide() != BattleSide::ATTACKER
+		|| battle->sideToPlayer(BattleSide::DEFENDER) != PlayerColor::NEUTRAL || battle->battleIsUnitBlocked(stack)
+		|| stack->hasBonusOfType(BonusType::RETURN_AFTER_STRIKE) || !enemyHasToApproach(stack))
+		return false;
+
+	// an enemy next to an own shooter has to be attacked now
+	const auto owner = battle->battleGetOwner(stack);
+	return battle->battleGetStacksIf([&](const CStack * unit)
+		{
+			return unit->alive() && battle->battleGetOwner(unit) == owner && unit->canShoot() && battle->battleIsUnitBlocked(unit);
+		}).empty();
+}
+
 BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
+{
+	const auto action = chooseStackAction(stack);
+
+	const bool wipesOutTarget = action.actionType == BattleActionID::MELEE_ATTACK && cachedAttack.ap && cachedAttack.ap->defenderDead;
+
+	if(action.actionType == BattleActionID::UNIT_SPELL || wipesOutTarget || !waitsInFirstRound(stack))
+		return action;
+
+	// spells of the hero are evaluated against this turn taken later
+	cachedAttack.waited = true;
+	return BattleAction::makeWait(stack);
+}
+
+BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 {
 #if BATTLE_TRACE_LEVEL >= 1
 	logAi->trace("Select stack action");
