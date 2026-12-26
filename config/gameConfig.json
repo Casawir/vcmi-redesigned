@@ -661,7 +661,7 @@
 			"oneHexTriggersObstacles": false,
 			// Allow area shooters with SPELL_LIKE_ATTACK bonus such as liches or magogs to target empty hexes
 			"areaShotCanTargetEmptyHex" : false,
-			// Heroes can strike an enemy unit, and might heroes can give orders, instead of casting a spell
+			// Heroes can strike an enemy unit or give an order instead of casting a spell
 			"heroOrders" : false,
 			// Zeal a hero has when a battle starts, and the most they can hold. Each attack of their units adds 1.
 			"heroOrderStartingZeal" : 3,

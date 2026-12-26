@@ -173,7 +173,7 @@ TEST_F(HeroOrderTest, holdTheLineAndVolleyLastTwoRounds)
 	EXPECT_EQ(reduction(), 0);
 }
 
-TEST_F(HeroOrderTest, magicHeroStrikesButGivesNoOrders)
+TEST_F(HeroOrderTest, magicHeroGivesOrdersToo)
 {
 	overrideSettingBeforeInit(EGameSettings::COMBAT_HERO_ORDERS, true);
 	const HeroTypeID cleric(8);
@@ -192,5 +192,5 @@ TEST_F(HeroOrderTest, magicHeroStrikesButGivesNoOrders)
 	ASSERT_NE(hero, nullptr);
 
 	EXPECT_TRUE(hero->canCastThisSpell(spellByName(strikeName).toSpell()));
-	EXPECT_FALSE(hero->canCastThisSpell(spellByName(chargeName).toSpell()));
+	EXPECT_TRUE(hero->canCastThisSpell(spellByName(chargeName).toSpell()));
 }

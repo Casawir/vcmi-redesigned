@@ -48,7 +48,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"heroOrder" : { "duration" : 2 },
 		"animation" : {
 			"affect" : [ { "effectName" : "bloodlust" } ]
 		},
@@ -103,7 +103,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"heroOrder" : { "duration" : 2 },
 		"animation" : {
 			"affect" : [ "C13SPE0" ]
 		},
@@ -159,7 +159,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "mightHeroesOnly" : true, "duration" : 2 },
+		"heroOrder" : { "duration" : 2 },
 		"animation" : {
 			"affect" : [ "C12SPA0" ]
 		},
@@ -214,7 +214,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "mightHeroesOnly" : true, "woundedTargetsOnly" : true, "duration" : 2 },
+		"heroOrder" : { "woundedTargetsOnly" : true, "duration" : 2 },
 		"animation" : {
 			"affect" : [ "C04SPW" ]
 		},
