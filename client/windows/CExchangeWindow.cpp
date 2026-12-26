@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 #include "CExchangeWindow.h"
+#include "CHeroWindow.h"
 
 #include "CHeroBackpackWindow.h"
 
@@ -143,7 +144,7 @@ CExchangeWindow::CExchangeWindow(ObjectInstanceID hero1, ObjectInstanceID hero2,
 		specialtyAreas[b] = std::make_shared<LRClickableAreaWText>();
 		specialtyAreas[b]->pos = Rect(Point(pos.x + 69 + 490 * b, pos.y + (qeLayout ? 41 : 45)), Point(32, 32));
 		specialtyAreas[b]->hoverText = LIBRARY->generaltexth->translate("core.heroscrn.27");
-		specialtyAreas[b]->text = hero->getHeroType()->getSpecialtyDescriptionTranslated();
+		specialtyAreas[b]->text = specialtyDescription(hero);
 
 		experienceAreas[b] = std::make_shared<LRClickableAreaWText>();
 		experienceAreas[b]->pos = Rect(Point(pos.x + 105 + 490 * b, pos.y + (qeLayout ? 41 : 45)), Point(32, 32));

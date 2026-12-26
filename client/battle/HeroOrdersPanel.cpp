@@ -124,6 +124,7 @@ void HeroOrdersPanel::create(bool column)
 	hovers.clear();
 	bevels.clear();
 	costBoxes.clear();
+	armedFrame.reset();
 	icons.clear();
 	labels.clear();
 	frame.reset();
@@ -161,7 +162,9 @@ void HeroOrdersPanel::create(bool column)
 			? Rect((COLUMN_WIDTH - ICON) / 2, ZEAL_HEIGHT + i * STEP, ICON, ICON)
 			: Rect(ZEAL_WIDTH + i * STEP, 2, ICON, ICON);
 
-		const bool ready = spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		const bool armed = spell->getHeroOrder()->counterspell && owner.getBattle()->battleGetMageState(side).counterspellReady;
+		// an armed counterspell can not be given again, but it is not spent either, so it is not dimmed
+		const bool ready = armed || spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
 		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spellint"), id.num + 1, 0, EImageBlitMode::COLORKEY);
 		if(!ready)
 		{
@@ -169,7 +172,9 @@ void HeroOrdersPanel::create(bool column)
 			image->setAlpha(190);
 		}
 		icons.push_back(std::make_shared<CPicture>(image, area.topLeft()));
-		bevels.push_back(makeBevel(area, ready));
+		bevels.push_back(makeBevel(area, ready && !armed));
+		if(armed)
+			armedFrame = std::make_shared<TransparentFilledRectangle>(area.resize(1), ColorRGBA(0, 0, 0, 0), ColorRGBA(255, 230, 90, 255), 2);
 
 		if(spell->getCost(0) > 0)
 		{
@@ -191,6 +196,8 @@ void HeroOrdersPanel::create(bool column)
 			left.replaceNumber(limit - vstd::find_or(owner.getBattle()->battleGetMageState(side).orderUses, id, 0));
 			hover->hoverText += " (" + left.toString(&GAME->translator()) + ")";
 		}
+		if(armed)
+			hover->hoverText += " (" + LIBRARY->generaltexth->translate("vcmi.battleWindow.heroOrders.armed") + ")";
 		hover->addUsedEvents(HOVER);
 		hovers.push_back(hover);
 

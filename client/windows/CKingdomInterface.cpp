@@ -402,6 +402,9 @@ void InfoBoxHeroData::prepareMessage(std::string & text, std::shared_ptr<CCompon
 	comp.reset();
 	switch(type)
 	{
+	case HERO_SPECIAL:
+		text = specialtyDescription(hero);
+		break;
 	case HERO_MANA:
 	{
 		MetaString message;

@@ -601,6 +601,7 @@
 	"vcmi.heroOverview.spells": "Spells",
 	"vcmi.heroOverview.startingArmy": "Starting Units",
 	"vcmi.heroOverview.warMachine": "War Machines",
+	"vcmi.heroWindow.skillsAfterHiring": "Skills are picked on hire",
 	"vcmi.heroWindow.fusingArtifact.fusing": "You possess all of the components needed for the fusion of the %s. Do you wish to perform the fusion? {All components will be consumed upon fusion.}",
 	"vcmi.heroWindow.lockedartifact.hover": "Occupied by %s",
 	"vcmi.heroWindow.openBackpack.help": "Opens window that allows easier artifact backpack management.",
@@ -1448,6 +1449,7 @@
 	"vcmi.battleWindow.heroOrders.zeal": "Zeal",
 	"vcmi.battleWindow.heroOrders.target": "%s\n%s",
 	"vcmi.battleWindow.heroOrders.usesLeft": "Left: %d",
+	"vcmi.battleWindow.heroOrders.armed": "armed",
 	"vcmi.battleWindow.heroOrders.imbue.choose": "Choose the spell for the arrows",
 	"vcmi.battleWindow.heroOrders.imbue.loaded": "The arrows carry: %s",
 	"vcmi.battleWindow.heroOrders.imbue.item": "%s (mana: %d)"

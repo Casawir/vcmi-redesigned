@@ -81,6 +81,7 @@ void CGameStateCampaign::trimCrossoverHeroesParameters(vstd::RNG & randomGenerat
 		for(auto & hero : campaignHeroReplacements)
 		{
 			hero.hero->initExp(randomGenerator);
+			hero.hero->specializations.clear(); // gained with the levels that are dropped
 		}
 	}
 

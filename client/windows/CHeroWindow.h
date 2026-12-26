@@ -33,6 +33,9 @@ class CTextBox;
 class CGarrisonInt;
 class CSlider;
 
+/// specialty text of the hero type, followed by the specializations the player picked
+std::string specialtyDescription(const CGHeroInstance * hero);
+
 /// Specialty box of the hero window; a left click opens the list of specializations when the game uses them
 class CSpecialtyArea : public LRClickableAreaWText
 {
@@ -66,6 +69,7 @@ class CHeroWindow : public CStatusbarWindow, public IGarrisonHolder, public CWin
 	std::shared_ptr<CPicture> listSelection;
 
 	std::shared_ptr<LRClickableAreaWText> portraitArea;
+	std::shared_ptr<CLabel> skillsNote; ///< for a hero whose starting skills the player has not picked yet
 	std::shared_ptr<LRClickableArea>     portraitWikiArea;
 	std::shared_ptr<CAnimImage> portraitImage;
 

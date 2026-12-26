@@ -33,6 +33,8 @@
 #include "lib/mapping/CMapEvent.h"
 #include "lib/GameLibrary.h"
 #include "lib/CSkillHandler.h"
+#include "lib/campaign/CampaignState.h"
+#include "lib/callback/GameRandomizer.h"
 #include "lib/json/JsonNode.h"
 #include "lib/entities/hero/HeroSpecialization.h"
 #include "lib/texts/CGeneralTextHandler.h"
@@ -1659,6 +1661,13 @@ TEST_F(LevelUpActivityTest, levelOnTheStepAsksForASpecializationAndGrantsIt)
 	EXPECT_EQ(hero->getFirstBonus(healthFromSpecialization)->sid, BonusSourceID(hero->getHeroTypeID()));
 	EXPECT_EQ(hero->pendingSpecializations(), 0);
 	EXPECT_EQ(gameHandler.activities->topActivity(player), nullptr);
+
+	// a campaign carries the hero to the next scenario as JSON, and initHero adds the bonuses again
+	auto carried = CampaignState::crossoverDeserialize(CampaignState::crossoverSerialize(hero), &gameState()->getMap());
+	GameRandomizer randomizer(*gameState());
+	carried->initHero(randomizer);
+	EXPECT_EQ(carried->specializations, std::vector<std::string>{"sturdy"});
+	EXPECT_EQ(carried->valOfBonuses(healthFromSpecialization), 5);
 }
 
 TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)

@@ -820,6 +820,13 @@ void CSpellWindow::SpellArea::showPopupWindow(const Point & cursorPosition)
 	{
 		std::string dmgInfo;
 		auto causedDmg = owner->myInt->cb->estimateSpellDamage(mySpell, owner->myHero);
+		// the estimate leaves out what the battle adds to a spell, and focus does not depend on the target
+		if(owner->myInt->battleInt && mySpell->isDamage() && mySpell->isMagical())
+		{
+			const auto battle = owner->myInt->battleInt->getBattle();
+			if(battle->battleGetMageState(battle->battleGetMySide()).focused)
+				causedDmg = causedDmg * (100 + owner->myHero->valOfBonuses(BonusType::SPELL_FOCUS_DAMAGE)) / 100;
+		}
 		if(causedDmg == 0 || mySpell->id == SpellID::TITANS_LIGHTNING_BOLT) //Titan's Lightning Bolt already has damage info included
 			dmgInfo.clear();
 		else

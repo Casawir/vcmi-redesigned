@@ -53,6 +53,7 @@
 #include "../../lib/entities/faction/CTown.h"
 #include "../../lib/entities/faction/CTownHandler.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/callback/CCallback.h"
 
 ISelectionScreenInfo::ISelectionScreenInfo(ESelectionScreen ScreenType)
 	: screenType(ScreenType)
@@ -591,10 +592,15 @@ void CFlagBox::recreate()
 	OBJECT_CONSTRUCTION;
 	const int alliesX = 5 + (int)labelAllies->getWidth();
 	const int enemiesX = 5 + 133 + (int)labelEnemies->getWidth();
+	// alliances can change during a game, so there the flags follow the game and the player at the screen
+	const auto * game = GAME->interface();
+	const PlayerColor viewer = game ? game->playerID : GAME->server().myFirstColor();
 	for(auto i = GAME->server().si->playerInfos.cbegin(); i != GAME->server().si->playerInfos.cend(); i++)
 	{
 		auto flag = std::make_shared<CAnimImage>(AnimationPath::builtin("ITGFLAGS.DEF"), i->first.getNum(), 0);
-		if(i->first == GAME->server().myFirstColor() || GAME->server().getPlayerTeamId(i->first) == GAME->server().getPlayerTeamId(GAME->server().myFirstColor()))
+		const bool ally = game ? game->cb->getPlayerRelations(viewer, i->first) != PlayerRelations::ENEMIES
+			: i->first == viewer || GAME->server().getPlayerTeamId(i->first) == GAME->server().getPlayerTeamId(viewer);
+		if(ally)
 		{
 			flag->moveTo(Point(pos.x + alliesX + (int)flagsAllies.size()*flag->pos.w, pos.y));
 			flagsAllies.push_back(flag);
@@ -621,22 +627,31 @@ CFlagBox::CFlagBoxTooltipBox::CFlagBoxTooltipBox()
 	labelTeamAlignment = std::make_shared<CLabel>(128, 30, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->allTexts[657]);
 	labelGroupTeams = std::make_shared<CLabelGroup>(FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE);
 
-	std::vector<std::set<PlayerColor>> teams(PlayerColor::PLAYER_LIMIT_I);
+	// in a game the team of the map is only the one a player started in, and the game refuses to show any team
+	// but the own one, so there the players are grouped by who is allied with whom
+	const auto * game = GAME->interface();
+	std::vector<std::set<PlayerColor>> teams;
 
 	for(PlayerColor j(0); j < PlayerColor::PLAYER_LIMIT; j++)
 	{
 		if(SEL->getPlayerInfo(j).canHumanPlay || SEL->getPlayerInfo(j).canComputerPlay)
 		{
-			teams[SEL->getPlayerInfo(j).team].insert(j);
+			const auto allied = std::ranges::find_if(teams, [&](const std::set<PlayerColor> & team)
+			{
+				const PlayerColor other = *team.begin();
+				return game ? game->cb->getPlayerRelations(other, j) != PlayerRelations::ENEMIES
+					: SEL->getPlayerInfo(other).team == SEL->getPlayerInfo(j).team;
+			});
+			if(allied == teams.end())
+				teams.push_back({j});
+			else
+				allied->insert(j);
 		}
 	}
 
 	auto curIdx = 0;
 	for(const auto & team : teams)
 	{
-		if(team.empty())
-			continue;
-
 		MetaString teamName = MetaString::createFromTextID("core.genrltxt.656"); // Team %d
 		teamName.replaceNumber(curIdx + 1);
 		labelGroupTeams->add(128, 65 + 50 * curIdx, teamName.toString(&GAME->translator()));

@@ -45,6 +45,16 @@
 #include "../../lib/networkPacks/ArtifactLocation.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 
+std::string specialtyDescription(const CGHeroInstance * hero)
+{
+	std::string text = hero->getHeroType()->getSpecialtyDescriptionTranslated();
+	if(!hero->specializations.empty())
+		text += "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.chosen");
+	for(const auto & id : hero->specializations)
+		text += "\n" + LIBRARY->generaltexth->translate(HeroSpecialization(id, hero->cb->getSettings()).getNameTextID());
+	return text;
+}
+
 void CSpecialtyArea::clickPressed(const Point & cursorPosition)
 {
 	if(onList)
@@ -195,6 +205,10 @@ CHeroWindow::CHeroWindow(const CGHeroInstance * hero)
 		secSkillNames.push_back(std::make_shared<CLabel>(x, y+20, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, "", width));
 	}
 
+	// as in the tavern, where the skills are picked only when the hero is hired
+	if(hero->startingSkillPicks > 0 && hero->secSkills.empty())
+		skillsNote = std::make_shared<CMultiLineLabel>(Rect(68, 280, 87, 40), FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, LIBRARY->generaltexth->translate("vcmi.heroWindow.skillsAfterHiring"));
+
 	// various texts
 	labels.push_back(std::make_shared<CLabel>(52, 99, FONT_SMALL, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("core.jktext.1")));
 	labels.push_back(std::make_shared<CLabel>(123, 99, FONT_SMALL, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("core.jktext.2")));
@@ -238,17 +252,13 @@ void CHeroWindow::updateArtifacts()
 	titleText.replaceTextID(curHero->getClassNameTextID());
 	title->setText(titleText.toString(&GAME->translator()));
 
-	specArea->text = curHero->getHeroType()->getSpecialtyDescriptionTranslated();
+	specArea->text = specialtyDescription(curHero);
 	specImage->setFrame(curHero->getHeroType()->imageIndex);
 	specName->setText(curHero->getHeroType()->getSpecialtyNameTranslated());
 
 	specArea->onList = nullptr;
 	if(curHero->cb->getSettings().getInteger(EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP) > 0)
 	{
-		if(!curHero->specializations.empty())
-			specArea->text += "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.chosen");
-		for(const auto & id : curHero->specializations)
-			specArea->text += "\n" + LIBRARY->generaltexth->translate(HeroSpecialization(id, curHero->cb->getSettings()).getNameTextID());
 		specArea->text += "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.openList");
 
 		if(!curHero->specializations.empty())

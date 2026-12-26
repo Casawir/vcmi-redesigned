@@ -1232,7 +1232,45 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	const float baselineScore = vstd::isAlmostEqual(cachedAttack.score, EvaluationResult::INEFFECTIVE_SCORE)
 		? 0.0f : cachedAttack.score;
-	if(castToPerform.value > baselineScore && !vstd::isAlmostEqual(castToPerform.value, baselineScore))
+	const auto worthCasting = [baselineScore](const PossibleSpellcast & cast)
+	{
+		return cast.value > baselineScore && !vstd::isAlmostEqual(cast.value, baselineScore);
+	};
+
+	// an armed counterspell takes the next spell of the hero, whatever it is, and orders can not be countered.
+	// Throwing the cheapest spell into it costs the order of this round and frees the spells for later ones,
+	// so that is done when there is no order worth casting or the best spell is worth over twice as much
+	const auto battle = cb->getBattle(battleID);
+	if(battle->battleGetMageState(battle->otherSide(side)).counterspellReady)
+	{
+		const PossibleSpellcast * bait = nullptr;
+		const PossibleSpellcast * order = nullptr;
+		float spellValue = baselineScore;
+		for(const auto & cast : possibleCasts)
+		{
+			if(cast.spell->isHeroOrder())
+			{
+				if(worthCasting(cast) && (!order || cast.value > order->value))
+					order = &cast;
+			}
+			else
+			{
+				spellValue = std::max(spellValue, cast.value);
+				if(!bait || battle->battleGetSpellCost(cast.spell, hero) < battle->battleGetSpellCost(bait->spell, hero))
+					bait = &cast;
+			}
+		}
+		if(bait)
+		{
+			const auto & chosen = order && spellValue - baselineScore <= 2 * (order->value - baselineScore) ? *order : *bait;
+			logAi->debug("%s casts %s against an armed counterspell", hero->getNameTextID(), chosen.spell->getJsonKey());
+			cb->battleMakeSpellAction(battleID, BattleAction::makeHeroSpell(side, chosen.dest, chosen.spell->id));
+			activeActionMade = true;
+			return true;
+		}
+	}
+
+	if(worthCasting(castToPerform))
 	{
 		// debug rather than trace, so that a cast the server refuses can be matched to the spell in reported logs
 		logAi->debug("%s will cast %s (value %f)", hero->getNameTextID(), castToPerform.spell->getJsonKey(), castToPerform.value);

@@ -623,6 +623,11 @@ void CGHeroInstance::initHero(IGameRandomizer & gameRandomizer, bool isFake)
 	for(const std::shared_ptr<Bonus> & b : getHeroType()->specialty)
 		addNewBonus(b);
 
+	// a hero carried over from the last campaign scenario has the list without the bonuses
+	for(const auto & id : specializations)
+		for(const auto & bonus : HeroSpecialization(id, cb->getSettings()).bonuses(getHeroTypeID()))
+			addNewBonus(bonus);
+
 	//initialize bonuses
 	recreateSecondarySkillsBonuses();
 
@@ -2076,6 +2081,15 @@ void CGHeroInstance::serializeJsonOptions(JsonSerializeFormat & handler)
 			patrol.initialPos = visitablePos();
 			patrol.patrolRadius = patrol.patrolling ? rawPatrolRadius : 0;
 		}
+	}
+
+	// picked in the game, so of the heroes saved as JSON only one carried to the next campaign scenario has them
+	if(!handler.saving || !specializations.empty())
+	{
+		auto list = handler.enterArray("specializations");
+		list.syncSize(specializations, JsonNode::JsonType::DATA_STRING);
+		for(size_t i = 0; i < specializations.size(); ++i)
+			list.serializeString(i, specializations[i]);
 	}
 }
 

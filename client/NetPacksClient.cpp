@@ -782,6 +782,9 @@ void ApplyClientNetPackVisitor::visitHeroSpecializationGained(HeroSpecialization
 {
 	// its bonuses may change how far the hero moves
 	callAllInterfaces(cl, &CGameInterface::invalidatePaths);
+	// and what is shown of the hero, such as morale or the mana limit
+	if(const CGHeroInstance * hero = cl.gameInfo().getHero(pack.heroId))
+		callInterfaceIfPresent(cl, hero->tempOwner, &IGameEventsReceiver::heroManaPointsChanged, hero);
 }
 
 void ApplyClientNetPackVisitor::visitCommanderLevelUp(CommanderLevelUp & pack)
