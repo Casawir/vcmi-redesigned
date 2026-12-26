@@ -303,6 +303,10 @@ std::vector<SlotInfo> ArmyManager::pickByMorale(const IBonusBearer * armyCarrier
 
 	for(const auto & bonus : *carrierBonuses)
 	{
+		// the army stays together after a temporary bonus, e.g. of a Warrior's Tomb, ends
+		if(!Bonus::Permanent(bonus.get()))
+			continue;
+
 		auto copy = std::make_shared<Bonus>(*bonus);
 		copy->propagator = nullptr;
 		copy->updater = nullptr;

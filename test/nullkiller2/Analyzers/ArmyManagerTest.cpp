@@ -84,6 +84,27 @@ TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, unitsThatLowerMoraleAreOutcastsUnle
 	EXPECT_TRUE(armyManager->getMoraleOutcasts(leader, leader).empty());
 }
 
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, temporaryMoraleIsNotCounted)
+{
+	const PlayerColor player(0);
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison({{CreatureID(CreatureID::decode("griffin")), 200}, {CreatureID(CreatureID::decode("centaur")), 45}})
+		.heroSecondarySkills({});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(player);
+	auto * cursed = findHeroAt({5, 5, 0});
+
+	// as after a Warrior's Tomb: until the next battle the centaurs would not be worth their morale
+	cursed->addNewBonus(std::make_shared<Bonus>(BonusDuration::ONE_BATTLE, BonusType::MORALE, BonusSource::OBJECT_TYPE, -3, BonusSourceID()));
+
+	EXPECT_TRUE(gateway->nullkiller->armyManager->getMoraleOutcasts(cursed, cursed).empty());
+}
+
 TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, unitsThatCostNoMoraleAreNotOutcasts)
 {
 	const PlayerColor player(0);
