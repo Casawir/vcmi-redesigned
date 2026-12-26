@@ -149,7 +149,7 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 		if(spelCasted)
 		{
 			state.heroCastBeforeUnit = stack->unitId();
-			state.castsBeforeUnit = casts + 1;
+			state.castsBeforeUnit = evaluator.preparedCounterspell() ? casts : casts + 1;
 			return;
 		}
 	}

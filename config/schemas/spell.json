@@ -575,6 +575,7 @@
 				"fallingSword" : { "type" : "boolean" },
 				"counterspell" : { "type" : "boolean" },
 				"imbueArrows" : { "type" : "boolean" },
+				"usesPerBattle" : { "type" : "number", "minimum" : 1 },
 				"duration" : { "type" : "number", "minimum" : 1 }
 			}
 		},

@@ -705,8 +705,7 @@ void BattleInfo::nextRound()
 	bool isFirstRound = round == 0;
 	for(auto & side : sides)
 	{
-		// no round has passed yet when the first one starts
-		if(!isFirstRound && !side.mage.castThisRound)
+		if(!side.mage.castThisRound)
 			side.mage.focused = true;
 		side.mage.castThisRound = false;
 	}

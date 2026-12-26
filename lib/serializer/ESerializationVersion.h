@@ -94,13 +94,14 @@ enum class ESerializationVersion : int32_t
 	HERO_SPECIALIZATIONS, // heroes store the specializations their player has picked
 	HERO_ORDERS, // sides of a battle store the zeal that pays for hero orders
 	MAGE_SPECIALIZATIONS, // sides of a battle store focus, counterspell and the spell on the arrows
+	ORDER_USE_LIMIT, // sides of a battle count the uses of an order with a limit
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = MAGE_SPECIALIZATIONS,
+	CURRENT = ORDER_USE_LIMIT,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

@@ -11,7 +11,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "fallingSword" : true },
+		"heroOrder" : { "fallingSword" : true, "usesPerBattle" : 10 },
 		"sounds" : {
 			"cast" : "BALLSHOT"
 		},
@@ -22,7 +22,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Hero's Strike}\n\nThe hero strikes the chosen enemy unit. Damage is 20, plus 10 for every point of Attack. Costs no zeal, but takes the place of a spell this turn.",
+				"description" : "{Hero's Strike}\n\nThe hero strikes the chosen enemy unit. Damage is 20, plus 10 for every point of Attack. At most 10 times in a battle. Costs no zeal, but takes the place of a spell this turn.",
 				"cost" : 0,
 				"power" : 20,
 				"range" : "0",
@@ -173,8 +173,8 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Volley}\n\nAll your shooters deal 25% more damage with shots, this round and the next. Costs 4 zeal.",
-				"cost" : 4,
+				"description" : "{Volley}\n\nAll your shooters deal 25% more damage with shots, this round and the next. Costs 3 zeal.",
+				"cost" : 3,
 				"power" : 0,
 				"range" : "X",
 				"targetModifier" : { "smart" : true },
@@ -228,8 +228,8 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage, this round and the next. Costs 5 zeal.",
-				"cost" : 5,
+				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage, this round and the next. Costs 3 zeal.",
+				"cost" : 3,
 				"power" : 0,
 				"range" : "0",
 				"targetModifier" : { "smart" : true },
@@ -281,7 +281,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Counterspell}\n\nOnce per battle, instead of casting a spell: the next spell of the enemy hero has no effect. The enemy spends the mana all the same.",
+				"description" : "{Counterspell}\n\nOnce per battle: the next spell of the enemy hero has no effect. It does not use up the spell of the turn. The enemy spends the mana all the same.",
 				"cost" : 0,
 				"power" : 0,
 				"range" : "X",

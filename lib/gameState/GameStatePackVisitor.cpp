@@ -1576,12 +1576,17 @@ void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 	if(pack.castByHero && !pack.echo && pack.side != BattleSide::NONE)
 	{
 		auto & side = gs.getBattle(pack.battleID)->getSide(pack.side);
-		side.castSpellsCount++;
+		const CSpell * spell = pack.spellID.toSpell();
+		// a counterspell takes no cast of the round
+		if(!spell->isHeroOrder() || !spell->getHeroOrder()->counterspell)
+			side.castSpellsCount++;
 
 		// orders cannot be learned from the enemy, so they are not part of the history
-		if(const CSpell * spell = pack.spellID.toSpell(); spell->isHeroOrder())
+		if(spell->isHeroOrder())
 		{
 			side.zeal -= spell->getCost(0);
+			if(spell->getHeroOrder()->usesPerBattle)
+				side.mage.orderUses[pack.spellID]++;
 			if(spell->getHeroOrder()->counterspell)
 			{
 				side.mage.counterspellReady = true;

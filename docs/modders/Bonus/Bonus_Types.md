@@ -1521,7 +1521,7 @@ Added in battle to a unit damaged by a spell of a hero with SPELL_SCHOOL_SWITCH_
 
 ### SPELL_FOCUS_DAMAGE
 
-After a round in which the affected hero cast no spell, their next spell is stronger if it deals damage. Any spell ends this, also one that deals no damage, and so does putting a spell on the arrows.
+The first spell the affected hero casts in a battle, and the next one after a round in which they cast none, is stronger if it deals damage. Any spell ends this, also one that deals no damage, and so does putting a spell on the arrows.
 
 - val: increase, in percent
 

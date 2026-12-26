@@ -105,6 +105,18 @@ TEST_F(HeroOrderTest, strikeTakesThePlaceOfTheSpellOfTheTurn)
 	EXPECT_EQ(battle()->battleCanCastSpell(attackerSideHero, spells::Mode::HERO), ESpellCastProblem::CASTS_PER_TURN_LIMIT);
 }
 
+TEST_F(HeroOrderTest, strikeCanBeGivenTenTimesInABattle)
+{
+	startOrderBattle();
+	attackerSideHero->setPrimarySkill(PrimarySkill::ATTACK, 0, ChangeValueMode::ABSOLUTE);
+	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT,
+		BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, BonusSource::OTHER, 20, BonusSourceID()));
+	for(int i = 0; i < 10; i++)
+		ASSERT_TRUE(castAsHero(attackerSideHero, spellByName(strikeName), enemy));
+
+	EXPECT_FALSE(canGive(strikeName));
+}
+
 TEST_F(HeroOrderTest, orderIsPaidWithZealGainedFromAttacks)
 {
 	startOrderBattle();
@@ -134,7 +146,7 @@ TEST_F(HeroOrderTest, finishingOrderNeedsAWoundedTarget)
 	EXPECT_FALSE(castAsHero(attackerSideHero, spellByName(finishName), enemy));
 	injure(enemy, 5);
 	EXPECT_TRUE(castAsHero(attackerSideHero, spellByName(finishName), enemy));
-	EXPECT_EQ(zeal(), 7);
+	EXPECT_EQ(zeal(), 9);
 }
 
 TEST_F(HeroOrderTest, holdTheLineAndVolleyLastTwoRounds)

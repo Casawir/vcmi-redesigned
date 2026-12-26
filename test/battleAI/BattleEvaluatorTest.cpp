@@ -167,6 +167,83 @@ TEST_F(BattleEvaluatorOrdersTest, HeroPutsACurseOnTheArrowsOfTheShooters)
 	EXPECT_EQ(client.actions[0].subtype, BonusSubtypeID(SpellID(SpellID::CURSE)));
 }
 
+TEST_F(BattleEvaluatorOrdersTest, CounterspellLeavesAHumanPlayerTheSpellBeforeAUnit)
+{
+	gameState()->getStartInfo()->playerInfos[attackerSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::COUNTERSPELL, BonusSource::OTHER, 1, BonusSourceID()));
+	defenderSideHero->mana = 100;
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 50);
+	beginCombat();
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	// the counterspell, then the one spell of the round quick combat looks for before a unit
+	const SpellID counterspell(SpellID::decode("core:counterspell"));
+	for(int i = 0; i < 2; ++i)
+	{
+		ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+		battleAI.activeStack(BattleID(0), pikemen);
+		ASSERT_EQ(client.actions.size(), i + 1u);
+		ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL) << "cast " << i + 1;
+		EXPECT_EQ(client.actions.back().spell == counterspell, i == 0);
+		ASSERT_TRUE(act(client.actions.back()));
+	}
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroLoadsNoArrowsForAnArmyWithFewShooters)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	// about a third of the health of the army shoots
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(15, 3), 90);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+	evaluator.attemptCastingSpell(elves);
+
+	for(const auto & action : client.actions)
+		EXPECT_NE(action.spell, spellByName("core:imbueArrows"));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroPreparesACounterspellBeforeAnySpellOfItsOwn)
+{
+	teachSpell(defenderSideHero, SpellID::MAGIC_ARROW);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::COUNTERSPELL,
+		BonusSource::OTHER, 1, BonusSourceID()));
+	attackerSideHero->mana = 100;
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+	ASSERT_EQ(client.actions.size(), 1);
+	EXPECT_EQ(client.actions[0].spell, spellByName("core:counterspell"));
+}
+
 TEST_F(BattleEvaluatorOrdersTest, HeroKeepsTheManaWhenTheBattleIsAboutToEnd)
 {
 	teachSpell(defenderSideHero, SpellID::CURSE);

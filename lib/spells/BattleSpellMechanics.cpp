@@ -297,6 +297,9 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 	// Orb of Inhibition (BLOCK_ALL_MAGIC) must not block level-0 creature abilities (death stare, acid breath, ...)
 	if(genProblem == ESpellCastProblem::MAGIC_IS_BLOCKED && getSpellLevel() <= 0)
 		genProblem = ESpellCastProblem::OK;
+	// a counterspell takes no cast of the round
+	if(genProblem == ESpellCastProblem::CASTS_PER_TURN_LIMIT && owner->isHeroOrder() && owner->getHeroOrder()->counterspell)
+		genProblem = ESpellCastProblem::OK;
 	if(genProblem != ESpellCastProblem::OK)
 		return adaptProblem(genProblem, problem);
 
@@ -317,6 +320,9 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 				if(battle()->battleGetZeal(casterSide) < owner->getCost(0))
 					genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
 				else if(owner->getHeroOrder()->counterspell && battle()->battleGetMageState(casterSide).counterspellUsed)
+					genProblem = ESpellCastProblem::CASTS_PER_TURN_LIMIT;
+				else if(const int limit = owner->getHeroOrder()->usesPerBattle;
+					limit && vstd::find_or(battle()->battleGetMageState(casterSide).orderUses, owner->getId(), 0) >= limit)
 					genProblem = ESpellCastProblem::CASTS_PER_TURN_LIMIT;
 				else if(owner->getHeroOrder()->imbueArrows && battle()->battleGetImbuableSpells(castingHero).empty())
 					genProblem = ESpellCastProblem::NO_APPROPRIATE_TARGET;

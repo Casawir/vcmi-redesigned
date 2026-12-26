@@ -164,14 +164,15 @@ TEST_F(MageSpecializationTest, roundWithoutASpellStrengthensTheNextOne)
 		ASSERT_TRUE(act(BattleAction::makeDefend(ally)));
 		endRound();
 	};
-	passRound(); // the fixture starts at round 0, which gives no focus
+	// the first spell of the battle has no spell before it
+	const auto first = damageOf(SpellID::MAGIC_ARROW, enemy);
+	passRound();
 	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
-	endRound();
-	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain);
-	endRound();
+	EXPECT_EQ(first, plain * 130 / 100);
+	passRound();
 	passRound();
 
-	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain * 130 / 100);
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), first);
 }
 
 TEST_F(MageSpecializationTest, counterspellStopsOnlyTheNextEnemySpell)
@@ -190,6 +191,16 @@ TEST_F(MageSpecializationTest, counterspellStopsOnlyTheNextEnemySpell)
 	ASSERT_TRUE(castAsHero(defenderSideHero, SpellID::MAGIC_ARROW, ally));
 	EXPECT_LT(ally->getAvailableHealth(), healthBefore);
 	EXPECT_FALSE(castAsHero(attackerSideHero, spellByName(counterName), battle::Target(1)));
+}
+
+TEST_F(MageSpecializationTest, counterspellTakesNoCastOfTheRound)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::COUNTERSPELL, 1);
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+
+	EXPECT_TRUE(castAsHero(attackerSideHero, spellByName(counterName), battle::Target(1)));
+	EXPECT_FALSE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
 }
 
 TEST_F(MageSpecializationTest, counterspellNeedsItsSpecialization)

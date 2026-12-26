@@ -31,14 +31,15 @@ struct DLL_LINKAGE InitialArtifactCharges
 	}
 };
 
-/// State of a side that the specializations of a spellcasting hero read
+/// State of a side that specializations and orders read
 struct DLL_LINKAGE MageState
 {
-	bool focused = false; ///< the hero cast no spell in an earlier round, and none since
+	bool focused = true; ///< the hero cast no spell yet, or none in an earlier round and none since
 	bool castThisRound = false;
 	bool counterspellReady = false; ///< the next spell of the enemy hero is stopped
 	bool counterspellUsed = false;
 	SpellID imbuedSpell; ///< spell that the arrows of the shooters carry
+	std::map<SpellID, int32_t> orderUses; ///< times each order with a limit was given
 
 	template <typename Handler> void serialize(Handler & h)
 	{
@@ -47,6 +48,8 @@ struct DLL_LINKAGE MageState
 		h & counterspellReady;
 		h & counterspellUsed;
 		h & imbuedSpell;
+		if(h.hasFeature(Handler::Version::ORDER_USE_LIMIT))
+			h & orderUses;
 	}
 };
 

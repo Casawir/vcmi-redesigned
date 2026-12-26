@@ -185,6 +185,12 @@ void HeroOrdersPanel::create(bool column)
 		hover->hoverText = spell->getNameTranslated();
 		if(const SpellID loaded = owner.getBattle()->battleGetMageState(side).imbuedSpell; imbues && loaded.hasValue())
 			hover->hoverText += " (" + loaded.toSpell()->getNameTranslated() + ")";
+		if(const int limit = spell->getHeroOrder()->usesPerBattle)
+		{
+			MetaString left = MetaString::createFromTextID("vcmi.battleWindow.heroOrders.usesLeft");
+			left.replaceNumber(limit - vstd::find_or(owner.getBattle()->battleGetMageState(side).orderUses, id, 0));
+			hover->hoverText += " (" + left.toString(&GAME->translator()) + ")";
+		}
 		hover->addUsedEvents(HOVER);
 		hovers.push_back(hover);
 

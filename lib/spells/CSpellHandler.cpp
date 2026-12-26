@@ -334,6 +334,7 @@ std::shared_ptr<CSpell> CSpellHandler::loadFromJson(LibraryLoadContext & context
 		order.fallingSword = orderNode["fallingSword"].Bool();
 		order.counterspell = orderNode["counterspell"].Bool();
 		order.imbueArrows = orderNode["imbueArrows"].Bool();
+		order.usesPerBattle = orderNode["usesPerBattle"].Integer();
 		if(!orderNode["duration"].isNull())
 			order.duration = orderNode["duration"].Integer();
 		spell->heroOrder = order;

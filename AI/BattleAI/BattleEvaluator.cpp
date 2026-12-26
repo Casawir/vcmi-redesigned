@@ -1022,11 +1022,11 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 		}
 	}
 
-	// the orders cost mana or zeal, so they too wait for the check above
-	if(tryCounterspell(hero, false) || tryImbueArrows(hero))
+	// an order uses up mana, zeal or its one use, so it too waits for the check above
+	if(tryCounterspell(hero) || tryImbueArrows(hero))
 		return true;
 	if(possibleCasts.empty())
-		return tryCounterspell(hero, true);
+		return false;
 
 	CStopWatch timer;
 
@@ -1244,10 +1244,10 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	LOGFL("Best spell is %s. But it is actually useless (value %d).", castToPerform.spell->getNameTranslated() % castToPerform.value);
 
-	return tryCounterspell(hero, true);
+	return false;
 }
 
-bool BattleEvaluator::tryCounterspell(const CGHeroInstance * hero, bool nothingBetter)
+bool BattleEvaluator::tryCounterspell(const CGHeroInstance * hero)
 {
 	const auto battle = cb->getBattle(battleID);
 	const CSpell * counterspell = nullptr;
@@ -1262,14 +1262,14 @@ bool BattleEvaluator::tryCounterspell(const CGHeroInstance * hero, bool nothingB
 	if(!enemy.details)
 		return false;
 
-	const bool enemyCasts = enemy.details->mana >= ENEMY_MANA_WORTH_COUNTERING;
-	const bool strongerCaster = enemy.details->primskills[PrimarySkill::SPELL_POWER.getNum()] >= hero->getPrimSkillLevel(PrimarySkill::SPELL_POWER) + 3;
-	if(!enemyCasts || (!nothingBetter && !strongerCaster))
+	// a counterspell takes no cast of the round, so it is prepared as soon as the enemy can cast
+	if(enemy.details->mana < ENEMY_MANA_WORTH_COUNTERING)
 		return false;
 
 	logAi->debug("%s prepares a counterspell", hero->getNameTextID());
 	cb->battleMakeSpellAction(battleID, BattleAction::makeHeroSpell(side, spells::Target(1), counterspell->id));
 	activeActionMade = true;
+	counterspellPrepared = true;
 	return true;
 }
 
@@ -1294,7 +1294,8 @@ bool BattleEvaluator::tryImbueArrows(const CGHeroInstance * hero)
 		if(unit->canShoot())
 			shooterHealth += unit->getAvailableHealth();
 	}
-	if(shooterHealth * 4 < armyHealth)
+	// the order takes the spell of the round, which is worth more to an army with few shooters
+	if(shooterHealth * 2 < armyHealth)
 		return false;
 
 	// the order can be cast, so there is at least one spell to choose

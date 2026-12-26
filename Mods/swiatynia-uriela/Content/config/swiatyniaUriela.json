@@ -19,11 +19,10 @@
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
 						],
-						"resources" : { "gold" : 100000 },
+						"resources" : { "gold" : 30000 },
 						"creatures" :
 						[
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" }
 						],
 						"artifacts" : [ "core:powerOfTheDragonFather", "core:statueOfLegion", "core:bowOfTheSharpshooter" ]
 					},
@@ -36,11 +35,10 @@
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
 						],
-						"resources" : { "gold" : 100000 },
+						"resources" : { "gold" : 30000 },
 						"creatures" :
 						[
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" }
 						],
 						"artifacts" : [ "tears-of-ashan:archmagesCodex", "tears-of-ashan:bookOfPower", "core:titansThunder" ]
 					},
@@ -53,11 +51,10 @@
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
 						],
-						"resources" : { "gold" : 100000 },
+						"resources" : { "gold" : 30000 },
 						"creatures" :
 						[
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" }
 						],
 						"artifacts" : [ "core:angelicAlliance", "core:elixirOfLife", "core:statueOfLegion" ]
 					},
@@ -70,11 +67,10 @@
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" },
 							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielAU" }
 						],
-						"resources" : { "gold" : 100000 },
+						"resources" : { "gold" : 30000 },
 						"creatures" :
 						[
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" },
-							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielPraetorianAU" }
+							{ "amount" : 1, "type" : "tears-of-ashan.toa-boss-encounters:urielMarksmanAU" }
 						],
 						"artifacts" : [ "core:armageddonsBlade", "core:cloakOfTheUndeadKing", "core:bowOfTheSharpshooter" ]
 					}

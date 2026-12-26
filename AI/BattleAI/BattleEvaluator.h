@@ -33,6 +33,7 @@ class DLL_EXPORT BattleEvaluator
 	std::shared_ptr<CBattleCallback> cb;
 	std::shared_ptr<Environment> env;
 	bool activeActionMade = false;
+	bool counterspellPrepared = false;
 	std::atomic<bool> breachCastFound = false;
 	CachedAttack cachedAttack;
 	PlayerColor playerID;
@@ -46,6 +47,8 @@ public:
 	BattleAction selectStackAction(const CStack * stack);
 	bool attemptCastingSpell(const CStack * stack);
 	bool canCastSpell();
+	/// whether attemptCastingSpell prepared a counterspell, which takes no cast of the round
+	bool preparedCounterspell() const { return counterspellPrepared; }
 	std::optional<PossibleSpellcast> findBestCreatureSpell(const CStack * stack);
 	BattleAction goTowardsNearest(
 		const CStack * stack,
@@ -71,8 +74,8 @@ public:
 	float breachValue() const;
 	/// Whether last attemptCastingSpell found a cast that opens walls our walking units need opened
 	bool canBreachWalls() const { return breachCastFound; }
-	/// prepares a counterspell if the enemy hero can still cast; nothingBetter - there is no spell worth casting
-	bool tryCounterspell(const CGHeroInstance * hero, bool nothingBetter);
+	/// prepares a counterspell if the enemy hero can still cast
+	bool tryCounterspell(const CGHeroInstance * hero);
 	static constexpr int ENEMY_MANA_WORTH_COUNTERING = 10;
 	/// puts a weakening spell on the arrows, if none is there yet and the shooters are a fair part of the army
 	bool tryImbueArrows(const CGHeroInstance * hero);
