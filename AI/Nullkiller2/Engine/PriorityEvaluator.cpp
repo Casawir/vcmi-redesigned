@@ -14,7 +14,9 @@
 #include "../../../lib/battle/CombatValue.h"
 #include "../../../lib/entities/artifact/CArtifact.h"
 #include "../../../lib/entities/ResourceTypeHandler.h"
+#include "../../../lib/mapObjects/CGCreature.h"
 #include "../../../lib/mapObjects/CGResource.h"
+#include "../../../lib/IGameSettings.h"
 #include "../../../lib/mapping/TerrainTile.h"
 #include "../../../lib/CPlayerState.h"
 #include "../../../lib/RoadHandler.h"
@@ -257,6 +259,57 @@ static uint64_t evaluateArtifactArmyValue(const CArtifact * art)
 	return getPotentialArtifactScore(art);
 }
 
+JoiningEstimate RewardEvaluator::estimateJoining(const CGCreature & monster, const CGHeroInstance & hero, const CCreatureSet & army) const
+{
+	const int joiningPercentage = aiNk->cc->getSettings().getInteger(EGameSettings::CREATURES_JOINING_PERCENTAGE);
+	if(joiningPercentage <= 0)
+		return {};
+
+	const auto * creature = monster.getCreature();
+	int sameKind = 0;
+	int total = 0;
+	for(const auto & slot : army.Slots())
+	{
+		if(slot.second->getCreatureID() == monster.getCreatureID()
+			|| vstd::contains(creature->upgrades, slot.second->getCreatureID())
+			|| vstd::contains(slot.second->getCreature()->upgrades, monster.getCreatureID()))
+			sameKind += slot.second->getCount();
+		total += slot.second->getCount();
+	}
+
+	// the server's rule for monsters that meet a hero, without their disposition, which a player can not see
+	// the hero's bonuses to perceived strength, applied to the army it arrives with
+	const double perceived = static_cast<double>(hero.getValueForDiplomacy()) / std::max<uint64_t>(1, hero.getArmyStrength());
+	const double strength = perceived * army.getArmyStrength() / monster.getArmyStrength();
+	const int power = strength >= 7 ? 11 : strength >= 1 ? static_cast<int>(2 * (strength - 1)) : strength >= 0.5 ? -1 : strength >= 0.333 ? -2 : -3;
+	const int sympathy = (sameKind > 0) + (sameKind * 2 > total);
+	const int diplomacy = std::min(hero.valOfBonuses(BonusType::WANDERING_CREATURES_JOIN_BONUS), 3);
+	const bool joinsForFree = aiNk->cc->getSettings().getBoolean(EGameSettings::CREATURES_ALLOW_JOINING_FOR_FREE);
+	const int price = creature->getRecruitCost(GameResID::GOLD) * monster.getStackCount(SlotID(0));
+	const bool canPay = aiNk->cc->getResourceAmount(GameResID::GOLD) >= price;
+	const int freeUpTo = joinsForFree ? diplomacy + sympathy + 1 : 0;
+	const int joinsUpTo = std::max(freeUpTo, canPay ? diplomacy * 2 + sympathy + 1 : 0);
+
+	// dispositions of monsters that may fight are 1 to 10
+	const int charisma = power + diplomacy + sympathy;
+	const float chance = std::clamp(std::min(charisma, joinsUpTo), 0, 10) / 10.0f;
+	const float freeChance = std::clamp(std::min(charisma, freeUpTo), 0, 10) / 10.0f;
+	const auto & combatValue = LIBRARY->creh->getCombatValue();
+	const auto joining = std::max<int64_t>(1, static_cast<int64_t>(monster.getStackCount(SlotID(0))) * joiningPercentage / 100);
+	float value = static_cast<float>(combatValue.getAIValue(monster.getCreatureID().toEntity(LIBRARY))) * joining;
+
+	if(army.Slots().size() >= GameConstants::ARMY_SIZE && !army.getSlotFor(monster.getCreatureID()).validSlot())
+	{
+		// joining a full army replaces the weakest stack, so its value is subtracted
+		float weakest = value;
+		for(const auto & slot : army.Slots())
+			weakest = std::min(weakest, static_cast<float>(combatValue.getAIValue(slot.second->getCreature())) * slot.second->getCount());
+		value -= weakest;
+	}
+
+	return { static_cast<uint64_t>(chance * value), static_cast<int>((chance - freeChance) * price) };
+}
+
 uint64_t RewardEvaluator::getArmyReward(
 	const CGObjectInstance * target,
 	const CGHeroInstance * hero,
@@ -270,6 +323,8 @@ uint64_t RewardEvaluator::getArmyReward(
 
 	switch(target->ID)
 	{
+	case Obj::MONSTER:
+		return estimateJoining(*dynamic_cast<const CGCreature *>(target), *hero, *army).armyValue;
 	case Obj::HILL_FORT:
 		return aiNk->armyManager->calculateCreaturesUpgrade(army, target, aiNk->cc->getResourceAmount()).upgradeValue;
 	case Obj::CREATURE_GENERATOR1:
@@ -378,6 +433,8 @@ int RewardEvaluator::getGoldCost(const CGObjectInstance * target, const CGHeroIn
 
 	switch(target->ID)
 	{
+	case Obj::MONSTER:
+		return estimateJoining(*dynamic_cast<const CGCreature *>(target), *hero, *army).goldCost;
 	case Obj::HILL_FORT:
 		return aiNk->armyManager->calculateCreaturesUpgrade(army, target, aiNk->cc->getResourceAmount()).upgradeCost[EGameResID::GOLD];
 	case Obj::SCHOOL_OF_MAGIC:
@@ -952,6 +1009,8 @@ public:
 
 			evaluationContext.goldReward += evaluator.getGoldReward(target, probe.hero);
 			evaluationContext.armyReward += evaluator.getArmyReward(target, probe.hero, probe.hero, false);
+			if(target->ID == Obj::MONSTER)
+				evaluationContext.goldCost += evaluator.getGoldCost(target, probe.hero, probe.hero);
 			evaluationContext.skillReward += evaluator.getSkillReward(target, probe.hero, role);
 			evaluationContext.addNonCriticalStrategicalValue(evaluator.getStrategicalValue(target, probe.hero));
 		}

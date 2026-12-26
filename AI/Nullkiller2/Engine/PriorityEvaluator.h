@@ -11,6 +11,8 @@
 #include "../Goals/CGoal.h"
 #include "../Pathfinding/AIPathfinder.h"
 
+class CGCreature;
+
 namespace NK2AI
 {
 
@@ -21,6 +23,13 @@ class BuildingInfo;
 class Nullkiller;
 struct HitMapInfo;
 
+/// what a visit to a monster is expected to give and to cost
+struct JoiningEstimate
+{
+	uint64_t armyValue = 0;
+	int goldCost = 0;
+};
+
 class RewardEvaluator
 {
 public:
@@ -28,6 +37,8 @@ public:
 
 	RewardEvaluator(const Nullkiller * aiNk) : aiNk(aiNk) {}
 
+	/// `army` is the army that the hero brings to the monster
+	JoiningEstimate estimateJoining(const CGCreature & monster, const CGHeroInstance & hero, const CCreatureSet & army) const;
 	uint64_t getArmyReward(const CGObjectInstance * target, const CGHeroInstance * hero, const CCreatureSet * army, bool checkGold) const;
 	uint64_t getArmyGrowth(const CGObjectInstance * target, const CGHeroInstance * hero, const CCreatureSet * army) const;
 	int getGoldCost(const CGObjectInstance * target, const CGHeroInstance * hero, const CCreatureSet * army) const;

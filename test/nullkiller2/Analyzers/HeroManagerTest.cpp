@@ -97,6 +97,8 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesCombatSkill
 
 	EXPECT_EQ(chosen(fighter, {SecondarySkill::LEADERSHIP}, {SecondarySkill::SCOUTING, SecondarySkill::ARCHERY}), SecondarySkill::ARCHERY);
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::DIPLOMACY, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::ARMORER, SecondarySkill::DIPLOMACY}), SecondarySkill::DIPLOMACY)
+		<< "monsters that join are free army";
 	EXPECT_EQ(chosen(fighter, {SecondarySkill::NECROMANCY}, {SecondarySkill::INTELLIGENCE, SecondarySkill::NECROMANCY}), SecondarySkill::NECROMANCY);
 	EXPECT_EQ(chosen(fighter, {SecondarySkill::MYSTICISM}, {SecondarySkill::EAGLE_EYE, SecondarySkill::MYSTICISM}), SecondarySkill::MYSTICISM)
 		<< "a useless skill must not take a free slot";

@@ -19,6 +19,7 @@
 #include "mock/TinyH3MBuilder.h"
 #include "nullkiller2/NullkillerTest.h"
 
+#include "lib/mapObjects/CGCreature.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 
 namespace
@@ -62,6 +63,52 @@ TinyH3M::TinyH3MBuilder makeSpellCasterMap(std::vector<SpellID> spells)
 }
 
 using Nullkiller2_Engine_PriorityEvaluatorMap = NullkillerTest;
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, strongHeroExpectsWeakMonstersToJoin)
+{
+	constexpr int8_t AGGRESSIVE = 2;
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2Joining")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::AZURE_DRAGON, 20}})
+		.hero({7, 5, 0}, HeroTypeID(1), PLAYER)
+		.heroGarrison({{CreatureID::AZURE_DRAGON, 20}})
+		.heroSecondarySkills({{SecondarySkill::DIPLOMACY, 3}})
+		.hero({9, 5, 0}, HeroTypeID(2), PLAYER)
+		.heroGarrison({{CreatureID::PEASANT, 1}})
+		.monster({20, 20, 0}, CreatureID::ARCHER, 20, AGGRESSIVE)
+		.monster({25, 25, 0}, CreatureID::ARCHER, 60000, AGGRESSIVE);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto * plain = findHeroAt({5, 5, 0});
+	const auto * diplomat = findHeroAt({7, 5, 0});
+	const auto * alone = findHeroAt({9, 5, 0});
+	const auto * weak = findObjectAt({20, 20, 0});
+	const auto * strong = findObjectAt({25, 25, 0});
+	const NK2AI::RewardEvaluator evaluator(gateway->nullkiller.get());
+
+	const auto plainReward = evaluator.getArmyReward(weak, plain, plain, false);
+	EXPECT_GT(plainReward, 0u);
+	EXPECT_GT(evaluator.getArmyReward(weak, diplomat, diplomat, false), plainReward);
+	EXPECT_EQ(evaluator.getArmyReward(strong, diplomat, diplomat, false), 0u);
+
+	// some of the dispositions that let the stack join ask for gold, so part of its price is expected
+	const auto * stack = dynamic_cast<const CGCreature *>(weak);
+	const int price = stack->getCreature()->getRecruitCost(GameResID::GOLD) * stack->getStackCount(SlotID(0));
+	const int goldCost = evaluator.getGoldCost(weak, diplomat, diplomat);
+	EXPECT_GT(goldCost, 0);
+	EXPECT_LT(goldCost, price);
+
+	// the army taken over on the way counts, not the one the hero has now
+	EXPECT_EQ(evaluator.getArmyReward(weak, alone, alone, false), 0u);
+	EXPECT_GT(evaluator.getArmyReward(weak, alone, plain, false), 0u);
 }
 
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithCombatSpellsValuesRestoringMana)
