@@ -1071,7 +1071,7 @@ void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 	// the garrison may be held by an allied hero
 	const auto * visiting = t->getVisitingHero();
 
-	if(!visiting || !t->armedGarrison() || visiting->tempOwner != t->getUpperArmy()->tempOwner)
+	if(!visiting || visiting->tempOwner != t->getUpperArmy()->tempOwner)
 		return;
 
 	const auto * garrisoned = t->getGarrisonHero();
@@ -1084,7 +1084,47 @@ void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 		return;
 	}
 
-	pickBestCreatures(visiting, t->getUpperArmy());
+	const bool fighter = nullkiller->heroManager->getHeroRoleOrDefaultInefficient(visiting) == HeroRole::MAIN;
+
+	if(fighter && t->allowsTrade(EMarketMode::CREATURE_UNDEAD))
+	{
+		const auto transform = [this, t, visiting](const CArmedInstance * army, const CGHeroInstance * hero)
+		{
+			for(const auto slot : nullkiller->armyManager->getSlotsForSkeletons(visiting, army))
+			{
+				cc->trade(t->id, EMarketMode::CREATURE_UNDEAD, slot, {}, {}, hero);
+
+				// the new stack stays in its slot, apart from the skeletons already there
+				for(const auto & other : army->Slots())
+				{
+					if(other.first != slot && other.second->getCreature() == army->getCreature(slot))
+					{
+						cc->mergeStacks(army, army, slot, other.first);
+						break;
+					}
+				}
+			}
+		};
+
+		transform(visiting, visiting);
+
+		if(!garrisoned)
+			transform(t, nullptr);
+	}
+
+	if(t->armedGarrison())
+		pickBestCreatures(visiting, t->getUpperArmy());
+
+	if(!fighter)
+		return;
+
+	// e.g. monsters that joined on the way: they guard the town, or a scout takes them from it
+	for(const auto slot : nullkiller->armyManager->getMoraleOutcasts(visiting, visiting))
+	{
+		const auto target = t->getUpperArmy()->getSlotFor(visiting->getCreature(slot));
+		if(target.validSlot() && visiting->stacksCount() > 1)
+			cc->mergeOrSwapStacks(visiting, t->getUpperArmy(), slot, target);
+	}
 }
 
 void AIGateway::pickBestCreatures(const CArmedInstance * destinationArmy, const CArmedInstance * source)

@@ -121,6 +121,31 @@ protected:
 };
 }
 
+TEST_F(Nullkiller2_TownVisit, mainHeroLeavesUnitsThatLowerMoraleInAnEmptyTown)
+{
+	start(FactionID::CASTLE, "griffin");
+	findHeroAt(MAIN_POS)->setCreature(SlotID(1), CreatureID::PEASANT, 5);
+
+	const auto * hero = visitTownWith(MAIN_POS, 0);
+
+	EXPECT_EQ(hero->stacksCount(), 1);
+	EXPECT_TRUE(expectAt<CGTownInstance>(TOWN_POS)->getSlotFor(CreatureID(CreatureID::PEASANT)).validSlot());
+	EXPECT_EQ(expectAt<CGTownInstance>(TOWN_POS)->stacksCount(), 1);
+}
+
+TEST_F(Nullkiller2_TownVisit, necromancerTurnsCheapUnitsIntoSkeletons)
+{
+	start(FactionID::NECROPOLIS, "skeleton");
+	findHeroAt(MAIN_POS)->setCreature(SlotID(1), CreatureID::PEASANT, 5);
+	expectAt<CGTownInstance>(TOWN_POS)->addBuilding(BuildingID::SPECIAL_3);
+
+	const auto * hero = visitTownWith(MAIN_POS, 0);
+
+	ASSERT_EQ(hero->stacksCount(), 1);
+	EXPECT_EQ(hero->getCreature(SlotID(0))->getId(), CreatureID::SKELETON);
+	EXPECT_EQ(hero->getStackCount(SlotID(0)), 205);
+}
+
 TEST_F(Nullkiller2_TownVisit, mainHeroBuysTheWarMachineOfTheSmithy)
 {
 	start(FactionID::CASTLE, "angel");

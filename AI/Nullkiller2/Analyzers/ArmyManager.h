@@ -122,7 +122,14 @@ public:
 	/// True if the army takes every creature type of the source, leaving the source empty
 	static bool takesWholeSource(const CCreatureSet * source, const std::vector<SlotInfo> & army);
 
+	/// Slots of the units that lower the morale of the others by more than they add to the army
+	std::vector<SlotID> getMoraleOutcasts(const IBonusBearer * armyCarrier, const CCreatureSet * army) const;
+	/// Slots of `source` to send through a skeleton transformer, for a hero whose army is mostly necropolis
+	std::vector<SlotID> getSlotsForSkeletons(const CCreatureSet * heroArmy, const CCreatureSet * source) const;
+
 private:
+	/// The part of the units, sorted by power, that is worth the most once morale counts
+	std::vector<SlotInfo> pickByMorale(const IBonusBearer * armyCarrier, const std::vector<SlotInfo> & sortedSlots) const;
 	std::vector<SlotInfo> convertToSlots(const CCreatureSet * army) const;
 	std::vector<StackUpgradeInfo> getPossibleUpgrades(const CCreatureSet * army, const CGObjectInstance * upgrader) const;
 	std::vector<StackUpgradeInfo> getHillFortUpgrades(const CCreatureSet * army) const;
