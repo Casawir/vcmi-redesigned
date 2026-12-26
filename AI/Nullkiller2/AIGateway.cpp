@@ -2172,6 +2172,120 @@ void AIGateway::memorizeRevisitableObjs(const std::unique_ptr<AIMemory> & memory
 	}
 }
 
+namespace
+{
+/// Wears all parts of the combined artifact, false if that is not possible or takes off more than it gives
+bool wearParts(CCallback & cc, const CGHeroInstance * hero, const CArtifact & combined)
+{
+	std::set<ArtifactPosition> taken;
+	std::vector<const CArtifact *> missing;
+	int64_t scoreTakenOff = 0; // of the artifacts that will not be worn on their own anymore
+
+	for(const auto * part : combined.getConstituents())
+	{
+		const auto worn = std::ranges::find_if(hero->artifactsWorn, [&](const auto & slot)
+		{
+			return !slot.second.locked && slot.second.getArt() && slot.second.getArt()->getTypeId() == part->getId() && !taken.count(slot.first);
+		});
+
+		if(worn == hero->artifactsWorn.end())
+		{
+			missing.push_back(part);
+			continue;
+		}
+
+		taken.insert(worn->first);
+		scoreTakenOff += getArtifactScoreForHero(hero, worn->second.getArt());
+	}
+
+	std::vector<std::pair<const CArtifactInstance *, ArtifactPosition>> moves;
+
+	for(const auto * part : missing)
+	{
+		const auto found = std::ranges::find_if(hero->artifactsInBackpack, [&](const auto & slot)
+		{
+			return slot.getArt()->getTypeId() == part->getId()
+				&& std::ranges::none_of(moves, [&](const auto & move) { return move.first == slot.getArt(); });
+		});
+
+		if(found == hero->artifactsInBackpack.end())
+			return false;
+
+		// a free slot if there is one, else the weakest artifact goes to the backpack
+		std::optional<ArtifactPosition> target;
+		int64_t targetScore = 0;
+
+		for(const auto slot : part->getPossibleSlots().at(hero->bearerType()))
+		{
+			const auto worn = hero->artifactsWorn.find(slot);
+
+			if(taken.count(slot) || (worn != hero->artifactsWorn.end() && worn->second.locked))
+				continue;
+
+			if(hero->isPositionFree(slot))
+			{
+				target = slot;
+				targetScore = 0;
+				break;
+			}
+
+			const auto score = getArtifactScoreForHero(hero, worn->second.getArt());
+
+			if(!target || score < targetScore)
+			{
+				target = slot;
+				targetScore = score;
+			}
+		}
+
+		if(!target)
+			return false;
+
+		scoreTakenOff += targetScore;
+		taken.insert(*target);
+		moves.emplace_back(found->getArt(), *target);
+	}
+
+	if(getArtifactScoreForHero(hero, &combined) < scoreTakenOff)
+		return false;
+
+	for(const auto & [artifact, slot] : moves)
+		cc.swapArtifacts(ArtifactLocation(hero->id, hero->getArtPos(artifact)), ArtifactLocation(hero->id, slot));
+
+	return true;
+}
+
+/// Assembles one combined artifact the hero has all parts of, false if there is none
+bool assembleOne(CCallback & cc, const CGHeroInstance * hero)
+{
+	std::vector<ArtifactID> owned;
+
+	for(const auto & slot : hero->artifactsWorn)
+		if(!slot.second.locked && slot.second.getArt())
+			owned.push_back(slot.second.getArt()->getTypeId());
+
+	for(const auto & slot : hero->artifactsInBackpack)
+		owned.push_back(slot.getArt()->getTypeId());
+
+	for(const auto & artifact : owned)
+	{
+		for(const auto * combined : ArtifactUtils::assemblyPossibilities(cc.getSettings(), hero, artifact))
+		{
+			if(!wearParts(cc, hero, *combined))
+				continue;
+
+			const auto slot = hero->getArtPos(combined->getConstituents().front()->getId(), true);
+			cc.assembleArtifacts(hero->id, slot, true, combined->getId());
+
+			// not true if the server refused, then there is no point in asking again
+			return hero->hasArt(combined->getId());
+		}
+	}
+
+	return false;
+}
+}
+
 void AIGateway::pickBestArtifacts(const std::shared_ptr<CCallback> & cc, const CGHeroInstance * h, const CGHeroInstance * other)
 {
 	auto equipBest = [cc](const CGHeroInstance * h, const CGHeroInstance * otherh, bool giveStuffToFirstHero) -> void
@@ -2303,10 +2417,22 @@ void AIGateway::pickBestArtifacts(const std::shared_ptr<CCallback> & cc, const C
 		} while(changeMade);
 	};
 
+	const auto assemble = [&cc](const CGHeroInstance * hero)
+	{
+		while(assembleOne(*cc, hero))
+		{
+		}
+	};
+
 	equipBest(h, other, true);
+	// before the other hero takes what h does not wear, parts among it
+	assemble(h);
 
 	if(other)
+	{
 		equipBest(h, other, false);
+		assemble(other);
+	}
 }
 
 }
