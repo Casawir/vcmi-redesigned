@@ -1871,6 +1871,34 @@ TEST_F(TwoPlayerBattleTest, battleResultIsAppliedEvenWhenThePlayerPausedMidBattl
 	EXPECT_EQ(server.battlesConfirmed, 1) << "the battle result was never applied";
 }
 
+TEST_F(TwoPlayerBattleTest, aReplayedBattleReturnsTheResourcesPaidForSpells)
+{
+	buildTwoPlayerMap();
+
+	auto * attacker = findHeroByOwner(PlayerColor(0));
+	auto * defender = findHeroByOwner(PlayerColor(AI_PLAYER));
+	ASSERT_NE(attacker, nullptr);
+	ASSERT_NE(defender, nullptr);
+
+	GameHandlerTestServer server(gameState(), PlayerColor(0));
+	CGameHandler gameHandler(server, gameState());
+
+	gameHandler.battles->startBattle(attacker, defender);
+	ASSERT_EQ(gameState()->currentBattles.size(), 1u);
+
+	const auto woodBefore = gameState()->players.at(PlayerColor(0)).resources[GameResID::WOOD];
+	gameState()->currentBattles.front()->getSide(BattleSide::ATTACKER).spentResources[GameResID::WOOD] = 3;
+
+	gameHandler.battles->cheatBattleVictory(PlayerColor(0));
+
+	auto resultDialog = gameHandler.activities->topActivity(PlayerColor(0));
+	ASSERT_NE(gameHandler.activities->activityAs<BattleResultActivity>(resultDialog), nullptr);
+	ASSERT_EQ(gameHandler.activities->submitReply(resultDialog->getActiveQuestionID(), PlayerColor(0), 1),
+		ReplyOutcome::Accepted);
+
+	EXPECT_EQ(gameState()->players.at(PlayerColor(0)).resources[GameResID::WOOD], woodBefore + 3);
+}
+
 TEST_F(MapObjectVisitTest, aHeroIsNotAttackedWhileItsOwnerChoosesSkillsAfterDefending)
 {
 	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);

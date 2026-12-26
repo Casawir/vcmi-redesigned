@@ -319,6 +319,11 @@ int32_t CSpell::getCost(const int32_t skillLevel) const
 	return getLevelInfo(skillLevel).cost;
 }
 
+const ResourceSet & CSpell::getResourceCost(const int32_t skillLevel) const
+{
+	return getLevelInfo(skillLevel).resourceCost;
+}
+
 int32_t CSpell::getBasePower() const
 {
 	return power;

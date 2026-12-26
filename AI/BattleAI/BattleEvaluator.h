@@ -47,6 +47,8 @@ public:
 	BattleAction selectStackAction(const CStack * stack);
 	bool attemptCastingSpell(const CStack * stack);
 	bool canCastSpell();
+	/// Whether the hero may pay the resource price of the spell now; true for a spell that costs mana
+	bool maySpendResources(const CGHeroInstance * hero, const CSpell * spell) const;
 	/// whether attemptCastingSpell prepared a counterspell, which takes no cast of the round
 	bool preparedCounterspell() const { return counterspellPrepared; }
 	std::optional<PossibleSpellcast> findBestCreatureSpell(const CStack * stack);

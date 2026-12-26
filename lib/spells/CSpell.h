@@ -17,6 +17,7 @@
 #include "../bonuses/Bonus.h"
 #include "../json/JsonNode.h"
 #include "../Color.h"
+#include "../ResourceSet.h"
 
 class CSpell;
 class IAdventureSpellMechanics;
@@ -87,6 +88,7 @@ public:
 	{
 		si32 cost = 0;
 		si32 power = 0;
+		ResourceSet resourceCost; ///< paid by a hero instead of mana; only battle spells
 
 		bool smartTarget = true;
 		bool clearTarget = false;
@@ -159,6 +161,8 @@ public:
 	bool hasBattleEffects() const;
 
 	int32_t getCost(const int32_t skillLevel) const override;
+	/// resources a hero pays for one cast instead of mana, empty for a spell that costs mana
+	const ResourceSet & getResourceCost(const int32_t skillLevel) const;
 
 	si32 getProbability(const FactionID & factionId) const;
 

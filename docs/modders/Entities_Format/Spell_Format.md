@@ -244,6 +244,9 @@ TODO
 	//Cost in mana points
 	"cost": 1,
 
+	// Optional, combat spells of heroes only. Resources a hero pays for each cast instead of mana
+	"resourceCost": { "wood": 1, "ore": 1 },
+
 	// Base power of the spell. To see how it affects spell, 
 	// see description of corresponding battle effect(s)
 	"power": 10,

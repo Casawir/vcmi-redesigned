@@ -39,6 +39,7 @@ EnumGroup<ESpellCastProblem> Enums::exportSpellCastProblem() const
 		{ "noSpellbook",                    ESpellCastProblem::NO_SPELLBOOK,                         "The caster does not carry a spellbook." },
 		{ "heroDoesntKnowSpell",            ESpellCastProblem::HERO_DOESNT_KNOW_SPELL,               "The spell is not present in the caster's spellbook." },
 		{ "notEnoughMana",                  ESpellCastProblem::NOT_ENOUGH_MANA,                      "The caster does not have enough mana for this spell." },
+		{ "notEnoughResources",             ESpellCastProblem::NOT_ENOUGH_RESOURCES,                 "The player of the caster cannot pay the resource cost of this spell." },
 		{ "advmapSpellInsteadOfBattleSpell",ESpellCastProblem::ADVMAP_SPELL_INSTEAD_OF_BATTLE_SPELL, "An adventure-map spell was attempted in battle context." },
 		{ "spellLevelLimitExceeded",        ESpellCastProblem::SPELL_LEVEL_LIMIT_EXCEEDED,           "The caster's wisdom is too low for the spell's level." },
 		{ "noSpellsToDispel",               ESpellCastProblem::NO_SPELLS_TO_DISPEL,                  "Dispel was cast but there are no eligible spells to remove." },

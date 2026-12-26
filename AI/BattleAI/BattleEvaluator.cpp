@@ -33,6 +33,8 @@
 #include "../../lib/battle/actions/BattleActionType.h"
 #include "../../lib/CRandomGenerator.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/CPlayerState.h"
+#include "../../lib/entities/ResourceTypeHandler.h"
 
 // TODO: remove
 // Eventually only IBattleInfoCallback and battle::Unit should be used,
@@ -868,6 +870,34 @@ bool BattleEvaluator::canCastSpell()
 	return problem == ESpellCastProblem::OK || (problem == ESpellCastProblem::MAGIC_IS_BLOCKED && hero->canGiveOrders());
 }
 
+bool BattleEvaluator::maySpendResources(const CGHeroInstance * hero, const CSpell * spell) const
+{
+	const ResourceSet & price = hero->getSpellResourceCost(spell);
+	if(!price.nonZero())
+		return true;
+
+	// quick combat and auto-fight do not spend the resources of a human player, and a won fight needs no help
+	static constexpr float WON_FIGHT_STRENGTH_RATIO = 4;
+	if(fightsForHuman() || strengthRatio > WON_FIGHT_STRENGTH_RATIO)
+		return false;
+
+	const auto battle = cb->getBattle(battleID);
+	if(battle->sideToPlayer(battle->otherSide(side)) != PlayerColor::NEUTRAL)
+		return true;
+
+	// against neutrals the resources for the town come first
+	static constexpr int COMMON_RESERVE = 10;
+	static constexpr int RARE_RESERVE = 5;
+	const ResourceSet & stock = env->game()->getPlayerState(playerID)->resources;
+	for(const auto & resource : LIBRARY->resourceTypeHandler->getAllObjects())
+	{
+		const int reserve = resource == GameResID::WOOD || resource == GameResID::ORE ? COMMON_RESERVE : RARE_RESERVE;
+		if(price[resource] && stock[resource] - price[resource] < reserve)
+			return false;
+	}
+	return true;
+}
+
 bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 {
 	auto hero = cb->getBattle(battleID)->battleGetMyHero();
@@ -879,7 +909,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	std::vector<const CSpell*> possibleSpells;
 
 	for (auto const & s : LIBRARY->spellh->getObjects())
-		if (s->canBeCast(cb->getBattle(battleID).get(), spells::Mode::HERO, hero))
+		if (s->canBeCast(cb->getBattle(battleID).get(), spells::Mode::HERO, hero) && maySpendResources(hero, s))
 			possibleSpells.push_back(s);
 
 	LOGFL("I can cast %d spells.", possibleSpells.size());
@@ -1268,6 +1298,24 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	LOGFL("Evaluation took %d ms", timer.getDiff());
 
+	const float baselineScore = vstd::isAlmostEqual(cachedAttack.score, EvaluationResult::INEFFECTIVE_SCORE)
+		? 0.0f : cachedAttack.score;
+
+	// resources do not come back like mana: a cast paid with them has to gain more, the dearer the more
+	static constexpr float PRICE_THAT_HALVES_A_GAIN = 2000;
+	for(auto & cast : possibleCasts)
+	{
+		const auto worth = hero->getSpellResourceCost(cast.spell).marketValue();
+		if(worth && cast.value > baselineScore)
+			cast.value = baselineScore + (cast.value - baselineScore) / (1 + worth / PRICE_THAT_HALVES_A_GAIN);
+	}
+
+	// of equally good casts the cheaper one, and any mana before any resources
+	const auto priceOf = [&](const CSpell * spell)
+	{
+		return std::make_pair(hero->getSpellResourceCost(spell).marketValue(), cb->getBattle(battleID)->battleGetSpellCost(spell, hero));
+	};
+
 	auto castToPerform = *std::ranges::max_element(possibleCasts,
 		[&](const PossibleSpellcast & left, const PossibleSpellcast & right) -> bool
 		{
@@ -1275,12 +1323,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 				return true;
 			if(right.value < left.value)
 				return false;
-			return cb->getBattle(battleID)->battleGetSpellCost(left.spell, hero)
-				> cb->getBattle(battleID)->battleGetSpellCost(right.spell, hero);
+			return priceOf(left.spell) > priceOf(right.spell);
 		});
 
-	const float baselineScore = vstd::isAlmostEqual(cachedAttack.score, EvaluationResult::INEFFECTIVE_SCORE)
-		? 0.0f : cachedAttack.score;
 	const auto worthCasting = [baselineScore](const PossibleSpellcast & cast)
 	{
 		return cast.value > baselineScore && !vstd::isAlmostEqual(cast.value, baselineScore);
@@ -1305,17 +1350,37 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 			else
 			{
 				spellValue = std::max(spellValue, cast.value);
-				if(!bait || battle->battleGetSpellCost(cast.spell, hero) < battle->battleGetSpellCost(bait->spell, hero))
+				if(!bait || priceOf(cast.spell) < priceOf(bait->spell))
 					bait = &cast;
 			}
 		}
-		if(bait)
+		// resources go into a counterspell only if they then still pay for a spell worth casting
+		const auto paysForAnother = [&](const PossibleSpellcast & cast)
 		{
-			const auto & chosen = order && spellValue - baselineScore <= 2 * (order->value - baselineScore) ? *order : *bait;
-			logAi->debug("%s casts %s against an armed counterspell", hero->getNameTextID(), chosen.spell->getJsonKey());
-			makeHeroCast(chosen);
-			return true;
+			const ResourceSet total = hero->getSpellResourceCost(bait->spell) + hero->getSpellResourceCost(cast.spell);
+			return !cast.spell->isHeroOrder() && worthCasting(cast) && env->game()->getPlayerState(playerID)->resources.canAfford(total);
+		};
+		if(bait && priceOf(bait->spell).first)
+		{
+			// only spells the stock pays for after the bait weigh against an order
+			spellValue = baselineScore;
+			for(const auto & cast : possibleCasts)
+				if(paysForAnother(cast))
+					spellValue = std::max(spellValue, cast.value);
+			if(spellValue <= baselineScore)
+				bait = nullptr;
 		}
+
+		const PossibleSpellcast * chosen = bait;
+		if(order && (!bait || spellValue - baselineScore <= 2 * (order->value - baselineScore)))
+			chosen = order;
+		// any other spell would be stopped
+		if(!chosen)
+			return false;
+
+		logAi->debug("%s casts %s against an armed counterspell", hero->getNameTextID(), chosen->spell->getJsonKey());
+		makeHeroCast(*chosen);
+		return true;
 	}
 
 	// the arrows go on putting their spell on new targets after the simulated rounds,

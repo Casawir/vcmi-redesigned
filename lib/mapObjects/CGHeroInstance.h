@@ -205,6 +205,10 @@ public:
 	si32 getManaNewTurn() const; //calculate how much mana this hero is going to have the next day
 	int getCurrentLuck(int stack=-1, bool town=false) const;
 	int32_t getSpellCost(const spells::Spell * sp) const; //do not use during battles -> bonuses from army would be ignored
+	/// resources this hero pays for a battle cast of the spell instead of mana, empty if it costs mana
+	const ResourceSet & getSpellResourceCost(const spells::Spell * sp) const;
+	/// true unless the spell costs resources that the owner of the hero does not have
+	bool canPaySpellResources(const spells::Spell * sp) const;
 
 	bool canLearnSpell(const spells::Spell * spell,  bool allowBanned = false) const;
 	bool canCastThisSpell(const spells::Spell * spell) const; //determines if this hero can cast given spell; takes into account existing spell in spellbook, existing spellbook and artifact bonuses

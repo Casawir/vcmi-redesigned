@@ -92,6 +92,15 @@ void BattleProcessor::restartBattle(const BattleID & battleID, const CArmedInsta
 			restoreInitialMana.hid = heroes[i]->id;
 			restoreInitialMana.mode = ChangeValueMode::ABSOLUTE;
 			gameHandler->sendAndApply(restoreInitialMana);
+
+			if(battle->getSide(i).spentResources.nonZero())
+			{
+				SetResources refund;
+				refund.mode = ChangeValueMode::RELATIVE;
+				refund.player = heroes[i]->getOwner();
+				refund.res = battle->getSide(i).spentResources;
+				gameHandler->sendAndApply(refund);
+			}
 		}
 	}
 

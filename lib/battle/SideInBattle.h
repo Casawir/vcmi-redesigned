@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../GameConstants.h"
+#include "../ResourceSet.h"
 #include "../callback/GameCallbackHolder.h"
 
 class CGHeroInstance;
@@ -72,6 +73,7 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 	int32_t initialMana = 0;
 	int32_t additionalMana = 0;
 	std::vector<InitialArtifactCharges> initialArtifactCharges;
+	ResourceSet spentResources; ///< paid for spells by the hero, returned if the battle is replayed
 
 	void init(const CGHeroInstance * Hero, const CArmedInstance * Army, const CGTownInstance * town);
 	const CArmedInstance * getArmy() const;
@@ -93,5 +95,7 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 			h & mage;
 		if (h.hasFeature(Handler::Version::BATTLE_RESTORE_ARTIFACT_CHARGES))
 			h & initialArtifactCharges;
+		if(h.hasFeature(Handler::Version::SPELL_RESOURCE_COST))
+			h & spentResources;
 	}
 };

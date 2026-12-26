@@ -39,6 +39,7 @@
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/GameConstants.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/callback/CCallback.h"
 #include "../../lib/spells/ISpellMechanics.h"
@@ -732,6 +733,13 @@ void CSpellWindow::SpellArea::clickPressed(const Point & cursorPosition)
 			return;
 		}
 
+		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
+		if(price.nonZero() && !owner->myHero->canPaySpellResources(mySpell))
+		{
+			GAME->interface()->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.spellBook.notEnoughResources") + resourcePriceText(price));
+			return;
+		}
+
 		auto spellCost = owner->myInt->cb->getSpellCost(mySpell, owner->myHero);
 		if(spellCost > owner->myHero->mana) //insufficient mana
 		{
@@ -839,6 +847,10 @@ void CSpellWindow::SpellArea::showPopupWindow(const Point & cursorPosition)
 			dmgInfo = dmgText.toString(&GAME->translator());
 		}
 
+		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
+		if(price.nonZero())
+			dmgInfo += "\n\n" + LIBRARY->generaltexth->translate("vcmi.spellBook.resourceCost") + resourcePriceText(price);
+
 		CRClickPopup::createAndPush(mySpell->getDescriptionTranslated(schoolLevel) + dmgInfo, std::make_shared<CComponent>(ComponentType::SPELL, mySpell->id));
 	}
 }
@@ -866,6 +878,7 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 	name->setText("");
 	level->setText("");
 	cost->setText("");
+	resourcePrice.clear();
 	mySpell = spell;
 	if(mySpell)
 	{
@@ -889,8 +902,10 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 				schoolBorder = std::make_shared<CAnimImage>(LIBRARY->spellSchoolHandler->getById(owner->selectedTab)->getSpellBordersPath(), schoolLevel);
 		}
 
+		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
+
 		ColorRGBA firstLineColor, secondLineColor;
-		if(spellCost > owner->myHero->mana && !owner->onSpellSelect) //hero cannot cast this spell
+		if((spellCost > owner->myHero->mana || !owner->myHero->canPaySpellResources(mySpell)) && !owner->onSpellSelect) //hero cannot cast this spell
 		{
 			firstLineColor = Colors::WHITE;
 			secondLineColor = Colors::ORANGE;
@@ -918,10 +933,71 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 		else
 			level->setText(GAME->translator().translate(levelTextID));
 
+		// the icons of the price take the place of the level line, the frame of the spell still shows the level
+		if(price.nonZero())
+		{
+			level->setText("");
+			showResourcePrice(price);
+			return;
+		}
+
 		cost->color = secondLineColor;
 		MetaString costText = MetaString::createFromRawString("%s: %d");
 		costText.replaceTextID("core.genrltxt.387"); // Spell Points
 		costText.replaceNumber(spellCost);
 		cost->setText(costText.toString(&GAME->translator()));
 	}
+}
+
+void CSpellWindow::SpellArea::showResourcePrice(const ResourceSet & price)
+{
+	OBJECT_CONSTRUCTION;
+
+	std::vector<GameResID> resources;
+	for(const auto & resource : LIBRARY->resourceTypeHandler->getAllObjects())
+		if(price[resource])
+			resources.push_back(resource);
+
+	// up to three resources fit in one row under the name, more take two rows of smaller icons
+	const int count = static_cast<int>(resources.size());
+	const int perRow = count > 3 ? (count + 1) / 2 : count;
+	const int iconSize = count > 3 ? 12 : count == 3 ? 15 : 18;
+	const int digitWidth = count == 3 ? 6 : 8;
+	const int digitGap = count > 3 ? 3 : count == 3 ? 2 : 4;
+	const int gap = count == 3 ? 1 : 6;
+	const int slotWidth = digitWidth + digitGap + iconSize;
+	const int rowStart = 39 - (perRow * slotWidth + (perRow - 1) * gap) / 2;
+	// dark inks, the yellow of the names is hard to read on the page in digits this small
+	const ColorRGBA ink(45, 24, 6);
+	const ColorRGBA missingInk(150, 16, 8);
+
+	for(int i = 0; i < count; i++)
+	{
+		const GameResID resource = resources[i];
+		const int x = rowStart + i % perRow * (slotWidth + gap);
+		const int centerY = count > 3 ? 82 + i / perRow * 11 : 85;
+		const bool affordable = owner->myInt->cb->getResourceAmount(resource) >= price[resource];
+		resourcePrice.push_back(std::make_shared<CLabel>(x + digitWidth, centerY, FONT_TINY, ETextAlignment::CENTERRIGHT,
+			affordable ? ink : missingInk, std::to_string(price[resource])));
+		resourcePrice.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("RESOURCE"), resource.getNum(),
+			Rect(x + digitWidth + digitGap, centerY - iconSize / 2, iconSize, iconSize)));
+	}
+}
+
+std::string CSpellWindow::SpellArea::resourcePriceText(const ResourceSet & price) const
+{
+	std::string text;
+	for(const auto & resource : LIBRARY->resourceTypeHandler->getAllObjects())
+	{
+		if(!price[resource])
+			continue;
+
+		MetaString line = MetaString::createFromRawString("\n%d x %s (%s %d)");
+		line.replaceNumber(price[resource]);
+		line.replaceName(resource);
+		line.replaceTextID("vcmi.spellBook.resourceOwned");
+		line.replaceNumber(owner->myInt->cb->getResourceAmount(resource));
+		text += line.toString(&GAME->translator());
+	}
+	return text;
 }

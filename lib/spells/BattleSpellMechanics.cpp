@@ -18,6 +18,7 @@
 #include "../battle/CBattleInfoCallback.h"
 #include "../battle/DamageEstimationTexts.h"
 #include "../battle/Unit.h"
+#include "../networkPacks/PacksForClient.h"
 #include "../networkPacks/PacksForClientBattle.h"
 #include "../networkPacks/SetStackEffect.h"
 #include "../CStack.h"
@@ -338,6 +339,8 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 				else if(owner->getHeroOrder()->imbueArrows && battle()->battleGetImbuableSpells(castingHero).empty())
 					genProblem = ESpellCastProblem::NO_APPROPRIATE_TARGET;
 			}
+			else if(!castingHero->canPaySpellResources(owner))
+				genProblem = ESpellCastProblem::NOT_ENOUGH_RESOURCES;
 			else if(castingHero->mana < battle()->battleGetSpellCost(owner, castingHero)) //not enough mana
 				genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
 		}
@@ -556,7 +559,9 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 		sc.activeCast = true;
 	}
 
-	sc.countered = mode == Mode::HERO && !owner->isHeroOrder() && battle()->battleGetMageState(battle()->otherSide(casterSide)).counterspellReady;
+	// a magic mirror switches mode in beforeCast, so this is taken before it
+	const bool heroSpell = mode == Mode::HERO && !owner->isHeroOrder();
+	sc.countered = heroSpell && battle()->battleGetMageState(battle()->otherSide(casterSide)).counterspellReady;
 
 	if(sc.countered)
 		effectsToApply.clear(); // the mana and the cast are spent, and nothing else happens
@@ -613,6 +618,20 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 	if(sc.activeCast)
 	{
 		caster->spendMana(server, spellCost);
+
+		if(heroSpell)
+		{
+			const auto * hero = caster->getHeroCaster();
+			const ResourceSet & price = hero->getSpellResourceCost(owner);
+			if(price.nonZero())
+			{
+				SetResources payment;
+				payment.mode = ChangeValueMode::RELATIVE;
+				payment.player = hero->getOwner();
+				payment.res = price * -1;
+				server->apply(payment);
+			}
+		}
 
 		if(sc.manaGained > 0)
 		{

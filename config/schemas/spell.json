@@ -321,6 +321,11 @@
 					"type" : "number",
 					"description" : "Cost in mana points"
 				},
+				"resourceCost" : {
+					"type" : "object",
+					"description" : "Resources a hero pays for one cast instead of mana, only for battle spells",
+					"additionalProperties" : { "type" : "number" }
+				},
 				"power" : {
 					"type" : "number"
 				},

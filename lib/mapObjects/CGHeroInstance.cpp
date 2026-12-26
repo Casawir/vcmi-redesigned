@@ -1406,7 +1406,25 @@ const IObjectInterface * CGHeroInstance::getObject() const
 
 int32_t CGHeroInstance::getSpellCost(const spells::Spell * sp) const
 {
+	if(getSpellResourceCost(sp).nonZero())
+		return 0;
+
 	return sp->getCost(getSpellSchoolLevel(sp));
+}
+
+const ResourceSet & CGHeroInstance::getSpellResourceCost(const spells::Spell * sp) const
+{
+	return sp->getId().toSpell()->getResourceCost(getSpellSchoolLevel(sp));
+}
+
+bool CGHeroInstance::canPaySpellResources(const spells::Spell * sp) const
+{
+	const ResourceSet & price = getSpellResourceCost(sp);
+	if(!price.nonZero())
+		return true;
+
+	const auto * player = getOwner().isValidPlayer() ? cb->getPlayerState(getOwner()) : nullptr;
+	return player && player->resources.canAfford(price);
 }
 
 void CGHeroInstance::pushPrimSkill( PrimarySkill which, int val )

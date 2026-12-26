@@ -35,6 +35,124 @@
 			"indifferent" : true
 		}
 	},
+	// Paid in resources instead of mana, which no core spell is
+	"testResourceSpell" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "Test Resource Spell",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"resourceCost" : { "wood" : 2, "crystal" : 1 },
+				"power" : 0,
+				"range" : "0",
+				"battleEffects" : {
+					"attack" : {
+						"type" : "core:timed",
+						"bonus" : {
+							"attack" : {
+								"type" : "PRIMARY_SKILL",
+								"subtype" : "primarySkill.attack",
+								"val" : 10,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
+	"testResourceSpellDear" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "Test Dear Resource Spell",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"resourceCost" : { "crystal" : 5 },
+				"power" : 0,
+				"range" : "0",
+				"battleEffects" : {
+					"attack" : {
+						"type" : "core:timed",
+						"bonus" : {
+							"attack" : {
+								"type" : "PRIMARY_SKILL",
+								"subtype" : "primarySkill.attack",
+								"val" : 40,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
+	"testResourceCurse" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "Test Resource Curse",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"resourceCost" : { "wood" : 1 },
+				"power" : 0,
+				"range" : "0",
+				"battleEffects" : {
+					"attack" : {
+						"type" : "core:timed",
+						"bonus" : {
+							"attack" : {
+								"type" : "PRIMARY_SKILL",
+								"subtype" : "primarySkill.attack",
+								"val" : -5,
+								"duration" : "N_TURNS"
+							}
+						}
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"negative" : true
+		}
+	},
 	"testCastWithoutSkip" :
 	{
 		"type" : "ability",

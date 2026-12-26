@@ -15,6 +15,7 @@
 #include "AI/BattleAI/BattleEvaluator.h"
 #include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
+#include "lib/CPlayerState.h"
 #include "lib/ObstacleHandler.h"
 #include "lib/StartInfo.h"
 #include "lib/gameState/CGameState.h"
@@ -111,6 +112,45 @@ public:
 	std::shared_ptr<HypotheticBattle> hypotheticalBattle;
 	DamageCache damageCache;
 };
+
+class BattleEvaluatorResourceSpellTest : public BattleEvaluatorTest
+{
+public:
+	/// whether a hero with nothing but a resource spell casts it in a fight of this strength ratio
+	bool castsWithStrengthRatio(float strengthRatio)
+	{
+		const SpellID spell = spellByName("vcmi-test:testResourceSpell");
+		teachSpell(defenderSideHero, spell);
+		defenderSideHero->mana = 0;
+		auto & stock = gameState()->players.at(defenderSideHero->getOwner()).resources;
+		stock[GameResID::WOOD] = 20;
+		stock[GameResID::CRYSTAL] = 10;
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+		battle()->activeStack = elves->unitId();
+
+		ActionRecordingClient client;
+		evaluateAsDefender();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, strengthRatio, 2);
+		evaluator.selectStackAction(elves);
+
+		const bool cast = evaluator.attemptCastingSpell(elves);
+		return cast && client.actions.size() == 1 && client.actions[0].spell == spell;
+	}
+};
+
+TEST_F(BattleEvaluatorResourceSpellTest, HeroPaysResourcesForASpellInAnEvenFight)
+{
+	EXPECT_TRUE(castsWithStrengthRatio(1.0f));
+}
+
+TEST_F(BattleEvaluatorResourceSpellTest, HeroKeepsTheResourcesWhenTheFightIsWon)
+{
+	EXPECT_FALSE(castsWithStrengthRatio(5.0f));
+}
 
 class BattleEvaluatorOrdersTest : public BattleEvaluatorTest
 {
@@ -270,6 +310,65 @@ TEST_F(BattleEvaluatorOrdersTest, CheapestSpellGoesIntoAnArmedCounterspell)
 	ASSERT_EQ(client.actions.size(), 1u);
 	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
 	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::MAGIC_ARROW));
+}
+
+class BattleEvaluatorResourceBaitTest : public BattleEvaluatorOrdersTest
+{
+public:
+	/// what a hero with two resource spells and this stock does first against an armed counterspell
+	BattleAction actAgainstArmedCounterspell(int wood, int crystal)
+	{
+		teachSpell(attackerSideHero, spellByName("vcmi-test:testResourceSpell"));
+		teachSpell(attackerSideHero, spellByName("vcmi-test:testResourceSpellDear"));
+		attackerSideHero->mana = 0;
+		auto & stock = gameState()->players.at(attackerSideHero->getOwner()).resources;
+		stock[GameResID::WOOD] = wood;
+		stock[GameResID::CRYSTAL] = crystal;
+		auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 100);
+		addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 100);
+		beginCombat();
+		battle()->getSide(BattleSide::DEFENDER).mage.counterspellReady = true;
+
+		ActionRecordingClient client;
+		auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+		battleCallback->onBattleStarted(battle());
+		CBattleAI battleAI;
+		battleAI.initBattleInterface(gameHandler, battleCallback);
+		battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+		EXPECT_EQ(battle()->activeStack, pikemen->unitId());
+		battleAI.activeStack(BattleID(0), pikemen);
+		return client.actions.at(0);
+	}
+};
+
+TEST_F(BattleEvaluatorResourceBaitTest, TheCheaperResourceSpellGoesIntoAnArmedCounterspell)
+{
+	const auto action = actAgainstArmedCounterspell(20, 20);
+
+	ASSERT_EQ(action.actionType, BattleActionID::HERO_SPELL);
+	EXPECT_EQ(action.spell, spellByName("vcmi-test:testResourceSpell"));
+}
+
+TEST_F(BattleEvaluatorResourceBaitTest, ASpellNoLongerPaidForAfterTheBaitDoesNotOutweighAnOrder)
+{
+	// after the cheaper spell 4 crystals are left, one too few for the dear one.
+	// The strike is worth over half of the cheaper spell and under half of the dear one
+	attackerSideHero->setPrimarySkill(PrimarySkill::ATTACK, 3, ChangeValueMode::ABSOLUTE);
+	const auto action = actAgainstArmedCounterspell(4, 5);
+
+	ASSERT_EQ(action.actionType, BattleActionID::HERO_SPELL);
+	EXPECT_EQ(action.spell, spellByName("core:heroStrike"));
+}
+
+TEST_F(BattleEvaluatorResourceBaitTest, TheLastResourcesAreNotThrownIntoAnArmedCounterspell)
+{
+	// enough for one cast of the cheaper spell and nothing after it
+	const auto action = actAgainstArmedCounterspell(2, 1);
+
+	// an order may still be given, since it can not be countered
+	const SpellID rune = spellByName("vcmi-test:testResourceSpell");
+	EXPECT_FALSE(action.actionType == BattleActionID::HERO_SPELL && action.spell == rune);
 }
 
 TEST_F(BattleEvaluatorOrdersTest, AStrikeWorthCastingGoesBeforeTheSpellForTheCounterspell)

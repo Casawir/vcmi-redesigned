@@ -14,6 +14,7 @@
 
 class CGHeroInstance;
 class CSpell;
+class ResourceSet;
 
 class IImage;
 class CAnimImage;
@@ -40,6 +41,9 @@ class CSpellWindow : public CWindowObject, public IVideoHolder
 		std::shared_ptr<CLabel> name;
 		std::shared_ptr<CLabel> level;
 		std::shared_ptr<CLabel> cost;
+		std::vector<std::shared_ptr<CIntObject>> resourcePrice; ///< icons and amounts of a spell paid in resources
+		void showResourcePrice(const ResourceSet & price);
+		std::string resourcePriceText(const ResourceSet & price) const;
 	public:
 		SpellArea(Rect pos, CSpellWindow * owner);
 		~SpellArea();

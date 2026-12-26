@@ -2141,6 +2141,10 @@ int32_t CBattleInfoCallback::battleGetSpellCost(const spells::Spell * sp, const 
 	THROW_IF_NOT_BATTLE();
 	//TODO should be replaced using bonus system facilities (propagation onto battle node)
 
+	// paid in resources, so units that change the mana cost do not apply
+	if(caster->getSpellResourceCost(sp).nonZero())
+		return 0;
+
 	int32_t ret = caster->getSpellCost(sp);
 
 	//checking for friendly stacks reducing cost of the spell and
@@ -2166,6 +2170,8 @@ std::vector<SpellID> CBattleInfoCallback::battleGetImbuableSpells(const CGHeroIn
 	for(const auto & spell : LIBRARY->spellh->getObjects())
 	{
 		if(!spell->isHeroOrder()
+			// arrows are loaded with mana, a spell paid in resources would be free
+			&& !hero->getSpellResourceCost(spell).nonZero()
 			&& hero->hasBonusOfType(BonusType::IMBUED_ARROWS, BonusSubtypeID(spell->getId()))
 			&& spell->canBeCast(this, spells::Mode::HERO, hero))
 			result.push_back(spell->getId());

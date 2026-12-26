@@ -477,6 +477,14 @@ std::shared_ptr<CSpell> CSpellHandler::loadFromJson(LibraryLoadContext & context
 		levelObject.clearAffected = levelNode["targetModifier"]["clearAffected"].Bool();
 		levelObject.range         = spellRangeInHexes(levelNode["range"].String());
 		levelObject.power         = levelNode["power"].Integer();
+		if(!levelNode["resourceCost"].Struct().empty())
+		{
+			// only a battle cast takes resources, an adventure spell would be free
+			if(spell->isCombat() && !spell->isHeroOrder())
+				levelObject.resourceCost.resolveFromJson(levelNode["resourceCost"], context.resolver);
+			else
+				logMod->error("Spell %s: resourceCost is only for battle spells that are not hero orders", spell->getJsonKey());
+		}
 		levelObject.effects = levelNode["effects"];
 		levelObject.cumulativeEffects = levelNode["cumulativeEffects"];
 

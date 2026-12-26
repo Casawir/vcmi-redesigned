@@ -153,6 +153,7 @@ set(test_SRCS
 		server/battles/DamageCalculatorTest.cpp
 		server/battles/BindTest.cpp
 		server/battles/OpportunityAttackTest.cpp
+		server/battles/ResourceSpellTest.cpp
 		server/battles/DeathStareTest.cpp
 		server/battles/DestructionTest.cpp
 		server/battles/EnchantedTest.cpp

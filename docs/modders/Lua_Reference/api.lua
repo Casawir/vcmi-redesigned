@@ -1126,22 +1126,24 @@ local SpellCastProblem = {
     heroDoesntKnowSpell = 4,
     ---The caster does not have enough mana for this spell.
     notEnoughMana = 5,
+    ---The player of the caster cannot pay the resource cost of this spell.
+    notEnoughResources = 6,
     ---An adventure-map spell was attempted in battle context.
-    advmapSpellInsteadOfBattleSpell = 6,
+    advmapSpellInsteadOfBattleSpell = 7,
     ---The caster's wisdom is too low for the spell's level.
-    spellLevelLimitExceeded = 7,
+    spellLevelLimitExceeded = 8,
     ---Dispel was cast but there are no eligible spells to remove.
-    noSpellsToDispel = 8,
+    noSpellsToDispel = 9,
     ---No legal target was selected for the spell.
-    noAppropriateTarget = 9,
+    noAppropriateTarget = 10,
     ---The chosen target unit is immune to this spell.
-    stackImmuneToSpell = 10,
+    stackImmuneToSpell = 11,
     ---The selected target is not valid for this spell's AimType.
-    wrongSpellTarget = 11,
+    wrongSpellTarget = 12,
     ---Spells may not be cast during the tactic phase.
-    ongoinTacticPhase = 12,
+    ongoinTacticPhase = 13,
     ---Magic is suppressed on this battlefield (anti-magic terrain or effect).
-    magicIsBlocked = 13,
+    magicIsBlocked = 14,
 }
 
 ---Targeting modes a spell can require: none, creature, obstacle, location.

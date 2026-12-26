@@ -1604,6 +1604,7 @@ void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 		{
 			side.mage.focused = false;
 			side.mage.castThisRound = true;
+			side.spentResources += gs.getHero(side.heroID)->getSpellResourceCost(spell);
 			if(pack.countered)
 				gs.getBattle(pack.battleID)->getSide(CBattleInfoEssentials::otherSide(pack.side)).mage.counterspellReady = false;
 			else

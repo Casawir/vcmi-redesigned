@@ -96,13 +96,14 @@ enum class ESerializationVersion : int32_t
 	MAGE_SPECIALIZATIONS, // sides of a battle store focus, counterspell and the spell on the arrows
 	ORDER_USE_LIMIT, // sides of a battle count the uses of an order with a limit
 	ROUND_DAMAGE_SPELL, // sides of a battle remember a damage spell of the round, spell obstacles the share of damage they do
+	SPELL_RESOURCE_COST, // sides of a battle store the resources paid for spells
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = ROUND_DAMAGE_SPELL,
+	CURRENT = SPELL_RESOURCE_COST,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");
