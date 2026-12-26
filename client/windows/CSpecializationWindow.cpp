@@ -31,8 +31,8 @@
 #include "../../lib/mapObjects/CGHeroInstance.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 
-static constexpr int CELL_WIDTH = 84;
-static constexpr int CELL_HEIGHT = 72;
+static constexpr int CELL_WIDTH = 96;
+static constexpr int CELL_HEIGHT = 80;
 static constexpr int ICON_SIZE = 44;
 static constexpr int MARGIN = 14;
 static constexpr int GRID_TOP = 56;
@@ -60,7 +60,7 @@ CSpecializationWindow::CSpecializationWindow(CPlayerInterface * owner, const CGH
 	auto ids = HeroSpecialization::allIds(hero->cb->getSettings());
 	vstd::erase_if(ids, [hero](const std::string & id){ return !HeroSpecialization(id, hero->cb->getSettings()).isListedFor(*hero); });
 	// a long list gets another column, so that the window still fits into the smallest resolution
-	const int columns = ids.size() > 28 ? 9 : 7;
+	const int columns = ids.size() > 28 ? 8 : 7;
 	const int rows = (static_cast<int>(ids.size()) + columns - 1) / columns;
 	const int width = columns * CELL_WIDTH + 2 * MARGIN;
 	const int gridBottom = GRID_TOP + rows * CELL_HEIGHT;
@@ -127,12 +127,13 @@ void CSpecializationWindow::addEntry(const std::string & id, const Rect & cell)
 		items.push_back(picture);
 
 	if(dimmed)
-		items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(icon, Point(ICON_SIZE, ICON_SIZE)), ColorRGBA(0, 0, 0, 160)));
+		items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(icon, Point(ICON_SIZE, ICON_SIZE)), ColorRGBA(0, 0, 0, 120)));
 	if(taken)
 		items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(icon - Point(2, 2), Point(ICON_SIZE + 4, ICON_SIZE + 4)), ColorRGBA(0, 0, 0, 0), Colors::GREEN, 2));
 
-	items.push_back(std::make_shared<CLabel>(cell.x + cell.w / 2, cell.y + ICON_SIZE + 12, FONT_TINY, ETextAlignment::CENTER,
-		dimmed ? Colors::GRAY : Colors::WHITE, LIBRARY->generaltexth->translate(specialization.getNameTextID()), cell.w - 2));
+	// the font of the description below, a name of two words takes a second line
+	items.push_back(std::make_shared<CMultiLineLabel>(Rect(cell.x + 1, cell.y + ICON_SIZE + 4, cell.w - 2, cell.h - ICON_SIZE - 4),
+		FONT_SMALL, ETextAlignment::TOPCENTER, dimmed ? ColorRGBA(196, 196, 196) : Colors::WHITE, LIBRARY->generaltexth->translate(specialization.getNameTextID())));
 
 	const auto onClick = [this, id, offered, icon]()
 	{

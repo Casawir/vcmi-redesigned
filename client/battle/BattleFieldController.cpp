@@ -1153,7 +1153,7 @@ void BattleFieldController::showCursorNote(Canvas & canvas) const
 	if(note.empty() || !isActive())
 		return;
 
-	const auto font = ENGINE->renderHandler().loadFont(FONT_BIG);
+	const auto font = ENGINE->renderHandler().loadFont(FONT_MEDIUM);
 	const int width = static_cast<int>(font->getStringWidth(note));
 	const int height = static_cast<int>(font->getLineHeight());
 	const Point cursor = ENGINE->getCursorPosition();
@@ -1164,8 +1164,8 @@ void BattleFieldController::showCursorNote(Canvas & canvas) const
 	if(position.x + width >= pos.x + pos.w)
 		position.x = cursor.x - width - 4;
 	for(const Point outline : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1), Point(1, 1)})
-		canvas.drawText(position + outline, FONT_BIG, Colors::BLACK, ETextAlignment::TOPLEFT, note);
-	canvas.drawText(position, FONT_BIG, ColorRGBA(255, 232, 140), ETextAlignment::TOPLEFT, note);
+		canvas.drawText(position + outline, FONT_MEDIUM, Colors::BLACK, ETextAlignment::TOPLEFT, note);
+	canvas.drawText(position, FONT_MEDIUM, ColorRGBA(255, 232, 140), ETextAlignment::TOPLEFT, note);
 }
 
 void BattleFieldController::showControllerPrompts(Canvas & canvas)

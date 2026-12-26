@@ -9,10 +9,56 @@
 	//   "name"        – translation key (or literal string if no key exists)
 	//   "description" – translation key (or literal description text)
 
+	"categories" : {
+		"forkRules" : { "name" : "vcmi.wiki.category.rules" }
+	},
+
 	"entries" : {
 		"vcmi.wiki.glossary.vcmi" : {
 			"name"        : "vcmi.wiki.glossary.vcmi.name",
 			"description" : "vcmi.wiki.glossary.vcmi.description"
+		},
+		"vcmi.wiki.rules.attack" : {
+			"category"    : "forkRules",
+			"order"       : 10,
+			"name"        : "vcmi.wiki.rules.attack.name",
+			"description" : "vcmi.wiki.rules.attack.description"
+		},
+		"vcmi.wiki.rules.opportunity" : {
+			"category"    : "forkRules",
+			"order"       : 20,
+			"name"        : "vcmi.wiki.rules.opportunity.name",
+			"description" : "vcmi.wiki.rules.opportunity.description"
+		},
+		"vcmi.wiki.rules.strike" : {
+			"category"    : "forkRules",
+			"order"       : 30,
+			"name"        : "vcmi.wiki.rules.strike.name",
+			"description" : "vcmi.wiki.rules.strike.description"
+		},
+		"vcmi.wiki.rules.orders" : {
+			"category"    : "forkRules",
+			"order"       : 40,
+			"name"        : "vcmi.wiki.rules.orders.name",
+			"description" : "vcmi.wiki.rules.orders.description"
+		},
+		"vcmi.wiki.rules.magic" : {
+			"category"    : "forkRules",
+			"order"       : 50,
+			"name"        : "vcmi.wiki.rules.magic.name",
+			"description" : "vcmi.wiki.rules.magic.description"
+		},
+		"vcmi.wiki.rules.growth" : {
+			"category"    : "forkRules",
+			"order"       : 60,
+			"name"        : "vcmi.wiki.rules.growth.name",
+			"description" : "vcmi.wiki.rules.growth.description"
+		},
+		"vcmi.wiki.rules.alliances" : {
+			"category"    : "forkRules",
+			"order"       : 70,
+			"name"        : "vcmi.wiki.rules.alliances.name",
+			"description" : "vcmi.wiki.rules.alliances.description"
 		}
 	}
 }
