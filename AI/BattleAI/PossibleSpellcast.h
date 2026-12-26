@@ -13,6 +13,7 @@
 #include <vcmi/spells/Magic.h>
 
 #include "../../lib/battle/Destination.h"
+#include "../../lib/constants/EntityIdentifiers.h"
 
 class CSpell;
 
@@ -23,6 +24,7 @@ public:
 
 	const CSpell * spell;
 	spells::Target dest;
+	SpellID imbuedSpell; ///< set for the order that puts this spell on the arrows
 	float value;
 
 	PossibleSpellcast();

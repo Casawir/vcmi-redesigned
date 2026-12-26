@@ -77,8 +77,11 @@ public:
 	/// prepares a counterspell if the enemy hero can still cast
 	bool tryCounterspell(const CGHeroInstance * hero);
 	static constexpr int ENEMY_MANA_WORTH_COUNTERING = 10;
-	/// puts a weakening spell on the arrows, if none is there yet and the shooters are a fair part of the army
-	bool tryImbueArrows(const CGHeroInstance * hero);
+	/// Adds a candidate for every spell the order can put on the arrows, if none is there yet and the shooters are a fair part of the army
+	void addArrowCasts(std::vector<PossibleSpellcast> & casts, const CSpell * order, const CGHeroInstance * hero) const;
+	/// Casts the spell of the arrows on the enemy units the shooters can hit in the simulated rounds
+	void evaluateArrows(HypotheticBattle & state, const CGHeroInstance * hero, SpellID imbuedSpell) const;
+	void makeHeroCast(const PossibleSpellcast & cast);
 	void evaluateCreatureSpellcast(const CStack * stack, PossibleSpellcast & ps);
 	/// Value that bonuses of a simulated cast add to our army and take away from the enemy. Health that
 	/// the same cast changed is scored separately, so only what the bonuses are worth is counted here

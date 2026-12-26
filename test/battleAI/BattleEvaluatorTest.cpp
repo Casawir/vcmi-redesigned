@@ -167,6 +167,55 @@ TEST_F(BattleEvaluatorOrdersTest, HeroPutsACurseOnTheArrowsOfTheShooters)
 	EXPECT_EQ(client.actions[0].subtype, BonusSubtypeID(SpellID(SpellID::CURSE)));
 }
 
+TEST_F(BattleEvaluatorOrdersTest, HeroCastsAStrongSpellBeforeLoadingTheArrows)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	teachSpell(defenderSideHero, SpellID::LIGHTNING_BOLT);
+	defenderSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, 20, ChangeValueMode::ABSOLUTE);
+	defenderSideHero->mana = 100;
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	// a curse takes little off the damage of unicorns, a lightning bolt kills several of them
+	addStack(BattleSide::ATTACKER, creatureByName("core:unicorn"), BattleHex(1, 5), 10);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+	ASSERT_EQ(client.actions.size(), 1);
+	EXPECT_EQ(client.actions[0].spell, SpellID(SpellID::LIGHTNING_BOLT));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroStrikesBeforeLoadingArrowsWorthFarLess)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->setPrimarySkill(PrimarySkill::ATTACK, 40, ChangeValueMode::ABSOLUTE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+	ASSERT_EQ(client.actions.size(), 1);
+	EXPECT_EQ(client.actions[0].spell, spellByName("core:heroStrike"));
+}
+
 TEST_F(BattleEvaluatorOrdersTest, CounterspellLeavesAHumanPlayerTheSpellBeforeAUnit)
 {
 	gameState()->getStartInfo()->playerInfos[attackerSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));

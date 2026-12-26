@@ -23,6 +23,7 @@
 #include "../../lib/callback/CBattleCallback.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/entities/building/TownFortifications.h"
+#include "../../lib/spells/AbilityCaster.h"
 #include "../../lib/spells/BattleSpellMechanics.h"
 #include "../../lib/spells/ISpellMechanics.h"
 #include "../../lib/spells/CSpellHandler.h"
@@ -51,7 +52,9 @@ SpellTypes spellType(const CSpell * spell)
 	if(!spell->isCombat() || spell->isCreatureAbility())
 		return SpellTypes::OTHER;
 
-	if(spell->isOffensive() || spell->hasEffects() || spell->hasBattleEffects())
+	// the order for the arrows has no effect of its own, the spell it loads has one
+	if(spell->isOffensive() || spell->hasEffects() || spell->hasBattleEffects()
+		|| (spell->isHeroOrder() && spell->getHeroOrder()->imbueArrows))
 		return SpellTypes::BATTLE;
 
 	return SpellTypes::OTHER;
@@ -859,6 +862,12 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	std::vector<PossibleSpellcast> possibleCasts;
 	for(auto spell : possibleSpells)
 	{
+		if(spell->isHeroOrder() && spell->getHeroOrder()->imbueArrows)
+		{
+			addArrowCasts(possibleCasts, spell, hero);
+			continue;
+		}
+
 		spells::BattleCast temp(cb->getBattle(battleID).get(), hero, spells::Mode::HERO, spell);
 
 		for(const auto & target : SpellTargetEvaluator::getViableTargets(spell->battleMechanics(&temp).get()))
@@ -1023,7 +1032,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	}
 
 	// an order uses up mana, zeal or its one use, so it too waits for the check above
-	if(tryCounterspell(hero) || tryImbueArrows(hero))
+	if(tryCounterspell(hero))
 		return true;
 	if(possibleCasts.empty())
 		return false;
@@ -1054,8 +1063,15 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 				auto state = std::make_shared<HypotheticBattle>(env.get(), cb->getBattle(battleID));
 
-				spells::BattleCast cast(state.get(), hero, spells::Mode::HERO, ps.spell);
-				cast.castEval(state->getServerCallback(), ps.dest);
+				if(ps.imbuedSpell.hasValue())
+				{
+					evaluateArrows(*state, hero, ps.imbuedSpell);
+				}
+				else
+				{
+					spells::BattleCast cast(state.get(), hero, spells::Mode::HERO, ps.spell);
+					cast.castEval(state->getServerCallback(), ps.dest);
+				}
 
 				auto allUnits = state->battleGetUnitsIf([](const battle::Unit * u) -> bool { return u->isValidTarget(true); });
 
@@ -1264,18 +1280,39 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 		{
 			const auto & chosen = order && spellValue - baselineScore <= 2 * (order->value - baselineScore) ? *order : *bait;
 			logAi->debug("%s casts %s against an armed counterspell", hero->getNameTextID(), chosen.spell->getJsonKey());
-			cb->battleMakeSpellAction(battleID, BattleAction::makeHeroSpell(side, chosen.dest, chosen.spell->id));
-			activeActionMade = true;
+			makeHeroCast(chosen);
 			return true;
 		}
+	}
+
+	// the arrows go on putting their spell on new targets after the simulated rounds,
+	// so they are loaded unless another spell or order gains over twice as much
+	const PossibleSpellcast * arrows = nullptr;
+	float otherValue = baselineScore;
+	for(const auto & cast : possibleCasts)
+	{
+		if(cast.imbuedSpell.hasValue())
+		{
+			if(worthCasting(cast) && (!arrows || cast.value > arrows->value))
+				arrows = &cast;
+		}
+		else
+		{
+			otherValue = std::max(otherValue, cast.value);
+		}
+	}
+	if(arrows && otherValue - baselineScore <= 2 * (arrows->value - baselineScore))
+	{
+		logAi->debug("%s puts %s on the arrows", hero->getNameTextID(), arrows->imbuedSpell.toSpell()->getJsonKey());
+		makeHeroCast(*arrows);
+		return true;
 	}
 
 	if(worthCasting(castToPerform))
 	{
 		// debug rather than trace, so that a cast the server refuses can be matched to the spell in reported logs
 		logAi->debug("%s will cast %s (value %f)", hero->getNameTextID(), castToPerform.spell->getJsonKey(), castToPerform.value);
-		cb->battleMakeSpellAction(battleID, BattleAction::makeHeroSpell(side, castToPerform.dest, castToPerform.spell->id));
-		activeActionMade = true;
+		makeHeroCast(castToPerform);
 
 		return true;
 	}
@@ -1311,18 +1348,11 @@ bool BattleEvaluator::tryCounterspell(const CGHeroInstance * hero)
 	return true;
 }
 
-bool BattleEvaluator::tryImbueArrows(const CGHeroInstance * hero)
+void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, const CSpell * order, const CGHeroInstance * hero) const
 {
 	const auto battle = cb->getBattle(battleID);
 	if(battle->battleGetMageState(side).imbuedSpell.hasValue())
-		return false;
-
-	const CSpell * order = nullptr;
-	for(const auto & spell : LIBRARY->spellh->getObjects())
-		if(spell->isHeroOrder() && spell->getHeroOrder()->imbueArrows && spell->canBeCast(battle.get(), spells::Mode::HERO, hero))
-			order = spell;
-	if(!order)
-		return false;
+		return;
 
 	int64_t shooterHealth = 0;
 	int64_t armyHealth = 0;
@@ -1334,26 +1364,61 @@ bool BattleEvaluator::tryImbueArrows(const CGHeroInstance * hero)
 	}
 	// the order takes the spell of the round, which is worth more to an army with few shooters
 	if(shooterHealth * 2 < armyHealth)
-		return false;
+		return;
 
-	// the order can be cast, so there is at least one spell to choose
-	const std::vector<SpellID> loadable = battle->battleGetImbuableSpells(hero);
-	SpellID chosen = loadable.front();
-	for(const SpellID preferred : {SpellID::CURSE, SpellID::SLOW, SpellID::WEAKNESS, SpellID::MISFORTUNE, SpellID::SORROW})
+	for(const SpellID loaded : battle->battleGetImbuableSpells(hero))
 	{
-		if(vstd::contains(loadable, preferred))
+		PossibleSpellcast ps;
+		ps.spell = order;
+		ps.dest = spells::Target(1);
+		ps.imbuedSpell = loaded;
+		casts.push_back(ps);
+	}
+}
+
+void BattleEvaluator::evaluateArrows(HypotheticBattle & state, const CGHeroInstance * hero, SpellID imbuedSpell) const
+{
+	const auto shooters = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side && unit->canShoot(); });
+	if(shooters.empty())
+		return;
+
+	auto victims = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->isValidTarget() && unit->unitSide() != side; });
+	std::ranges::sort(victims, std::greater<>(), [](const battle::Unit * unit)
 		{
-			chosen = preferred;
+			return static_cast<int64_t>(unit->getCount()) * unit->unitType()->getAIValue();
+		});
+
+	const CSpell * spell = imbuedSpell.toSpell();
+	const int32_t level = std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED);
+	spells::AbilityCaster caster(shooters.front(), level);
+	// every shot puts the spell on one unit, and the exchange is simulated for two rounds
+	size_t shotsLeft = 2 * shooters.size();
+
+	for(const auto * victim : victims)
+	{
+		if(shotsLeft == 0)
 			break;
+
+		spells::BattleCast parameters(&state, &caster, spells::Mode::PASSIVE, spell);
+		parameters.setSpellLevel(level);
+		spells::Target target;
+		target.emplace_back(victim);
+
+		if(spell->battleMechanics(&parameters)->canBeCastAt(target))
+		{
+			parameters.castEval(state.getServerCallback(), target);
+			--shotsLeft;
 		}
 	}
+}
 
-	logAi->debug("%s puts %s on the arrows", hero->getNameTextID(), chosen.toSpell()->getJsonKey());
-	BattleAction action = BattleAction::makeHeroSpell(side, spells::Target(1), order->id);
-	action.subtype = BonusSubtypeID(chosen);
+void BattleEvaluator::makeHeroCast(const PossibleSpellcast & cast)
+{
+	BattleAction action = BattleAction::makeHeroSpell(side, cast.dest, cast.spell->id);
+	if(cast.imbuedSpell.hasValue())
+		action.subtype = BonusSubtypeID(cast.imbuedSpell);
 	cb->battleMakeSpellAction(battleID, action);
 	activeActionMade = true;
-	return true;
 }
 
 void BattleEvaluator::evaluateCreatureSpellcast(const CStack * stack, PossibleSpellcast & ps)
