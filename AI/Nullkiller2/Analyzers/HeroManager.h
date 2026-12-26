@@ -64,6 +64,10 @@ public:
 	float evaluateHero(const CGHeroInstance * hero) const;
 	bool canRecruitHero(const CGTownInstance * t = nullptr) const;
 	bool heroCapReached(bool includeGarrisoned = true) const;
+	/// Whether there are several towns, one hero, a large army in their garrisons and a hero to hire as its carrier
+	bool needsCarrier() const;
+	/// Gold that planning and town creature purchases leave unspent for hiring the carrier
+	int64_t carrierGoldReserve() const;
 	const CGHeroInstance * findHeroWithGrail() const;
 	const CGHeroInstance * findWeakHeroToDismiss(uint64_t armyLimit, const CGTownInstance * townToSpare = nullptr) const;
 	float getMagicStrength(const CGHeroInstance * hero) const;

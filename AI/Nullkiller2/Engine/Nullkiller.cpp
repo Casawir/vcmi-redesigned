@@ -1110,6 +1110,8 @@ bool Nullkiller::executeTask(const Goals::TTask & task)
 TResources Nullkiller::getFreeResources() const
 {
 	auto freeRes = cc->getResourceAmount() - lockedResources;
+	// a purchase proposed with this gold would fail and end the pass that hires the carrier
+	freeRes[EGameResID::GOLD] -= heroManager->carrierGoldReserve();
 	freeRes.removeNegative();
 	return freeRes;
 }

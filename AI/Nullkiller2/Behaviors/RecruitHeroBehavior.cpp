@@ -163,7 +163,7 @@ void RecruitHeroBehavior::calculateFinalDecision(
 {
 	if(bestChoice.hero != nullptr && !vstd::isAlmostZero(bestChoice.score))
 	{
-		if(shouldRecruitHero(
+		if(aiNk.heroManager->needsCarrier() || shouldRecruitHero(
 			   ourHeroes.size(),
 			   bestChoice,
 			   haveCapitol,

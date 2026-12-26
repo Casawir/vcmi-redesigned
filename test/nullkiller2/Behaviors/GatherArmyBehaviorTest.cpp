@@ -58,6 +58,22 @@ TinyH3M::TinyH3MBuilder makeSharedUpgradeDestinationMap()
 	return builder;
 }
 
+TinyH3M::TinyH3MBuilder makeTwoTownMap()
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2TwoTowns")
+		.playerActive(PLAYER)
+		.playerActive(ENEMY)
+		.town({9, 5, 0}, FactionID::CASTLE, PLAYER)
+		.town({9, 20, 0}, FactionID::CASTLE, PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(HeroTypeID::decode("orrin")), PLAYER)
+		.town({30, 30, 0}, FactionID::CASTLE, ENEMY);
+
+	return builder;
+}
+
 class Nullkiller2_Behaviors_GatherArmyBehavior : public NullkillerTest
 {
 protected:
@@ -131,6 +147,41 @@ TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, upgradesPikemenThatAreASmallPar
 
 	ASSERT_NE(hero->getStackPtr(SlotID(0)), nullptr);
 	EXPECT_EQ(hero->getStackPtr(SlotID(0))->getCreatureID(), halberdier);
+}
+
+TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, hiresACarrierBeforeBuyingAllItCan)
+{
+	startWithMap(makeTwoTownMap());
+
+	auto towns = gameState()->getMap().getObjects<CGTownInstance>();
+	std::erase_if(towns, [](const auto * town) { return town->getOwner() != PLAYER; });
+	ASSERT_EQ(towns.size(), 2);
+	const CreatureID pikeman(CreatureID::decode("pikeman"));
+	for(auto * town : towns)
+	{
+		auto * mutableTown = gameState()->getTown(town->id);
+		mutableTown->addBuilding(BuildingID::TAVERN);
+		mutableTown->built = 1; // nothing more gets built this day
+	}
+	auto * second = gameState()->getTown(towns.at(1)->id);
+	ASSERT_TRUE(second->setCreature(SlotID(0), pikeman, 1000));
+	// more than all gold buys, also after the surplus resources are sold
+	second->creatures.at(0) = {10000, {pikeman}};
+	grantResources(PLAYER, GameResID(GameResID::GOLD), 3000);
+	// the test map starts without heroes for hire
+	SetAvailableHero offer;
+	offer.player = PLAYER;
+	offer.slotID = TavernHeroSlot::NATIVE;
+	offer.roleID = TavernSlotRole::SINGLE_UNIT;
+	offer.hid = HeroTypeID(HeroTypeID::decode("valeska"));
+	offer.replenishPoints = false;
+	gameState()->apply(offer);
+
+	GameHandlerTestClient client(gameState(), PLAYER);
+	const auto gateway = makeGateway(PLAYER, &client);
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_EQ(gateway->cc->getHeroesInfo().size(), 2);
 }
 
 TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, deliversASmallArmyToAStrongHero)

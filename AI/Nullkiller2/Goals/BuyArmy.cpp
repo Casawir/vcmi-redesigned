@@ -51,6 +51,7 @@ void BuyArmy::accept(AIGateway * aiGw)
 	for(int i = 0; valueBought < value && i < armyToBuy.size(); i++)
 	{
 		auto res = aiGw->cc->getResourceAmount();
+		res[EGameResID::GOLD] = std::max<int64_t>(0, res[EGameResID::GOLD] - aiGw->nullkiller->heroManager->carrierGoldReserve());
 		auto & ci = armyToBuy[i];
 
 		if(objid != CreatureID::NONE && ci.creID.getNum() != objid)

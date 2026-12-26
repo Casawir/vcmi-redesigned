@@ -437,6 +437,29 @@ bool HeroManager::canRecruitHero(const CGTownInstance * town) const
 	return true;
 }
 
+bool HeroManager::needsCarrier() const
+{
+	static constexpr uint64_t armyWorthCarrying = 20000;
+	const auto towns = cc->getTownsInfo();
+
+	if(towns.size() < 2 || cc->getHeroCount(aiNk->playerID, true) != 1 || heroCapReached())
+		return false;
+
+	uint64_t waiting = 0;
+	for(const auto * town : towns)
+		waiting += town->getArmyStrength();
+
+	return waiting >= armyWorthCarrying && std::ranges::any_of(towns, [this](const CGTownInstance * town)
+		{
+			return townHasFreeTavern(town) && !cc->getAvailableHeroes(town).empty();
+		});
+}
+
+int64_t HeroManager::carrierGoldReserve() const
+{
+	return needsCarrier() ? GameConstants::HERO_GOLD_COST : 0;
+}
+
 const CGTownInstance * HeroManager::findTownWithTavern() const
 {
 	for(const CGTownInstance * t : cc->getTownsInfo())
