@@ -35,6 +35,7 @@
 #include "../../../lib/entities/artifact/CArtHandler.h"
 #include "../../../lib/constants/Enumerations.h"
 #include "../../../lib/texts/CGeneralTextHandler.h"
+#include "../../../lib/IGameSettings.h"
 #include "WikiWindow.h"
 #include "../InfoWindows.h"
 #include "../../GameInstance.h"
@@ -392,7 +393,8 @@ std::vector<std::shared_ptr<CIntObject>> buildHeroContent(
 	}
 
 	// ── 6. Secondary skills ──────────────────────────────────────────────
-	if(!hero->secSkillsInit.empty())
+	// the skills of the hero type are not the hero's when the player picks them in the game
+	if(!hero->secSkillsInit.empty() && !LIBRARY->engineSettings()->getBoolean(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS))
 	{
 		curY += 16;
 		widgets.push_back(std::make_shared<CLabel>(

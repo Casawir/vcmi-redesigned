@@ -490,6 +490,9 @@ void CSplitWindow::sliderMoved(int to)
 	setAmount(rightMin + to, false);
 }
 
+/// how much taller the level-up window gets when it shows the grid of skills
+static constexpr int GRID_EXTRA_HEIGHT = 66;
+
 CLevelWindow::CLevelWindow(CPlayerInterface * askedInterface, const CGHeroInstance * hero, PrimarySkill pskill, const std::vector<SecondarySkill> & skills, bool moreLevels, QuestionID question)
 	: CWindowObject(PLAYER_COLORED, ImagePath::builtin("LVLUPBKG"))
 {
@@ -529,6 +532,7 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	primaryBox.reset();
 	primaryFrames.clear();
 	primaryBackground.reset();
+	nameBar.reset();
 
 	// no primary skill means that a starting skill is asked for and no level was gained
 	startingSkill = pskill == PrimarySkill::NONE;
@@ -538,7 +542,7 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	portrait = std::make_shared<CHeroArea>(170, 66, hero);
 	portrait->addClickCallback(nullptr);
 	portrait->addRClickCallback([hero = hero](){ ENGINE->windows().createAndPushWindow<CRClickPopupInt>(std::make_shared<CHeroWindow>(hero)); });
-	ok = std::make_shared<CButton>(Point(296, 413), AnimationPath::builtin("IOKAY"), CButton::tooltip(), std::bind(&CLevelWindow::submitSelection, this), EShortcut::GLOBAL_ACCEPT);
+	ok = std::make_shared<CButton>(Point(296, gridExtension ? 413 + GRID_EXTRA_HEIGHT : 413), AnimationPath::builtin("IOKAY"), CButton::tooltip(), std::bind(&CLevelWindow::submitSelection, this), EShortcut::GLOBAL_ACCEPT);
 
 	//%s has gained a level.
 	MetaString mainTitleText;
@@ -591,10 +595,11 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 		for(auto & comp : comps)
 			comp->assignedKey = EShortcut::NONE;
 
-		// the filled area covers a line of the window picture and reaches below the top of the skill name,
-		// so the name is moved in front of it
+		// the filled area covers the caption bar of the window picture, so the bar is drawn again,
+		// under the skill name, and the name is moved in front of it
 		if(!skillGrid.empty())
 		{
+			nameBar = std::make_shared<CPicture>(ImagePath::builtin("LVLUPBKG"), Rect(16, 239, pos.w - 32, 29), 16, 264);
 			removeChild(skillName.get());
 			addChild(skillName.get());
 		}
@@ -656,14 +661,26 @@ void CLevelWindow::createSkillGrid()
 	OBJECT_CONSTRUCTION;
 
 	constexpr int iconSize = 32;
-	constexpr int top = 275;
-	constexpr int rowStep = 33;
-	// four rows fit above the OK button, a longer list gets more columns, closer together
-	const int columns = std::max<int>(10, (sortedSkills.size() + 3) / 4);
-	const int columnStep = std::min(35, (pos.w - 40 - iconSize) / (columns - 1));
+	constexpr int top = 294;
+	constexpr int rowStep = 35;
+	// five rows fit above the OK button, a longer list gets more columns, closer together
+	const int columns = std::max<int>(10, (sortedSkills.size() + 4) / 5);
+	const int columnStep = std::min(rowStep, (pos.w - 28 - iconSize) / (columns - 1));
+
+	// the window picture is too short for the rows, so its part from the plain leather down is drawn again, lower
+	if(!gridExtension)
+	{
+		constexpr int seam = 270;
+		const auto picture = ENGINE->renderHandler().loadImage(ImagePath::builtin("LVLUPBKG"), EImageBlitMode::OPAQUE);
+		gridExtension = std::make_shared<CPicture>(picture, Rect(0, seam, pos.w, pos.h - seam), 0, seam + GRID_EXTRA_HEIGHT);
+		gridExtension->setPlayerColor(GAME->interface()->playerID);
+		moveBy(Point(0, -GRID_EXTRA_HEIGHT / 2));
+		pos.h += GRID_EXTRA_HEIGHT;
+		updateShadow();
+	}
 
 	// with no primary skill to show, the name goes into the caption bar of the window picture
-	const int nameHeight = startingSkill ? 253 : 266;
+	const int nameHeight = startingSkill ? 253 : 278;
 	skillName = std::make_shared<CLabel>(192, nameHeight, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.levelUp.chooseSkill"));
 
 	for(int i = 0; i < static_cast<int>(sortedSkills.size()); ++i)

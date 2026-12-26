@@ -99,10 +99,13 @@ static void describeOpportunityAttack(ActionPreview & preview, const CBattleInfo
 	};
 
 	MetaString warning;
-	warning.appendTextID("vcmi.battleWindow.opportunityAttack.warning");
+	// short, so that the status bar keeps room for the attack estimate that follows
+	const bool kills = total.kills.max > 0;
+	warning.appendTextID(kills ? "vcmi.battleWindow.opportunityAttack.warning" : "vcmi.battleWindow.opportunityAttack.warningNoKills");
 	warning.replaceRawString(range(total.damage.min, total.damage.max));
 	const int64_t count = context.actor->getCount();
-	warning.replaceRawString(range(std::min(total.kills.min, count), std::min(total.kills.max, count)));
+	if(kills)
+		warning.replaceRawString(range(std::min(total.kills.min, count), std::min(total.kills.max, count)));
 
 	// the status bar shows two lines: an attack estimate fills them, so there the warning goes first
 	if(attacks)

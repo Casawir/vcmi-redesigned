@@ -34,8 +34,9 @@
 #include "../../lib/GameLibrary.h"
 
 
-CHeroOverview::CHeroOverview(const HeroTypeID & h)
-	: CWindowObject(BORDERED | RCLICK_POPUP), hero { h }
+CHeroOverview::CHeroOverview(const HeroTypeID & h, bool startsWithTypeSkills)
+	: CWindowObject(BORDERED | RCLICK_POPUP), hero { h },
+	skillsPicked(!startsWithTypeSkills && LIBRARY->engineSettings()->getBoolean(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS))
 {
 	OBJECT_CONSTRUCTION;
 
@@ -203,7 +204,7 @@ void CHeroOverview::genControls()
 	labelSpellTitle = std::make_shared<CLabel>(r.x + borderOffset, r.y + borderOffset + 2, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.heroOverview.spells"));
 
 	// secskill
-	for(int i = 0; i < 6; i++)
+	for(int i = 0; i < 6 && !skillsPicked; i++)
 	{
 		r = Rect(302, 7 * borderOffset + yOffset + 186 + i * (32 + borderOffset), 32, 32);
 		backgroundRectangles.push_back(std::make_shared<TransparentFilledRectangle>(r.resize(1), rectangleColor, borderColor));
@@ -211,7 +212,11 @@ void CHeroOverview::genControls()
 		backgroundRectangles.push_back(std::make_shared<TransparentFilledRectangle>(r.resize(1), rectangleColor, borderColor));
 	}
 	i = 0;
-	for(auto & skill : (*LIBRARY->heroh)[heroIdx]->secSkillsInit)
+	// the player picks them in the game, so the skills of the hero type are not the hero's
+	if(skillsPicked)
+		labelSecSkillsPicked = std::make_shared<CMultiLineLabel>(Rect(302, 7 * borderOffset + yOffset + 186, (292 / 2) - 2 * borderOffset, 32), FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE, LIBRARY->generaltexth->translate("vcmi.heroOverview.skillsPickedInGame"));
+
+	for(auto & skill : skillsPicked ? std::vector<std::pair<SecondarySkill, ui8>>{} : (*LIBRARY->heroh)[heroIdx]->secSkillsInit)
 	{
 		secSkills.push_back(std::make_shared<CSecSkillPlace>(Point(302, 7 * borderOffset + yOffset + 186 + i * (32 + borderOffset)),
 															 CSecSkillPlace::ImageSize::SMALL, skill.first, skill.second));

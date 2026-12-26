@@ -25,6 +25,7 @@ class CHeroOverview : public CWindowObject
 {
 	const HeroTypeID & hero;
 	int heroIdx;
+	bool skillsPicked; ///< the player picks the skills in the game, so they are not listed here
 
     const int yOffset = 35;
     const int borderOffset = 5;
@@ -63,10 +64,12 @@ class CHeroOverview : public CWindowObject
     std::shared_ptr<CLabel> labelSecSkillTitle;
     std::vector<std::shared_ptr<CSecSkillPlace>> secSkills;
     std::vector<std::shared_ptr<CLabel>> labelSecSkillsNames;
+	std::shared_ptr<CMultiLineLabel> labelSecSkillsPicked;
 
     void genBackground();
     void genControls();
 
 public:
-    CHeroOverview(const HeroTypeID & h);
+	/// startsWithTypeSkills: the hero gets the skills of the type even when players pick starting skills (duel mode)
+	CHeroOverview(const HeroTypeID & h, bool startsWithTypeSkills = false);
 };

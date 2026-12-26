@@ -514,7 +514,7 @@ void BattleOnlyModeHeroSelector::selectHero()
 			return;
 		index--;
 
-		ENGINE->windows().createAndPushWindow<CHeroOverview>(heroes.at(index));
+		ENGINE->windows().createAndPushWindow<CHeroOverview>(heroes.at(index), true);
 	};
 	ENGINE->windows().pushWindow(window);
 }
@@ -544,7 +544,7 @@ void BattleOnlyModeHeroSelector::setHeroIcon()
 		if(owner.startInfo->selectedHero[id] == HeroTypeID::NONE)
 			return;
 		
-		ENGINE->windows().createAndPushWindow<CHeroOverview>(owner.startInfo->selectedHero[id].toHeroType()->getId());
+		ENGINE->windows().createAndPushWindow<CHeroOverview>(owner.startInfo->selectedHero[id].toHeroType()->getId(), true);
 	});
 }
 
