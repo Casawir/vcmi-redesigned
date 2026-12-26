@@ -172,13 +172,26 @@ protected:
 TEST_F(Nullkiller2_TownVisit, mainHeroLeavesUnitsThatLowerMoraleInAnEmptyTown)
 {
 	start(FactionID::CASTLE, "griffin");
-	findHeroAt(MAIN_POS)->setCreature(SlotID(1), CreatureID::PEASANT, 5);
+	// three factions and the undead: morale -1 for a hero with basic Leadership
+	findHeroAt(MAIN_POS)->setCreature(SlotID(1), CreatureID::SKELETON, 5);
+	findHeroAt(MAIN_POS)->setCreature(SlotID(2), CreatureID::PEASANT, 5);
 
 	const auto * hero = visitTownWith(MAIN_POS, 0);
 
 	EXPECT_EQ(hero->stacksCount(), 1);
-	EXPECT_TRUE(expectAt<CGTownInstance>(TOWN_POS)->getSlotFor(CreatureID(CreatureID::PEASANT)).validSlot());
-	EXPECT_EQ(expectAt<CGTownInstance>(TOWN_POS)->stacksCount(), 1);
+	EXPECT_EQ(expectAt<CGTownInstance>(TOWN_POS)->stacksCount(), 2);
+}
+
+TEST_F(Nullkiller2_TownVisit, mainHeroKeepsUnitsThatOnlyTakeTheMoraleBonus)
+{
+	start(FactionID::CASTLE, "griffin");
+	findHeroAt(MAIN_POS)->setCreature(SlotID(1), CreatureID::PEASANT, 5);
+	// as after a Warrior's Tomb: the morale is below 0 only until the next battle
+	findHeroAt(MAIN_POS)->addNewBonus(std::make_shared<Bonus>(BonusDuration::ONE_BATTLE, BonusType::MORALE, BonusSource::OBJECT_TYPE, -3, BonusSourceID()));
+
+	const auto * hero = visitTownWith(MAIN_POS, 0);
+
+	EXPECT_EQ(hero->stacksCount(), 2);
 }
 
 TEST_F(Nullkiller2_TownVisit, necromancerTurnsCheapUnitsIntoSkeletons)

@@ -122,6 +122,8 @@ public:
 	/// True if the army takes every creature type of the source, leaving the source empty
 	static bool takesWholeSource(const CCreatureSet * source, const std::vector<SlotInfo> & army);
 
+	/// True if the morale of some unit of the army is below 0 without temporary bonuses
+	bool hasLowMorale(const IBonusBearer * armyCarrier, const CCreatureSet * army) const;
 	/// Slots of the units that lower the morale of the others by more than they add to the army
 	std::vector<SlotID> getMoraleOutcasts(const IBonusBearer * armyCarrier, const CCreatureSet * army) const;
 	/// Slots of `source` to send through a skeleton transformer, for a hero whose army is mostly necropolis
