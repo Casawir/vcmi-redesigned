@@ -441,9 +441,11 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 			auto hero = sc->side == BattleSide::DEFENDER ? defendingHero : attackingHero;
 			assert(hero);
 
-			addToAnimationStage(EAnimationEvents::BEFORE_HIT, [this, hero, targetedTile, spell, opacity]()
+			// looked up now: the stage may run after the damage is applied, when a destroyed stack is no longer found by hex
+			const CStack * target = getBattle()->battleGetStackByPos(targetedTile);
+			addToAnimationStage(EAnimationEvents::BEFORE_HIT, [this, hero, targetedTile, target, spell, opacity]()
 			{
-				stacksController->addNewAnim(new HeroCastAnimation(*this, hero, targetedTile, getBattle()->battleGetStackByPos(targetedTile), spell, opacity));
+				stacksController->addNewAnim(new HeroCastAnimation(*this, hero, targetedTile, target, spell, opacity));
 			});
 		}
 	}
