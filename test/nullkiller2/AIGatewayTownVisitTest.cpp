@@ -116,6 +116,54 @@ protected:
 		return hero;
 	}
 
+	static ArtifactID artifact(const std::string & name)
+	{
+		return ArtifactID(ArtifactID::decode(name));
+	}
+
+	void give(const CGHeroInstance * hero, const std::string & name, ArtifactPosition position)
+	{
+		NewArtifact pack;
+		pack.artHolder = hero->id;
+		pack.artId = artifact(name);
+		pack.pos = position;
+		gameState()->apply(pack);
+	}
+
+	/// Puts one hero into the garrison and the other into the town, so that they can trade
+	void meetInTown(const CGHeroInstance & garrison, const CGHeroInstance & visiting)
+	{
+		const auto * town = expectAt<CGTownInstance>(TOWN_POS);
+		const auto moveToTown = [this, town](const CGHeroInstance & hero)
+		{
+			ChangeObjPos move;
+			move.objid = hero.id;
+			move.nPos = town->visitablePos();
+			move.initiator = PLAYER;
+			gameState()->apply(move);
+		};
+
+		moveToTown(garrison);
+		SetHeroesInTown heroes;
+		heroes.tid = town->id;
+		heroes.garrison = garrison.id;
+		gameState()->apply(heroes);
+
+		moveToTown(visiting);
+		HeroVisitCastle visit;
+		visit.startVisit = true;
+		visit.tid = town->id;
+		visit.hid = visiting.id;
+		gameState()->apply(visit);
+	}
+
+	/// Lets the AI send requests to the server
+	void connect()
+	{
+		client = std::make_unique<GameHandlerTestClient>(gameState(), PLAYER);
+		gateway = makeGateway(PLAYER, client.get());
+	}
+
 	std::unique_ptr<GameHandlerTestClient> client;
 	std::unique_ptr<NK2AI::AIGateway> gateway;
 };
@@ -144,6 +192,113 @@ TEST_F(Nullkiller2_TownVisit, necromancerTurnsCheapUnitsIntoSkeletons)
 	ASSERT_EQ(hero->stacksCount(), 1);
 	EXPECT_EQ(hero->getCreature(SlotID(0))->getId(), CreatureID::SKELETON);
 	EXPECT_EQ(hero->getStackCount(SlotID(0)), 205);
+}
+
+TEST_F(Nullkiller2_TownVisit, heroAssemblesTheArtifactItHasAllPartsOf)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "ringOfVitality", ArtifactPosition::RIGHT_RING);
+	give(hero, "equestriansGloves", ArtifactPosition::LEFT_RING);
+	give(hero, "vialOfLifeblood", ArtifactPosition::MISC1);
+	give(hero, "ringOfLife", ArtifactPosition::BACKPACK_START);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	EXPECT_TRUE(hero->hasArt(artifact("elixirOfLife"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, heroKeepsAnArtifactBetterThanTheCombinedOne)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "spellBook", ArtifactPosition::SPELLBOOK);
+	give(hero, "celestialNecklaceOfBliss", ArtifactPosition::NECK);
+	give(hero, "ringOfConjuring", ArtifactPosition::RIGHT_RING);
+	give(hero, "capeOfConjuring", ArtifactPosition::SHOULDERS);
+	give(hero, "collarOfConjuring", ArtifactPosition::BACKPACK_START);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	// the Ring of the Magi would take the neck, so the necklace with its primary skills would go
+	EXPECT_TRUE(hero->hasArt(artifact("celestialNecklaceOfBliss"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, heroAssemblesTheAngelicAllianceInPlaceOfAStrongerArtifact)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "helmOfHeavenlyEnlightenment", ArtifactPosition::HEAD);
+	give(hero, "celestialNecklaceOfBliss", ArtifactPosition::NECK);
+	give(hero, "swordOfJudgement", ArtifactPosition::RIGHT_HAND);
+	give(hero, "lionsShieldOfCourage", ArtifactPosition::LEFT_HAND);
+	give(hero, "armorOfWonder", ArtifactPosition::TORSO);
+	give(hero, "bootsOfSpeed", ArtifactPosition::FEET);
+	give(hero, "sandalsOfTheSaint", ArtifactPosition::BACKPACK_START);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	// the boots count for more than the sandals, not for more than what the whole set adds
+	EXPECT_TRUE(hero->hasArt(artifact("angelicAlliance"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, combinedArtifactTakesThePlaceOfTheWeakerRing)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "spellBook", ArtifactPosition::SPELLBOOK);
+	give(hero, "capeOfConjuring", ArtifactPosition::SHOULDERS);
+	give(hero, "collarOfConjuring", ArtifactPosition::NECK);
+	give(hero, "ringOfTheWayfarer", ArtifactPosition::RIGHT_RING);
+	give(hero, "equestriansGloves", ArtifactPosition::LEFT_RING);
+	give(hero, "ringOfConjuring", ArtifactPosition::BACKPACK_START);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	EXPECT_TRUE(hero->hasArt(artifact("ringOfTheMagi"), true));
+	EXPECT_TRUE(hero->hasArt(artifact("ringOfTheWayfarer"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, combinedArtifactStaysOnAfterTheNextLook)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "spellBook", ArtifactPosition::SPELLBOOK);
+	give(hero, "talismanOfMana", ArtifactPosition::MISC1);
+	give(hero, "loinsOfLegion", ArtifactPosition::MISC2);
+	give(hero, "torsoOfLegion", ArtifactPosition::MISC3);
+	give(hero, "armsOfLegion", ArtifactPosition::MISC4);
+	give(hero, "headOfLegion", ArtifactPosition::MISC5);
+	give(hero, "legsOfLegion", ArtifactPosition::BACKPACK_START);
+
+	connect();
+	// the AI looks at the artifacts after every pass, and the statue must not give way to the talisman then
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	EXPECT_TRUE(hero->hasArt(artifact("statueOfLegion"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, heroAssemblesBeforeTheOtherHeroTakesTheParts)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	auto * other = findHeroAt(SCOUT_POS);
+	give(hero, "ringOfTheWayfarer", ArtifactPosition::RIGHT_RING);
+	give(hero, "equestriansGloves", ArtifactPosition::LEFT_RING);
+	give(hero, "ringOfVitality", ArtifactPosition::BACKPACK_START);
+	give(hero, "ringOfLife", ArtifactPosition::BACKPACK_START);
+	give(other, "vialOfLifeblood", ArtifactPosition::MISC1);
+	meetInTown(*hero, *other);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero, other);
+
+	EXPECT_TRUE(hero->hasArt(artifact("elixirOfLife"), true));
 }
 
 TEST_F(Nullkiller2_TownVisit, mainHeroBuysTheWarMachineOfTheSmithy)

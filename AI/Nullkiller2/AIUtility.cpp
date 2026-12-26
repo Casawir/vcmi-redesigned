@@ -594,7 +594,11 @@ int64_t getArtifactScoreForHero(const CGHeroInstance * hero, const CArtifactInst
 			return spell->getLevel() * 100;
 	}
 
-	const CArtifact * type = artifact->getType();
+	return getArtifactScoreForHero(hero, artifact->getType());
+}
+
+int64_t getArtifactScoreForHero(const CGHeroInstance * hero, const CArtifact * type)
+{
 	int64_t totalScore = 0;
 
 	if (type->getId() == ArtifactID::SPELLBOOK)
@@ -605,6 +609,9 @@ int64_t getArtifactScoreForHero(const CGHeroInstance * hero, const CArtifactInst
 
 	if (type->hasParts())
 	{
+		// the score does not know every bonus, e.g. the alignment mixing of the Angelic Alliance, so the price stands in
+		totalScore = std::max<int64_t>(totalScore, type->getPrice() / 5);
+
 		for (const auto & part : type->getConstituents())
 		{
 			for (const auto & bonus : part->getExportedBonusList())
