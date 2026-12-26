@@ -31,7 +31,7 @@ class Nullkiller2_Behaviors_BuildingBehavior : public NullkillerTest
 {
 protected:
 	/// The player's towns, each with a Fort and every dwelling
-	std::vector<CGTownInstance *> startWithTowns(int count)
+	std::vector<CGTownInstance *> startWithTowns(int count, FactionID faction = FactionID::CASTLE)
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder
@@ -39,7 +39,7 @@ protected:
 			.name("NK2Building")
 			.playerActive(PLAYER)
 			.playerActive(ENEMY)
-			.town({9, 5, 0}, FactionID::CASTLE, PLAYER)
+			.town({9, 5, 0}, faction, PLAYER)
 			.town({30, 30, 0}, FactionID::CASTLE, ENEMY);
 		if(count == 2)
 			builder.town({9, 20, 0}, FactionID::CASTLE, PLAYER);
@@ -80,6 +80,39 @@ protected:
 
 	std::unique_ptr<NK2AI::AIGateway> gateway;
 };
+}
+
+TEST_F(Nullkiller2_Behaviors_BuildingBehavior, offersTheFourthMageGuildLevelOfACastle)
+{
+	const auto towns = startWithTowns(1);
+	add(towns[0], {BuildingID::MAGES_GUILD_1, BuildingID::MAGES_GUILD_2, BuildingID::MAGES_GUILD_3});
+	gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	const auto & developmentInfos = ai.buildAnalyzer->getDevelopmentInfo();
+	ASSERT_EQ(developmentInfos.size(), 1);
+	EXPECT_TRUE(std::ranges::any_of(developmentInfos.front().toBuild, [](const NK2AI::BuildingInfo & info)
+	{
+		return info.id == BuildingID::MAGES_GUILD_4;
+	}));
+}
+
+TEST_F(Nullkiller2_Behaviors_BuildingBehavior, offersTheFourthMageGuildLevelWhereTheFifthIsForbidden)
+{
+	const auto towns = startWithTowns(1, FactionID::TOWER);
+	add(towns[0], {BuildingID::MAGES_GUILD_1, BuildingID::MAGES_GUILD_2, BuildingID::MAGES_GUILD_3});
+	towns[0]->forbiddenBuildings.insert(BuildingID::MAGES_GUILD_5);
+	gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	const auto & developmentInfos = ai.buildAnalyzer->getDevelopmentInfo();
+	ASSERT_EQ(developmentInfos.size(), 1);
+	EXPECT_TRUE(std::ranges::any_of(developmentInfos.front().toBuild, [](const NK2AI::BuildingInfo & info)
+	{
+		return info.id == BuildingID::MAGES_GUILD_4;
+	}));
 }
 
 TEST_F(Nullkiller2_Behaviors_BuildingBehavior, buildsUnderGoldPressureOnceNoIncomeBuildingIsLeft)

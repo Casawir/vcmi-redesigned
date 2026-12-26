@@ -281,7 +281,8 @@ void BuildAnalyzer::updateOtherBuildings(TownDevelopmentInfo & developmentInfo,
 
 	std::vector<std::vector<BuildingID>> otherBuildings = {
 		{BuildingID::TOWN_HALL, BuildingID::CITY_HALL, BuildingID::CAPITOL},
-		{BuildingID::MAGES_GUILD_3, BuildingID::MAGES_GUILD_5}
+		// level 5 goes first because it brings 4 as a prerequisite; a guild may stop at 4
+		{BuildingID::MAGES_GUILD_3, BuildingID::MAGES_GUILD_5, BuildingID::MAGES_GUILD_4}
 	};
 
 	if(developmentInfo.built.size() >= 2 && cc->getCalendar().getDayOfWeek() > cc->getCalendar().getDaysInWeek() / 2)
@@ -302,7 +303,8 @@ void BuildAnalyzer::updateOtherBuildings(TownDevelopmentInfo & developmentInfo,
 	{
 		for(auto & buildingID : buildingSet)
 		{
-			if(!developmentInfo.town->hasBuilt(buildingID) && developmentInfo.town->getTown()->buildings.count(buildingID))
+			if(!developmentInfo.town->hasBuilt(buildingID) && developmentInfo.town->getTown()->buildings.count(buildingID)
+				&& !vstd::contains(developmentInfo.town->forbiddenBuildings, buildingID))
 			{
 				developmentInfo.addBuildingToBuild(getBuildingOrPrerequisite(developmentInfo.town, buildingID, armyManager, cc));
 				break;
