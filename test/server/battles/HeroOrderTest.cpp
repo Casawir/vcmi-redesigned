@@ -105,13 +105,13 @@ TEST_F(HeroOrderTest, strikeTakesThePlaceOfTheSpellOfTheTurn)
 	EXPECT_EQ(battle()->battleCanCastSpell(attackerSideHero, spells::Mode::HERO), ESpellCastProblem::CASTS_PER_TURN_LIMIT);
 }
 
-TEST_F(HeroOrderTest, strikeCanBeGivenTenTimesInABattle)
+TEST_F(HeroOrderTest, strikeCanBeGivenFiveTimesInABattle)
 {
 	startOrderBattle();
 	attackerSideHero->setPrimarySkill(PrimarySkill::ATTACK, 0, ChangeValueMode::ABSOLUTE);
 	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT,
 		BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, BonusSource::OTHER, 20, BonusSourceID()));
-	for(int i = 0; i < 10; i++)
+	for(int i = 0; i < 5; i++)
 		ASSERT_TRUE(castAsHero(attackerSideHero, spellByName(strikeName), enemy));
 
 	EXPECT_FALSE(canGive(strikeName));

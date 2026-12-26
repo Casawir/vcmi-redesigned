@@ -11,7 +11,7 @@
 		"defaultGainChance" : 0,
 		"gainChance" : {},
 		"targetType" : "CREATURE",
-		"heroOrder" : { "fallingSword" : true, "usesPerBattle" : 10 },
+		"heroOrder" : { "fallingSword" : true, "usesPerBattle" : 5 },
 		"sounds" : {
 			"cast" : "BALLSHOT"
 		},
@@ -22,7 +22,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Hero's Strike}\n\nThe hero strikes the chosen enemy unit. Damage is 20, plus 10 for every point of Attack. At most 10 times in a battle. Costs no zeal, but takes the place of a spell this turn.",
+				"description" : "{Hero's Strike}\n\nThe hero strikes the chosen enemy unit. Damage is 20, plus 10 for every point of Attack. At most 5 times in a battle. Costs no zeal, but takes the place of a spell this turn.",
 				"cost" : 0,
 				"power" : 20,
 				"range" : "0",
