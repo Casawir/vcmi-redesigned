@@ -177,7 +177,8 @@ class TemporaryArmy : public CArmedInstance
 public:
 	void armyChanged() override {}
 	TemporaryArmy()
-		:CArmedInstance(nullptr, BonusNodeType::UNKNOWN, true)
+		// an army node, so that bonuses of its creatures for the whole army reach all of them, e.g. of angels
+		:CArmedInstance(nullptr, BonusNodeType::ARMY, true)
 	{
 	}
 };
@@ -196,14 +197,93 @@ std::vector<SlotInfo> ArmyManager::getBestArmy(const IBonusBearer * armyCarrier,
 	if(source->stacksCount() == 0)
 		return sortedSlots;
 
-	std::map<FactionID, uint64_t> alignmentMap;
+	auto resultingArmy = pickByMorale(armyCarrier, sortedSlots);
 
-	for(auto & slot : sortedSlots)
+	if(resultingArmy.size() <= GameConstants::ARMY_SIZE
+		&& source->needsLastStack()
+		&& takesWholeSource(source, resultingArmy))
 	{
-		alignmentMap[slot.creature->getFactionID()] += slot.power;
+		auto weakest = getBestUnitForScout(resultingArmy, armyTerrain);
+		if(weakest->count == 1)
+		{
+			// the only wanted unit must stay in source, so target keeps what it has
+			if(resultingArmy.size() == 1)
+			{
+				const TemporaryArmy nothing;
+				return getSortedSlots(target, &nothing);
+			}
+
+			resultingArmy.erase(weakest);
+		}
+		else
+		{
+			weakest->power -= weakest->power / weakest->count;
+			weakest->count--;
+		}
 	}
 
-	std::set<FactionID> allowedFactions;
+	return resultingArmy;
+}
+
+std::vector<SlotID> ArmyManager::getMoraleOutcasts(const IBonusBearer * armyCarrier, const CCreatureSet * army) const
+{
+	const TemporaryArmy nothing;
+	const auto kept = pickByMorale(armyCarrier, getSortedSlots(army, &nothing));
+	std::vector<SlotID> outcasts;
+
+	for(const auto & slot : army->Slots())
+	{
+		if(std::ranges::none_of(kept, [&slot](const SlotInfo & info) { return info.creature == slot.second->getCreature(); }))
+			outcasts.push_back(slot.first);
+	}
+
+	return outcasts;
+}
+
+std::vector<SlotID> ArmyManager::getSlotsForSkeletons(const CCreatureSet * heroArmy, const CCreatureSet * source) const
+{
+	std::map<FactionID, uint64_t> factionPower;
+	for(const auto & slot : heroArmy->Slots())
+		factionPower[slot.second->getCreature()->getFactionID()] += slot.second->estimateCombatValue();
+
+	const auto necropolis = CreatureID(CreatureID::SKELETON).toCreature()->getFactionID();
+	std::vector<SlotID> slots;
+
+	if(factionPower.empty() || vstd::maxElementByFun(factionPower, [](const auto & pair) { return pair.second; })->first != necropolis)
+		return slots;
+
+	for(const auto & slot : source->Slots())
+	{
+		if(slot.second->hasBonusOfType(BonusType::UNDEAD))
+			continue;
+
+		const auto target = slot.second->getBonusesOfType(BonusType::SKELETON_TRANSFORMER_TARGET);
+		const auto result = target->empty() ? CreatureID(CreatureID::SKELETON) : target->front()->subtype.as<CreatureID>();
+
+		// the units turn one for one, so only the cheap ones are not mostly thrown away
+		if(2 * result.toCreature()->getAIValue() >= slot.second->getCreature()->getAIValue())
+			slots.push_back(slot.first);
+	}
+
+	return slots;
+}
+
+std::vector<SlotInfo> ArmyManager::pickByMorale(const IBonusBearer * armyCarrier, const std::vector<SlotInfo> & sortedSlots) const
+{
+	// undead are a group apart from their faction: any of them costs morale, e.g. mummies among other neutrals
+	std::vector<std::pair<FactionID, bool>> groups;
+	std::vector<size_t> groupOfSlot;
+
+	for(const auto & slot : sortedSlots)
+	{
+		const std::pair<FactionID, bool> group(slot.creature->getFactionID(), slot.creature->hasBonusOfType(BonusType::UNDEAD));
+		const auto found = std::ranges::find(groups, group);
+		groupOfSlot.push_back(found - groups.begin());
+
+		if(found == groups.end())
+			groups.push_back(group);
+	}
+
 	std::vector<SlotInfo> resultingArmy;
 	uint64_t armyValue = 0;
 	TemporaryArmy newArmyInstance;
@@ -211,24 +291,50 @@ std::vector<SlotInfo> ArmyManager::getBestArmy(const IBonusBearer * armyCarrier,
 	const auto & badMoraleChance = cpsic->getSettings().getVector(EGameSettings::COMBAT_BAD_MORALE_CHANCE);
 	const auto & highMoraleChance = cpsic->getSettings().getVector(EGameSettings::COMBAT_GOOD_MORALE_CHANCE);
 	int moraleDiceSize = cpsic->getSettings().getInteger(EGameSettings::COMBAT_MORALE_DICE_SIZE);
+	// leadership, artifacts and the like; army penalties and bonuses of creatures come from the units picked below
+	const auto carrierBonuses = armyCarrier->getBonuses(Selector::type()(BonusType::MORALE)
+		.Or(Selector::type()(BonusType::MAX_MORALE))
+		.Or(Selector::type()(BonusType::NO_MORALE))
+		.Or(Selector::type()(BonusType::ALIGNMENT_MIX))
+		.Or(Selector::type()(BonusType::NONEVIL_ALIGNMENT_MIX))
+		.And(Selector::sourceTypeSel(BonusSource::ARMY).Not())
+		.And(Selector::sourceTypeSel(BonusSource::CREATURE_ABILITY).Not())
+		.And(Selector::sourceTypeSel(BonusSource::STACK_EXPERIENCE).Not()));
 
-	while(allowedFactions.size() < alignmentMap.size())
+	for(const auto & bonus : *carrierBonuses)
 	{
-		auto strongestAlignment = vstd::maxElementByFun(alignmentMap, [&](std::pair<FactionID, uint64_t> pair) -> uint64_t
-		{
-			return vstd::contains(allowedFactions, pair.first) ? 0 : pair.second;
-		});
+		auto copy = std::make_shared<Bonus>(*bonus);
+		copy->propagator = nullptr;
+		copy->updater = nullptr;
+		copy->propagationUpdater = nullptr;
+		newArmyInstance.addNewBonus(copy);
+	}
 
-		allowedFactions.insert(strongestAlignment->first);
+	const double maxMultiplier = highMoraleChance.empty() ? 1.0 : 1.0 + static_cast<double>(highMoraleChance.back()) / moraleDiceSize;
+
+	// every set of groups, all of them first: two may pay off only together, and one may stop paying off next to another
+	for(uint32_t set = (1u << groups.size()) - 1; set > 0; --set)
+	{
+		uint64_t power = 0;
+
+		for(size_t i = 0; i < sortedSlots.size(); ++i)
+		{
+			if(set & (1u << groupOfSlot[i]))
+				power += sortedSlots[i].power;
+		}
+
+		if(power * maxMultiplier <= armyValue)
+			continue;
 
 		std::vector<SlotInfo> newArmy;
 		uint64_t newValue = 0;
 		newArmyInstance.clearSlots();
 
-		for(auto & slot : sortedSlots)
+		for(size_t i = 0; i < sortedSlots.size(); ++i)
 		{
-			if(vstd::contains(allowedFactions, slot.creature->getFactionID()))
+			if(set & (1u << groupOfSlot[i]))
 			{
+				const auto & slot = sortedSlots[i];
 				auto slotID = newArmyInstance.getSlotFor(slot.creature->getId());
 
 				if(slotID.validSlot())
@@ -243,7 +349,7 @@ std::vector<SlotInfo> ArmyManager::getBestArmy(const IBonusBearer * armyCarrier,
 
 		for(auto & slot : newArmyInstance.Slots())
 		{
-			auto morale = slot.second->moraleVal();
+			const auto morale = slot.second->moraleVal();
 			auto multiplier = 1.0f;
 
 			if(morale < 0 && !badMoraleChance.empty())
@@ -260,36 +366,10 @@ std::vector<SlotInfo> ArmyManager::getBestArmy(const IBonusBearer * armyCarrier,
 			newValue += multiplier * slot.second->estimateCombatValue();
 		}
 
-		if(armyValue >= newValue)
+		if(newValue > armyValue)
 		{
-			break;
-		}
-
-		resultingArmy = newArmy;
-		armyValue = newValue;
-	}
-
-	// not a count of allowed factions: the loop above may stop after allowing a faction it then left out
-	if(resultingArmy.size() <= GameConstants::ARMY_SIZE
-		&& source->needsLastStack()
-		&& takesWholeSource(source, resultingArmy))
-	{
-		auto weakest = getBestUnitForScout(resultingArmy, armyTerrain);
-		if(weakest->count == 1)
-		{
-			// the only wanted unit must stay in source, so target keeps what it has
-			if(resultingArmy.size() == 1)
-			{
-				newArmyInstance.clearSlots();
-				return getSortedSlots(target, &newArmyInstance);
-			}
-
-			resultingArmy.erase(weakest);
-		}
-		else
-		{
-			weakest->power -= weakest->power / weakest->count;
-			weakest->count--;
+			resultingArmy = newArmy;
+			armyValue = newValue;
 		}
 	}
 

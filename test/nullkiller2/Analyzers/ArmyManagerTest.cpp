@@ -56,3 +56,112 @@ TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, targetKeepsOwnArmyWhenOnlyWantedUni
 	ASSERT_EQ(army.size(), 1) << "an empty army makes the AI move away the last unit of the target";
 	EXPECT_EQ(army.front().creature->getId(), CreatureID::SKELETON);
 }
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, unitsThatLowerMoraleAreOutcastsUnlessTheHeroLeads)
+{
+	const PlayerColor player(0);
+	const std::vector<std::pair<CreatureID, uint16_t>> army = {{CreatureID(CreatureID::decode("griffin")), 200}, {CreatureID::PEASANT, 5}};
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison(army)
+		.heroSecondarySkills({})
+		.hero({7, 5, 0}, HeroTypeID(1), player)
+		.heroGarrison(army)
+		.heroSecondarySkills({{SecondarySkill::LEADERSHIP, 3}});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(player);
+	const auto * plain = findHeroAt({5, 5, 0});
+	const auto * leader = findHeroAt({7, 5, 0});
+	const auto & armyManager = gateway->nullkiller->armyManager;
+
+	// peasants take the +1 of an army of one faction from the griffins
+	EXPECT_EQ(armyManager->getMoraleOutcasts(plain, plain), std::vector<SlotID>{SlotID(1)});
+	// the morale of an expert leader is at its limit with or without them
+	EXPECT_TRUE(armyManager->getMoraleOutcasts(leader, leader).empty());
+}
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, unitsThatCostNoMoraleAreNotOutcasts)
+{
+	const PlayerColor player(0);
+	const std::vector<std::pair<CreatureID, uint16_t>> withAngels = {{CreatureID(CreatureID::decode("angel")), 20}, {CreatureID(CreatureID::decode("centaur")), 20}};
+	const std::vector<std::pair<CreatureID, uint16_t>> mixed = {{CreatureID(CreatureID::decode("griffin")), 200}, {CreatureID(CreatureID::decode("centaur")), 20}};
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison(withAngels)
+		.heroSecondarySkills({{SecondarySkill::LEADERSHIP, 2}})
+		.hero({7, 5, 0}, HeroTypeID(1), player)
+		.heroGarrison(mixed);
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(player);
+	const auto * angels = findHeroAt({5, 5, 0});
+	auto * alliance = findHeroAt({7, 5, 0});
+	const auto & armyManager = gateway->nullkiller->armyManager;
+
+	// the morale of the angels keeps this army at the limit, with or without the centaurs
+	EXPECT_TRUE(armyManager->getMoraleOutcasts(angels, angels).empty());
+
+	NewArtifact artifact;
+	artifact.artHolder = alliance->id;
+	artifact.artId = ArtifactID(ArtifactID::decode("angelicAlliance"));
+	artifact.pos = ArtifactPosition::RIGHT_HAND;
+	gameState()->apply(artifact);
+
+	// Angelic Alliance mixes good and neutral units at no cost
+	EXPECT_TRUE(armyManager->getMoraleOutcasts(alliance, alliance).empty());
+}
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, unitsAreOutcastsOnlyIfTheBestMixIsWithoutThem)
+{
+	const PlayerColor player(0);
+	const CreatureID griffin(CreatureID::decode("griffin"));
+	const CreatureID centaur(CreatureID::decode("centaur"));
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison({{griffin, 1000}, {CreatureID::SKELETON, 400}, {centaur, 240}})
+		.hero({7, 5, 0}, HeroTypeID(1), player)
+		.heroGarrison({{griffin, 1000}, {CreatureID::SKELETON, 500}, {centaur, 250}});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(player);
+	const auto * first = findHeroAt({5, 5, 0});
+	const auto * second = findHeroAt({7, 5, 0});
+	const auto & armyManager = gateway->nullkiller->armyManager;
+
+	// the skeletons are stronger than the centaurs; alone with the griffins they pay off in the second army,
+	// but the centaurs pay off more, and next to them the skeletons do not
+	EXPECT_EQ(armyManager->getMoraleOutcasts(first, first), std::vector<SlotID>{SlotID(1)});
+	EXPECT_EQ(armyManager->getMoraleOutcasts(second, second), std::vector<SlotID>{SlotID(1)});
+}
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, onlyCheapUnitsOfANecropolisArmyBecomeSkeletons)
+{
+	const PlayerColor player(0);
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison({{CreatureID::SKELETON, 200}, {CreatureID::PEASANT, 50}, {CreatureID(CreatureID::decode("archangel")), 1}})
+		.hero({7, 5, 0}, HeroTypeID(1), player)
+		.heroGarrison({{CreatureID(CreatureID::decode("griffin")), 200}, {CreatureID::PEASANT, 50}});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(player);
+	const auto * necromancer = findHeroAt({5, 5, 0});
+	const auto * knight = findHeroAt({7, 5, 0});
+	const auto & armyManager = gateway->nullkiller->armyManager;
+
+	EXPECT_EQ(armyManager->getSlotsForSkeletons(necromancer, necromancer), std::vector<SlotID>{SlotID(1)});
+	EXPECT_TRUE(armyManager->getSlotsForSkeletons(knight, knight).empty());
+}
