@@ -112,7 +112,7 @@ Goals::TGoalVec GatherArmyBehavior::deliverArmyToHero(const Nullkiller * aiNk, c
 		const float additionalArmyRatio = static_cast<float>(additionalArmyStrength) / receiverHero->estimateCombatValue();
 
 		// avoid transferring very small amount of army, unless better artifacts come with it
-		const bool armyTooSmall = (additionalArmyRatio < 0.1f && additionalArmyStrength < 20000) || additionalArmyStrength < 500;
+		const bool armyTooSmall = (additionalArmyRatio < 0.02f && additionalArmyStrength < 4000) || additionalArmyStrength < 500;
 
 		if(armyTooSmall && heroExchange.getArtifactUpgradeValue() < MIN_ARTIFACT_DELIVERY_VALUE)
 		{

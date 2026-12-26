@@ -133,6 +133,38 @@ TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, upgradesPikemenThatAreASmallPar
 	EXPECT_EQ(hero->getStackPtr(SlotID(0))->getCreatureID(), halberdier);
 }
 
+TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, deliversASmallArmyToAStrongHero)
+{
+	startWithMap(makeSharedUpgradeDestinationMap());
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto heroes = gateway->cc->getHeroesInfo();
+	ASSERT_EQ(heroes.size(), 2);
+	auto * strong = gameState()->getHero(heroes.at(0)->id);
+	auto * carrier = gameState()->getHero(heroes.at(1)->id);
+	strong->clearSlots();
+	ASSERT_TRUE(strong->setCreature(SlotID(0), CreatureID(CreatureID::decode("angel")), 20));
+	carrier->clearSlots();
+	// under a tenth of the strength of the angels
+	ASSERT_TRUE(carrier->setCreature(SlotID(0), CreatureID(CreatureID::decode("pikeman")), 100));
+	strong->setMovementPoints(2500);
+	carrier->setMovementPoints(2500);
+
+	preparePlanning(*gateway);
+
+	const auto goals = NK2AI::Goals::GatherArmyBehavior().decompose(gateway->nullkiller.get());
+	const bool delivers = std::ranges::any_of(goals, [&](const auto & goal)
+	{
+		const auto parts = goal->decompose(gateway->nullkiller.get());
+		return std::ranges::any_of(parts, [&](const auto & part)
+		{
+			return part->goalType == NK2AI::Goals::HERO_EXCHANGE && part->hero == strong;
+		});
+	});
+
+	EXPECT_TRUE(delivers);
+}
+
 TEST_F(Nullkiller2_Behaviors_GatherArmyBehavior, reservesTownAcrossCompetingUpgradeRoutes)
 {
 	startWithMap(makeSharedUpgradeDestinationMap());
