@@ -32,10 +32,8 @@ int32_t ObstacleCasterProxy::getEffectLevel(const Spell * spell) const
 
 int64_t ObstacleCasterProxy::getSpellBonus(const Spell * spell, int64_t base, const battle::Unit * affectedStack) const
 {
-	if(actualCaster)
-		return std::max<int64_t>(actualCaster->getSpellBonus(spell, base, affectedStack), obs.minimalDamage);
-
-	return std::max<int64_t>(base, obs.minimalDamage);
+	const int64_t damage = actualCaster ? actualCaster->getSpellBonus(spell, base, affectedStack) : base;
+	return std::max<int64_t>(damage, obs.minimalDamage) * obs.damagePercent / 100;
 }
 
 int32_t ObstacleCasterProxy::getEffectPower(const Spell * spell) const

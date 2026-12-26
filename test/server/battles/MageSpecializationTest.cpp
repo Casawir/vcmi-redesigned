@@ -91,6 +91,82 @@ TEST_F(MageSpecializationTest, echoHitsAgainForHalf)
 	EXPECT_EQ(gameState()->getBattle(BattleID(0))->getSide(BattleSide::ATTACKER).castSpellsCount, 1);
 }
 
+TEST_F(MageSpecializationTest, secondDamageSpellOfARoundDoesHalf)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	attackerSideHero->mana = 100;
+
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain / 2);
+	endRound();
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain);
+}
+
+TEST_F(MageSpecializationTest, spellWithoutDamageDoesNotHalveTheNextOne)
+{
+	startMageBattle();
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+	endRound();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	attackerSideHero->mana = 100;
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::CURSE, enemy));
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain);
+}
+
+TEST_F(MageSpecializationTest, echoOfASecondDamageSpellIsHalfOfItsHalf)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	attackerSideHero->mana = 100;
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+	EXPECT_EQ(damageOf(SpellID::MAGIC_ARROW, enemy), plain / 2 + plain / 2 / 2);
+}
+
+TEST_F(MageSpecializationTest, reflectedSecondDamageSpellDoesHalfToo)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	attackerSideHero->mana = 100;
+	// the mirror picks any unit of the caster, so only the large stack is left to be picked
+	for(const auto & stack : battle()->stacks)
+		if(stack->unitSide() == BattleSide::ATTACKER && stack.get() != ally)
+			injure(stack.get(), stack->getAvailableHealth());
+	const auto plain = damageOf(SpellID::MAGIC_ARROW, enemy);
+	endRound();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+	enemy->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MAGIC_MIRROR, BonusSource::OTHER, 100, BonusSourceID()));
+	const auto before = ally->getAvailableHealth();
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+
+	EXPECT_EQ(before - ally->getAvailableHealth(), plain / 2);
+}
+
+TEST_F(MageSpecializationTest, wallOfASecondDamageSpellBurnsForHalf)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	teachSpell(attackerSideHero, SpellID(SpellID::FIRE_WALL));
+	attackerSideHero->mana = 200;
+	const auto burnAt = [this](const BattleHex & hex)
+	{
+		EXPECT_TRUE(castAsHero(attackerSideHero, SpellID::FIRE_WALL, battle::Target{battle::Destination(hex)}));
+		const auto before = enemy->getAvailableHealth();
+		EXPECT_TRUE(move(enemy, hex));
+		return before - enemy->getAvailableHealth();
+	};
+	const auto plain = burnAt(BattleHex(11, 5));
+	ASSERT_GT(plain, 0);
+	endRound();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+	EXPECT_EQ(burnAt(BattleHex(10, 5)), plain / 2);
+}
+
 TEST_F(MageSpecializationTest, noEchoWithoutASurvivingVictim)
 {
 	startMageBattle();

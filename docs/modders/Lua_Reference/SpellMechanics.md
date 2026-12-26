@@ -58,6 +58,12 @@ Returns the effective spell power applied to the magnitude calculation.
 
 - returns `integer`
 
+### getRoundDamagePercent
+
+Returns the percent of its damage the spell does in this round; obstacles the spell places have to keep it.
+
+- returns `integer`
+
 ### getEffectDuration
 
 Returns the effect duration in turns.

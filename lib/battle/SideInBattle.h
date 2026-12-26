@@ -39,6 +39,7 @@ struct DLL_LINKAGE MageState
 	bool counterspellReady = false; ///< the next spell of the enemy hero is stopped
 	bool counterspellUsed = false;
 	SpellID imbuedSpell; ///< spell that the arrows of the shooters carry
+	bool damageCastThisRound = false; ///< the next damage spell of the hero this round does half
 	std::map<SpellID, int32_t> orderUses; ///< times each order with a limit was given
 
 	template <typename Handler> void serialize(Handler & h)
@@ -50,6 +51,8 @@ struct DLL_LINKAGE MageState
 		h & imbuedSpell;
 		if(h.hasFeature(Handler::Version::ORDER_USE_LIMIT))
 			h & orderUses;
+		if(h.hasFeature(Handler::Version::ROUND_DAMAGE_SPELL))
+			h & damageCastThisRound;
 	}
 };
 

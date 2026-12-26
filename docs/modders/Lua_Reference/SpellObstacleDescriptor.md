@@ -50,6 +50,12 @@ Floor for the damage the obstacle inflicts on trigger.
 
 - type: `integer`
 
+### damagePercent
+
+Percent of its damage the obstacle does on trigger.
+
+- type: `integer`
+
 ### hidden
 
 If true, the obstacle is invisible to the opposing side until triggered.

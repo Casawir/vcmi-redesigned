@@ -67,6 +67,8 @@ void MechanicsProxy::registerMethods(MethodRegistrar & R)
 		"Returns the effective mastery level used for the spell's range.");
 	R.method<&Mechanics::getEffectPower>("getEffectPower", {},
 		"Returns the effective spell power applied to the magnitude calculation.");
+	R.method<&Mechanics::getRoundDamagePercent>("getRoundDamagePercent", {},
+		"Returns the percent of its damage the spell does in this round; obstacles the spell places have to keep it.");
 	R.method<&Mechanics::getEffectDuration>("getEffectDuration", {},
 		"Returns the effect duration in turns.");
 	R.method<&Mechanics::getEffectValue>("getEffectValue", {},

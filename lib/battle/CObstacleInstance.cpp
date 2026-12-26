@@ -186,6 +186,7 @@ void SpellCreatedObstacle::serializeJson(JsonSerializeFormat & handler)
 	handler.serializeInt("spellLevel", spellLevel);
 	handler.serializeInt("casterSide", casterSide);
 	handler.serializeInt("minimalDamage", minimalDamage);
+	handler.serializeInt("damagePercent", damagePercent, 100);
 	handler.serializeInt("type", obstacleType);
 
 	handler.serializeBool("hidden", hidden);

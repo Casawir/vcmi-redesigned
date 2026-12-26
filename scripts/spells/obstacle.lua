@@ -146,6 +146,7 @@ local function buildDescriptor(self, mechanics, side, hex, customSize)
 		spell            = spell,
 		casterSpellPower = mechanics:getEffectPower(),
 		spellLevel       = mechanics:getEffectLevel(),
+		damagePercent    = mechanics:getRoundDamagePercent(),
 		casterSide       = side,
 		turnsRemaining   = self.turnsRemaining or -1,
 		hidden           = self.hidden or false,

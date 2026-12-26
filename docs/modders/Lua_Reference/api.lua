@@ -1894,6 +1894,10 @@ function SpellMechanics:getRangeLevel() end
 ---@return integer
 function SpellMechanics:getEffectPower() end
 
+---Returns the percent of its damage the spell does in this round; obstacles the spell places have to keep it.
+---@return integer
+function SpellMechanics:getRoundDamagePercent() end
+
 ---Returns the effect duration in turns.
 ---@return integer
 function SpellMechanics:getEffectDuration() end
@@ -1978,6 +1982,7 @@ function SpellMechanics:getPluralFormTextID(baseTextID, count) end
 ---@field spellLevel integer # Spell skill level (0–3) the obstacle was cast at.
 ---@field casterSide BattleSide # Which battle side cast it; relevant for native-visibility and friendly-fire rules.
 ---@field minimalDamage integer # Floor for the damage the obstacle inflicts on trigger.
+---@field damagePercent integer # Percent of its damage the obstacle does on trigger.
 ---@field hidden boolean # If true, the obstacle is invisible to the opposing side until triggered.
 ---@field passable boolean # If true, units may step onto the obstacle's hexes (e.g. trap obstacles).
 ---@field trap boolean # If true, behaves as a trap: triggers on enter rather than blocking movement.

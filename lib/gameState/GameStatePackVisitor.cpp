@@ -1607,7 +1607,11 @@ void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 			if(pack.countered)
 				gs.getBattle(pack.battleID)->getSide(CBattleInfoEssentials::otherSide(pack.side)).mage.counterspellReady = false;
 			else
+			{
 				side.usedSpellsHistory.push_back(pack.spellID);
+				if(spell->isDamage() && spell->isMagical())
+					side.mage.damageCastThisRound = true;
+			}
 		}
 	}
 }

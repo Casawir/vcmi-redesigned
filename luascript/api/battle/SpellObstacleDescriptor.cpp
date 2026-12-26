@@ -28,6 +28,7 @@ SpellCreatedObstacle SpellObstacleDescriptor::toObstacle() const
 	obstacle.spellLevel       = spellLevel;
 	obstacle.casterSide       = casterSide;
 	obstacle.minimalDamage    = minimalDamage;
+	obstacle.damagePercent    = damagePercent;
 
 	obstacle.hidden          = hidden;
 	obstacle.passable        = passable;

@@ -153,8 +153,13 @@ BattleSpellMechanics::BattleSpellMechanics(const IBattleCast * event,
 {
 	imbuedSpell = event->getImbuedSpell();
 	if(const auto * hero = damageSpellHero())
-		if(const int focus = hero->valOfBonuses(BonusType::SPELL_FOCUS_DAMAGE); focus && battle()->battleGetMageState(casterSide).focused)
-			focusDamage = focus;
+	{
+		const MageState mage = battle()->battleGetMageState(casterSide);
+		if(mage.focused)
+			focusDamage = hero->valOfBonuses(BonusType::SPELL_FOCUS_DAMAGE);
+		if(mage.damageCastThisRound)
+			roundPercent = 50;
+	}
 }
 
 void BattleSpellMechanics::forEachEffect(const std::function<bool (const spells::effects::Effect &)> & fn) const
@@ -185,8 +190,9 @@ int64_t BattleSpellMechanics::adjustEffectValue(const battle::Unit * target) con
 {
 	int64_t result = BaseMechanics::adjustEffectValue(target);
 	const auto * hero = damageSpellHero();
+	// a reflected spell is no longer the hero's cast, but it still does the share of its round
 	if(!hero)
-		return result;
+		return result * roundPercent / 100;
 
 	int bonus = focusDamage;
 
@@ -203,13 +209,18 @@ int64_t BattleSpellMechanics::adjustEffectValue(const battle::Unit * target) con
 			bonus += change;
 	}
 
-	result = result * (100 + bonus) / 100 * damagePercent / 100;
+	result = result * (100 + bonus) / 100 * roundPercent / 100 * damagePercent / 100;
 
 	// CSpell::adjustRawDamage has applied this cap before the bonuses above, so it is applied again
 	if(const int cap = target ? target->valOfBonuses(BonusType::DAMAGE_RECEIVED_CAP) : 0; cap > 0)
 		result = std::min<int64_t>(result, static_cast<int64_t>(target->getMaxHealth()) * cap / 100);
 
 	return result;
+}
+
+int32_t BattleSpellMechanics::getRoundDamagePercent() const
+{
+	return roundPercent;
 }
 
 void BattleSpellMechanics::echoSpell(ServerCallback * server, const BattleSpellCast & cast)

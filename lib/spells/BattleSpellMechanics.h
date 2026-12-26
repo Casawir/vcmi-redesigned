@@ -70,6 +70,7 @@ public:
 
 	/// adds what the specializations of the casting hero give a damage spell
 	int64_t adjustEffectValue(const battle::Unit * target) const override;
+	int32_t getRoundDamagePercent() const override;
 
 	bool counteringSelector(const Bonus * bonus) const;
 
@@ -82,6 +83,7 @@ private:
 	effects::Effects::EffectsToApply effectsToApply;
 	int32_t damagePercent = 100; ///< below 100 while a spell echoes
 	int32_t focusDamage = 0; ///< read before the cast, which takes the focus away ahead of its effects
+	int32_t roundPercent = 100; ///< 50 for a second damage spell of a round, read before the cast marks the round
 	SpellID imbuedSpell; ///< spell that the cast order puts on the arrows
 
 	/// the casting hero, if this is a spell of theirs that deals magical damage; nullptr otherwise
