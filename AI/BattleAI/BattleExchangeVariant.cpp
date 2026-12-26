@@ -243,7 +243,13 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 {
 	EvaluationResult result(targets.bestAction());
 
-	if(!activeStack->waited() && !activeStack->acquireState()->hadMorale)
+	// a unit that waits takes the volleys of enemy shooters before it fires
+	const bool shootsUnderFire = hb->battleCanShoot(activeStack) && std::ranges::any_of(hb->battleAliveUnits(), [&](const battle::Unit * unit)
+		{
+			return hb->battleMatchOwner(activeStack, unit) && unit->canMove() && hb->battleCanShoot(unit);
+		});
+
+	if(!activeStack->waited() && !activeStack->acquireState()->hadMorale && !shootsUnderFire)
 	{
 #if BATTLE_TRACE_LEVEL>=1
 		logAi->trace("Evaluating waited attack for %s", activeStack->getDescription());
@@ -284,6 +290,7 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 	if(result.bestAttack.attack.shooting
 		&& !result.bestAttack.defenderDead
 		&& !activeStack->waited()
+		&& !shootsUnderFire
 		&& hb->battleHasShootingPenalty(activeStack, result.bestAttack.dest))
 	{
 		if(!canBeHitThisTurn(result.bestAttack))

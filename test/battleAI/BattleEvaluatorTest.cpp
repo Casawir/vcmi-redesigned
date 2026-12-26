@@ -459,6 +459,52 @@ TEST_F(BattleEvaluatorNeutralsTest, StopsShortOfNeutralsThatHaveToWalk)
 	expectOutOfEnemyReach(target);
 }
 
+TEST_F(BattleEvaluatorNeutralsTest, ShooterDoesNotWaitWhileEnemyShootersFire)
+{
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	auto * lichs = addStack(BattleSide::ATTACKER, creatureByName("core:lich"), BattleHex(2, 5), 3);
+	addStack(BattleSide::ATTACKER, creatureByName("core:marksman"), BattleHex(2, 1), 14);
+	addStack(BattleSide::ATTACKER, creatureByName("core:orc"), BattleHex(2, 3), 13);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 7), 21);
+	addStack(BattleSide::DEFENDER, creatureByName("core:marksman"), BattleHex(14, 1), 12);
+	addStack(BattleSide::DEFENDER, creatureByName("core:mage"), BattleHex(14, 3), 4);
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:grandElf"), BattleHex(14, 5), 6);
+	addStack(BattleSide::DEFENDER, creatureByName("core:orc"), BattleHex(14, 7), 11);
+	beginCombat();
+	ASSERT_EQ(battle()->activeStack, elves->unitId());
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(elves, lichs)));
+	battle()->activeStack = lichs->unitId();
+
+	callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, lichs,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(lichs).actionType, BattleActionID::RANGED_ATTACK);
+}
+
+TEST_F(BattleEvaluatorNeutralsTest, ShooterWaitsForWalkersWhileTheEnemyShooterIsBlinded)
+{
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	auto * archers = addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 5), 20);
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:grandElf"), BattleHex(14, 1), 6);
+	// out of the distance penalty after one walk
+	addStack(BattleSide::DEFENDER, creatureByName("core:walkingDead"), BattleHex(14, 5), 20);
+	elves->addNewBonus(std::make_shared<Bonus>(BonusDuration::UNTIL_BEING_ATTACKED, BonusType::NOT_ACTIVE, BonusSource::OTHER, 0, BonusSourceID()));
+	battle()->activeStack = archers->unitId();
+
+	callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, archers,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(archers).actionType, BattleActionID::WAIT);
+}
+
 TEST_F(BattleEvaluatorNeutralsTest, WaitedUnitApproachesNeutralsOnlyUpToTheirReach)
 {
 	auto evaluator = makeEvaluator("core:minotaur", PlayerColor::NEUTRAL);
