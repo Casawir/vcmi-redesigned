@@ -125,6 +125,35 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithoutSpellsDoesNotValueMan
 	EXPECT_FLOAT_EQ(evaluator.getManaRecoveryArmyReward(hero), 0.0f);
 }
 
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, pickupIsNoEscapeForAHeroInNoDanger)
+{
+	auto builder = makeSpellCasterMap({});
+	builder.resource({8, 5, 0}, GameResID::GOLD, 1000);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	hero->setMovementPoints(2000);
+
+	const auto priority = [&](int tier)
+	{
+		preparePlanning(*gateway);
+		gateway->nullkiller->dangerHitMap->updateHitMap();
+		gateway->nullkiller->objectClusterizer->clusterize();
+
+		float best = 0;
+		for(const auto & goal : NK2AI::Goals::CaptureObjectsBehavior().decompose(gateway->nullkiller.get()))
+			best = std::max(best, gateway->nullkiller->priorityEvaluator->evaluate(goal, tier));
+		return best;
+	};
+
+	// the ESCAPE tier is tried first and does not check for enemy heroes near the target
+	EXPECT_FLOAT_EQ(priority(NK2AI::PriorityEvaluator::ESCAPE), 0.0f);
+	EXPECT_GT(priority(NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER), 0.0f);
+}
+
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArmyShare)
 {
 	startWithMap(makePlannedArmyEvaluationMap());

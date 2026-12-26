@@ -1685,11 +1685,18 @@ float PriorityEvaluator::evaluate(
 
 				if(priorityTier == EXPLORE_AND_GATHER && evaluationContext.enemyHeroDangerRatio > maxEnemyDangerRatio)
 					return 0;
-				// tasks without a destination tile, such as staying in a town, do not move the hero away from the threat
-				if(priorityTier == ESCAPE && task->hero && task->tile.isValid())
+				// ESCAPE is tried before EXPLORE_AND_GATHER and scores the same targets, so it takes only a hero who has to run.
+				// With any other task here the danger check above never applies.
+				if(priorityTier == ESCAPE)
 				{
+					if(!task->hero)
+						return 0;
 					const auto currentTileThreat = aiNk->dangerHitMap->getTileThreat(task->hero->visitablePos());
-					if(currentTileThreat.fastestDanger.turn < 1 && currentTileThreat.fastestDanger.danger > task->hero->estimateHeroCombatValue())
+					if(currentTileThreat.fastestDanger.turn >= 1 || currentTileThreat.fastestDanger.danger <= task->hero->estimateHeroCombatValue())
+						return 0;
+
+					// tasks without a destination tile, such as staying in a town, do not move the hero away from the threat
+					if(task->tile.isValid())
 					{
 						// Encourage routes which go away of the threat
 						const auto currentTileThreatVal = currentTileThreat.fastestDanger.threat;
