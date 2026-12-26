@@ -183,6 +183,32 @@ public:
 	}
 };
 
+// leadership, artifacts and the like; army penalties and bonuses of creatures come from the units in the army
+static void addCarriedMorale(CArmedInstance & army, const IBonusBearer & carrier)
+{
+	const auto carriedBonuses = carrier.getBonuses(Selector::type()(BonusType::MORALE)
+		.Or(Selector::type()(BonusType::MAX_MORALE))
+		.Or(Selector::type()(BonusType::NO_MORALE))
+		.Or(Selector::type()(BonusType::ALIGNMENT_MIX))
+		.Or(Selector::type()(BonusType::NONEVIL_ALIGNMENT_MIX))
+		.And(Selector::sourceTypeSel(BonusSource::ARMY).Not())
+		.And(Selector::sourceTypeSel(BonusSource::CREATURE_ABILITY).Not())
+		.And(Selector::sourceTypeSel(BonusSource::STACK_EXPERIENCE).Not()));
+
+	for(const auto & bonus : *carriedBonuses)
+	{
+		// the army stays together after a temporary bonus, e.g. of a Warrior's Tomb, ends
+		if(!Bonus::Permanent(bonus.get()))
+			continue;
+
+		auto copy = std::make_shared<Bonus>(*bonus);
+		copy->propagator = nullptr;
+		copy->updater = nullptr;
+		copy->propagationUpdater = nullptr;
+		army.addNewBonus(copy);
+	}
+}
+
 bool ArmyManager::takesWholeSource(const CCreatureSet * source, const std::vector<SlotInfo> & army)
 {
 	return std::ranges::all_of(source->Slots(), [&army](const auto & slot)
@@ -240,6 +266,18 @@ std::vector<SlotID> ArmyManager::getMoraleOutcasts(const IBonusBearer * armyCarr
 	return outcasts;
 }
 
+bool ArmyManager::hasLowMorale(const IBonusBearer * armyCarrier, const CCreatureSet * army) const
+{
+	TemporaryArmy copy;
+	addCarriedMorale(copy, *armyCarrier);
+
+	for(const auto & slot : army->Slots())
+		copy.setCreature(slot.first, slot.second->getCreatureID(), slot.second->getCount());
+
+	copy.updateMoraleBonusFromArmy();
+	return std::ranges::any_of(copy.Slots(), [](const auto & slot) { return slot.second->moraleVal() < 0; });
+}
+
 std::vector<SlotID> ArmyManager::getSlotsForSkeletons(const CCreatureSet * heroArmy, const CCreatureSet * source) const
 {
 	std::map<FactionID, uint64_t> factionPower;
@@ -291,28 +329,7 @@ std::vector<SlotInfo> ArmyManager::pickByMorale(const IBonusBearer * armyCarrier
 	const auto & badMoraleChance = cpsic->getSettings().getVector(EGameSettings::COMBAT_BAD_MORALE_CHANCE);
 	const auto & highMoraleChance = cpsic->getSettings().getVector(EGameSettings::COMBAT_GOOD_MORALE_CHANCE);
 	int moraleDiceSize = cpsic->getSettings().getInteger(EGameSettings::COMBAT_MORALE_DICE_SIZE);
-	// leadership, artifacts and the like; army penalties and bonuses of creatures come from the units picked below
-	const auto carrierBonuses = armyCarrier->getBonuses(Selector::type()(BonusType::MORALE)
-		.Or(Selector::type()(BonusType::MAX_MORALE))
-		.Or(Selector::type()(BonusType::NO_MORALE))
-		.Or(Selector::type()(BonusType::ALIGNMENT_MIX))
-		.Or(Selector::type()(BonusType::NONEVIL_ALIGNMENT_MIX))
-		.And(Selector::sourceTypeSel(BonusSource::ARMY).Not())
-		.And(Selector::sourceTypeSel(BonusSource::CREATURE_ABILITY).Not())
-		.And(Selector::sourceTypeSel(BonusSource::STACK_EXPERIENCE).Not()));
-
-	for(const auto & bonus : *carrierBonuses)
-	{
-		// the army stays together after a temporary bonus, e.g. of a Warrior's Tomb, ends
-		if(!Bonus::Permanent(bonus.get()))
-			continue;
-
-		auto copy = std::make_shared<Bonus>(*bonus);
-		copy->propagator = nullptr;
-		copy->updater = nullptr;
-		copy->propagationUpdater = nullptr;
-		newArmyInstance.addNewBonus(copy);
-	}
+	addCarriedMorale(newArmyInstance, *armyCarrier);
 
 	const double maxMultiplier = highMoraleChance.empty() ? 1.0 : 1.0 + static_cast<double>(highMoraleChance.back()) / moraleDiceSize;
 

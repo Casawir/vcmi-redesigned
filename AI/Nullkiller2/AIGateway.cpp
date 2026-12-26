@@ -1115,7 +1115,8 @@ void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 	if(t->armedGarrison())
 		pickBestCreatures(visiting, t->getUpperArmy());
 
-	if(!fighter)
+	// units are moved only out of an army with low morale: doing it for a morale bonus left heroes weaker in test games
+	if(!fighter || !nullkiller->armyManager->hasLowMorale(visiting, visiting))
 		return;
 
 	// e.g. monsters that joined on the way: they guard the town, or a scout takes them from it
