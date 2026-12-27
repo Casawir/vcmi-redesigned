@@ -313,6 +313,34 @@ TEST_F(BattleEvaluatorOrdersTest, CheapestSpellGoesIntoAnArmedCounterspell)
 	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::MAGIC_ARROW));
 }
 
+TEST_F(BattleEvaluatorOrdersTest, ANeutralHeroFeedsAnArmedCounterspell)
+{
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	teachSpell(attackerSideHero, SpellID::LIGHTNING_BOLT);
+	attackerSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, 20, ChangeValueMode::ABSOLUTE);
+	attackerSideHero->mana = 100;
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 500);
+	beginCombat();
+	battle()->getSide(BattleSide::DEFENDER).mage.counterspellReady = true;
+	// a hero of an unplayable colour fights for the neutral player, which has no player state
+	attackerSideHero->tempOwner = PlayerColor::NEUTRAL;
+	battle()->getSide(BattleSide::ATTACKER).color = PlayerColor::NEUTRAL;
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(PlayerColor::NEUTRAL, &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 1u);
+	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::MAGIC_ARROW));
+}
+
 class BattleEvaluatorResourceBaitTest : public BattleEvaluatorOrdersTest
 {
 public:

@@ -1380,8 +1380,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 		{
 			const ResourceSet total = hero->getSpellResourceCost(bait->spell) + hero->getSpellResourceCost(cast.spell);
 			const int mana = battle->battleGetSpellCost(bait->spell, hero) + battle->battleGetSpellCost(cast.spell, hero);
+			// a neutral hero has no player state, and no spell paid in resources passes canBeCast for it
 			return !cast.spell->isHeroOrder() && worthCasting(cast) && mana <= hero->mana
-				&& env->game()->getPlayerState(playerID)->resources.canAfford(total);
+				&& (!total.nonZero() || env->game()->getPlayerState(playerID)->resources.canAfford(total));
 		};
 		if(bait)
 		{
