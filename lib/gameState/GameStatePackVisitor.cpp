@@ -1583,6 +1583,15 @@ void GameStatePackVisitor::visitStartAction(StartAction & pack)
 
 void GameStatePackVisitor::visitBattleSpellCast(BattleSpellCast & pack)
 {
+	// the pack does not tell a spell of a hero bonus from a spell of a unit, so the bonus is looked up
+	if(!pack.castByHero && pack.side != BattleSide::NONE && gs.getBattle(pack.battleID)->getRound() == 0 && pack.spellID.toSpell()->isDamage())
+	{
+		auto & side = gs.getBattle(pack.battleID)->getSide(pack.side);
+		const auto * hero = side.getHero();
+		if(hero && hero->hasBonusOfType(BonusType::OPENING_BATTLE_SPELL, BonusSubtypeID(pack.spellID)))
+			side.mage.openingDamageSpell = true;
+	}
+
 	if(pack.castByHero && !pack.echo && pack.side != BattleSide::NONE)
 	{
 		auto & side = gs.getBattle(pack.battleID)->getSide(pack.side);

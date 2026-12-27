@@ -42,6 +42,7 @@ struct DLL_LINKAGE MageState
 	SpellID imbuedSpell; ///< spell that the arrows of the shooters carry
 	bool damageCastThisRound = false; ///< the next damage spell of the hero this round does half
 	std::map<SpellID, int32_t> orderUses; ///< times each order with a limit was given
+	bool openingDamageSpell = false; ///< a bonus of the hero cast a damage spell at the start of battle, kept until the first round ends
 
 	template <typename Handler> void serialize(Handler & h)
 	{
@@ -54,6 +55,8 @@ struct DLL_LINKAGE MageState
 			h & orderUses;
 		if(h.hasFeature(Handler::Version::ROUND_DAMAGE_SPELL))
 			h & damageCastThisRound;
+		if(h.hasFeature(Handler::Version::OPENING_DAMAGE_SPELL))
+			h & openingDamageSpell;
 	}
 };
 

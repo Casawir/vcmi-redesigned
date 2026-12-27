@@ -75,6 +75,8 @@ public:
 
 	bool battleCanFlee(const PlayerColor & player) const;
 	bool battleCanSurrender(const PlayerColor & player) const;
+	/// true if the side can not leave yet because its hero cast a spell this round, or a bonus of the hero dealt damage at the start of battle
+	bool battleSpellForbidsRetreat(BattleSide side) const;
 
 	static BattleSide otherSide(BattleSide side);
 	PlayerColor otherPlayer(const PlayerColor & player) const;

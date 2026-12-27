@@ -390,6 +390,7 @@
 	"vcmi.battle.problem.noWallToShoot": "Nie ma fragmentu muru, w który można strzelić.",
 	"vcmi.battle.problem.randomSpellTargetInvalid": "Losowe zaklęcia można rzucać tylko na inne żywe jednostki po własnej stronie.",
 	"vcmi.battle.escapeImpossibleCritical": "{Brak ucieczki}\n\nNie da się uciec przed tą walką — jeżeli zginie twój bohater, cała twoja przygoda legnie w gruzach.",
+	"vcmi.battle.retreatAfterSpell": "{Odwrót niemożliwy}\n\nW tej rundzie twój bohater rzucił już czar, wydał rozkaz albo zranił wrogów umiejętnością, taką jak Elektromancja. Atakujący nie może się wycofać w tej samej rundzie.",
 	"vcmi.battle.roundLimit.defeat": "Bitwa osiągnęła limit rund (%d). Atakujący nie może się wycofać i zostaje pokonany.",
 	"vcmi.battle.roundLimit.retreat": "Bitwa osiągnęła limit rund (%d). Atakujący musi się wycofać.",
 	"vcmi.battle.surrender.marketplaceFailed": "Nawet po odwiedzeniu Targowiska, brakuje ci złota by wykupić bezpieczne odejście.",

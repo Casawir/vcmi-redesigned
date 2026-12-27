@@ -729,6 +729,10 @@ void BattleWindow::bFleef()
 		auto ony = std::bind(&BattleWindow::reallyFlee,this);
 		owner.curInt->showYesNoDialog(LIBRARY->generaltexth->allTexts[28], ony, nullptr); //Are you sure you want to retreat?
 	}
+	else if(owner.getBattle()->battleSpellForbidsRetreat(owner.getBattle()->battleGetMySide()))
+	{
+		owner.curInt->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.battle.retreatAfterSpell"));
+	}
 	else
 	{
 		std::vector<std::shared_ptr<CComponent>> comps;
@@ -971,10 +975,13 @@ void BattleWindow::blockUI(bool on)
 	bool canWait = owner.stacksController->getActiveStack() ? !owner.stacksController->getActiveStack()->waitedThisRound() : false;
 	bool tacticsMode = owner.isInTacticsMode();
 
+	//if a spell forbids retreat, we leave button active, so the message can be displayed after button click
+	bool canClickRetreat = owner.getBattle()->battleCanFlee() || owner.getBattle()->battleSpellForbidsRetreat(owner.getBattle()->battleGetMySide());
+
 	setShortcutBlocked(EShortcut::GLOBAL_OPTIONS, on);
 	setShortcutBlocked(EShortcut::BATTLE_OPEN_ACTIVE_UNIT, on);
 	setShortcutBlocked(EShortcut::BATTLE_OPEN_HOVERED_UNIT, on);
-	setShortcutBlocked(EShortcut::BATTLE_RETREAT, on || !owner.getBattle()->battleCanFlee());
+	setShortcutBlocked(EShortcut::BATTLE_RETREAT, on || !canClickRetreat);
 	setShortcutBlocked(EShortcut::BATTLE_SURRENDER, on || owner.getBattle()->battleGetSurrenderCost() < 0);
 	setShortcutBlocked(EShortcut::BATTLE_CAST_SPELL, on || tacticsMode || !canCastSpells);
 	setShortcutBlocked(EShortcut::BATTLE_WAIT, on || tacticsMode || !canWait);

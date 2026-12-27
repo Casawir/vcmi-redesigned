@@ -709,6 +709,8 @@ void BattleInfo::nextRound()
 			side.mage.focused = true;
 		side.mage.castThisRound = false;
 		side.mage.damageCastThisRound = false;
+		if(!isFirstRound)
+			side.mage.openingDamageSpell = false;
 	}
 	round += 1;
 

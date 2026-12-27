@@ -332,12 +332,21 @@ int CBattleInfoEssentials::battleGetRetreatPermission(BattleSide side, BonusType
 	if(side == BattleSide::DEFENDER && battleGetDefendedTown() != nullptr)
 		result += battleGetDefendedTown()->valOfBonuses(permission);
 
-	//cannot leave after casting spell in X first turns as attacker
-	if(getBattle()->getRound() <= LIBRARY->engineSettings()->getInteger(EGameSettings::COMBAT_NO_SPELL_HIT_AND_RUN_ROUNDS)
-		&& side == BattleSide::ATTACKER && enemyHasHero && getBattle()->getCastSpells(side) >= 1)
+	if(battleSpellForbidsRetreat(side))
 		result -= GameConstants::BATTLE_RETREAT_RESTRICTION;
 
 	return result;
+}
+
+bool CBattleInfoEssentials::battleSpellForbidsRetreat(BattleSide side) const
+{
+	THROW_IF_NOT_BATTLE();
+
+	//cannot leave after casting spell in X first turns as attacker
+	return side == BattleSide::ATTACKER
+		&& getBattle()->getRound() <= LIBRARY->engineSettings()->getInteger(EGameSettings::COMBAT_NO_SPELL_HIT_AND_RUN_ROUNDS)
+		&& battleHasHero(otherSide(side))
+		&& (getBattle()->getCastSpells(side) >= 1 || getBattle()->getMageState(side).openingDamageSpell);
 }
 
 bool CBattleInfoEssentials::battleCanFlee(const PlayerColor & player) const

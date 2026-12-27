@@ -98,13 +98,14 @@ enum class ESerializationVersion : int32_t
 	ROUND_DAMAGE_SPELL, // sides of a battle remember a damage spell of the round, spell obstacles the share of damage they do
 	SPELL_RESOURCE_COST, // sides of a battle store the resources paid for spells
 	ALLIANCE_ANSWERS, // players store the answers to alliance offers that they are yet to be told about
+	OPENING_DAMAGE_SPELL, // sides of a battle remember a damage spell cast by a bonus of the hero at the start of battle
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = ALLIANCE_ANSWERS,
+	CURRENT = OPENING_DAMAGE_SPELL,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

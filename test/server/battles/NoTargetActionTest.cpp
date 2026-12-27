@@ -12,8 +12,10 @@
 #include "BattleTestFixture.h"
 
 #include "../../../lib/CPlayerState.h"
-#include "../../../lib/IGameSettings.h"
+#include "../../../lib/GameLibrary.h"
+#include "../../../lib/GameSettings.h"
 #include "../../../lib/battle/BattleAction.h"
+#include "../../../lib/battle/CPlayerBattleCallback.h"
 #include "../../../lib/battle/actions/BattleActionType.h"
 #include "../../../lib/bonuses/Bonus.h"
 #include "../../../lib/gameState/CGameState.h"
@@ -225,6 +227,131 @@ TEST_F(NoTargetActionTest, retreatIsRefusedWhenFleeingIsForbidden)
 
 	EXPECT_FALSE(act(BattleAction::makeRetreat(BattleSide::ATTACKER)));
 	EXPECT_EQ(gameState()->currentBattles.size(), 1u);
+}
+
+/// The attacker can not leave in the first round after its hero cast a spell, or after a skill of
+/// the hero dealt damage at the start of battle.
+class HitAndRunTest : public NoTargetActionTest
+{
+public:
+	static void forbidHitAndRunFor(int rounds)
+	{
+		// the rule reads the settings of the library, which a map can not override
+		auto & settings = const_cast<GameSettings &>(*LIBRARY->settingsHandler);
+		settings.addOverride(EGameSettings::COMBAT_NO_SPELL_HIT_AND_RUN_ROUNDS, JsonNode(rounds));
+	}
+
+	void SetUp() override
+	{
+		NoTargetActionTest::SetUp();
+		roundsBefore = LIBRARY->engineSettings()->getInteger(EGameSettings::COMBAT_NO_SPELL_HIT_AND_RUN_ROUNDS);
+		forbidHitAndRunFor(1);
+	}
+
+	void TearDown() override
+	{
+		forbidHitAndRunFor(roundsBefore);
+		NoTargetActionTest::TearDown();
+	}
+
+	/// The spell is cast by a skill of the hero, the way Electromancy does it
+	void startWithOpeningSpell(CGHeroInstance * hero, SpellID spell)
+	{
+		startBattle();
+		unit = addStack(BattleSide::ATTACKER, CreatureID(pikeman), BattleHex(leftHex), 100);
+		enemy = addStack(BattleSide::DEFENDER, CreatureID(pikeman), BattleHex(rightHex + 3), 100);
+		const auto skill = BonusSourceID(SecondarySkill(SecondarySkill::SORCERY));
+		hero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::OPENING_BATTLE_SPELL, BonusSource::SECONDARY_SKILL, 1, skill, BonusSubtypeID(spell)));
+	}
+
+	bool botCanFlee(PlayerColor player) const
+	{
+		return CPlayerBattleCallback(battle(), player).battleCanFlee();
+	}
+
+	bool canSurrender(PlayerColor player) const
+	{
+		return battle()->battleGetSurrenderCost(player) >= 0;
+	}
+
+	CStack * unit = nullptr;
+	CStack * enemy = nullptr;
+
+private:
+	int roundsBefore = 0;
+};
+
+TEST_F(HitAndRunTest, openingDamageOfSkillForbidsLeavingInFirstRound)
+{
+	startGame();
+	startWithOpeningSpell(attackerSideHero, SpellID::LIGHTNING_BOLT);
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(0))) << "nothing was hit before the battle began";
+
+	beginCombat();
+	ASSERT_EQ(battle()->getRound(), 1);
+	ASSERT_EQ(server.castsOf(SpellID::LIGHTNING_BOLT).size(), 1u);
+	ASSERT_LT(enemy->getAvailableHealth(), enemy->getTotalHealth());
+
+	EXPECT_FALSE(botCanFlee(PlayerColor(0)));
+	EXPECT_FALSE(canSurrender(PlayerColor(0)));
+	battle()->activeStack = unit->unitId();
+	EXPECT_FALSE(act(BattleAction::makeRetreat(BattleSide::ATTACKER)));
+	EXPECT_FALSE(act(BattleAction::makeSurrender(BattleSide::ATTACKER)));
+	EXPECT_TRUE(server.battleResults.empty());
+
+	endRound();
+	ASSERT_EQ(battle()->getRound(), 2);
+	EXPECT_TRUE(botCanFlee(PlayerColor(0)));
+	EXPECT_TRUE(canSurrender(PlayerColor(0)));
+}
+
+TEST_F(HitAndRunTest, heroSpellForbidsLeavingInFirstRound)
+{
+	startGame();
+	startBattle();
+	enemy = addStack(BattleSide::DEFENDER, CreatureID(pikeman), BattleHex(rightHex + 3), 100);
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	beginCombat();
+	ASSERT_TRUE(battle()->battleCanFlee(PlayerColor(0)));
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, enemy));
+	EXPECT_FALSE(battle()->battleCanFlee(PlayerColor(0)));
+	EXPECT_FALSE(canSurrender(PlayerColor(0)));
+
+	endRound();
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(0)));
+}
+
+TEST_F(HitAndRunTest, openingSpellWithoutDamageLetsAttackerLeave)
+{
+	startGame();
+	startWithOpeningSpell(attackerSideHero, SpellID::SLOW);
+	beginCombat();
+
+	ASSERT_EQ(server.castsOf(SpellID::SLOW).size(), 1u);
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(0)));
+}
+
+TEST_F(HitAndRunTest, openingDamageLetsDefenderLeave)
+{
+	startGame();
+	startWithOpeningSpell(defenderSideHero, SpellID::LIGHTNING_BOLT);
+	beginCombat();
+
+	ASSERT_EQ(server.castsOf(SpellID::LIGHTNING_BOLT).size(), 1u);
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(0)));
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(1)));
+}
+
+TEST_F(HitAndRunTest, openingDamageLetsAttackerLeaveWhenSettingIsOff)
+{
+	forbidHitAndRunFor(0);
+	startGame();
+	startWithOpeningSpell(attackerSideHero, SpellID::LIGHTNING_BOLT);
+	beginCombat();
+
+	ASSERT_EQ(server.castsOf(SpellID::LIGHTNING_BOLT).size(), 1u);
+	EXPECT_TRUE(battle()->battleCanFlee(PlayerColor(0)));
 }
 
 class BattleRoundLimitTest : public NoTargetActionTest, public ::testing::WithParamInterface<bool>
