@@ -30,6 +30,7 @@ private:
 public:
 	std::set<ObjectInstanceID> visitableObjs;
 	std::set<ObjectInstanceID> alreadyVisited;
+	std::set<int3> spottedUnderFog; ///< where a view spell showed an object on a tile that was not explored
 	std::map<TeleportChannelID, std::shared_ptr<TeleportChannel>> knownTeleportChannels;
 	std::map<const CGObjectInstance *, const CGObjectInstance *> knownSubterraneanGates;
 

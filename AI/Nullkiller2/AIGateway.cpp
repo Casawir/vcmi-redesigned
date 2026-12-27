@@ -554,8 +554,10 @@ void AIGateway::showMarketWindow(const IMarket * market, const CGHeroInstance * 
 
 void AIGateway::showWorldViewEx(const std::vector<ObjectPosInfo> & objectPositions, bool showTerrain)
 {
-	//TODO: AI support for ViewXXX spell
 	LOG_TRACE(logAi);
+
+	for(const auto & object : objectPositions)
+		nullkiller->memory->spottedUnderFog.insert(object.pos);
 }
 
 std::optional<BattleAction> AIGateway::makeSurrenderRetreatDecision(const BattleID & battleID, const BattleStateInfoForRetreat & battleState)

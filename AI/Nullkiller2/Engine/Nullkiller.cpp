@@ -15,6 +15,10 @@
 #include "../../../lib/StartInfo.h"
 #include "../../../lib/pathfinder/PathfinderCache.h"
 #include "../../../lib/pathfinder/PathfinderOptions.h"
+#include "../../../lib/spells/CSpellHandler.h"
+#include "../../../lib/spells/ISpellMechanics.h"
+#include "../../../lib/spells/Problem.h"
+#include "../../../lib/spells/adventure/ViewWorldEffect.h"
 #include "../AIGateway.h"
 #include "../Behaviors/BuildingBehavior.h"
 #include "../Behaviors/BuyArmyBehavior.h"
@@ -622,6 +626,36 @@ HeroLockedReason Nullkiller::getHeroLockedReason(const CGHeroInstance * hero) co
 	return found != lockedHeroes.end() ? found->second : HeroLockedReason::NOT_LOCKED;
 }
 
+void Nullkiller::castViewSpell()
+{
+	if(cc->getCalendar().getDayOfWeek() != 1)
+		return;
+
+	// heroes move and objects get taken, so last week's sightings are dropped even if nobody casts today
+	memory->spottedUnderFog.clear();
+
+	for(const auto * hero : cc->getHeroesInfo())
+	{
+		for(const CSpell * spell : LIBRARY->spellh->getObjects())
+		{
+			// half of the mana stays for the battles
+			if(!spell || !spell->isAdventure() || !hero->canCastThisSpell(spell) || hero->mana < 2 * hero->getSpellCost(spell))
+				continue;
+
+			const auto & mechanics = spell->getAdventureMechanics();
+			spells::detail::ProblemImpl problem;
+			if(!mechanics.getEffectAs<ViewWorldEffect>(hero) || !mechanics.canBeCast(problem, cc.get(), hero))
+				continue;
+
+			const auto wait = cc->waitTillRealize;
+			cc->waitTillRealize = true;
+			cc->castSpell(hero, spell->getId(), int3(-1, -1, -1));
+			cc->waitTillRealize = wait;
+			return;
+		}
+	}
+}
+
 void Nullkiller::makeTurn()
 {
 	pathfinderTurnStorageMisses.store(0);
@@ -630,6 +664,8 @@ void Nullkiller::makeTurn()
 	Goals::TGoalVec tasks;
 	tracePlayerStatus(true);
 	bool resourcesTradedThisTurn = false;
+
+	castViewSpell();
 
 	// a sale for the new creatures is the trade of this turn, so that nothing sold is bought back
 	if(cc->getCalendar().getDayOfWeek() == 1)

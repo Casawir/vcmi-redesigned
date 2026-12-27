@@ -85,6 +85,25 @@ ExplorationHelper::ExplorationHelper(const CGHeroInstance * hero, const Nullkill
 	bestTilesDiscovered = 0;
 	ourPos = hero->visitablePos();
 	allowDeadEndCancellation = true;
+
+	for(const int3 & spotted : aiNk->memory->spottedUnderFog)
+	{
+		if(spotted.z == ourPos.z && !ts->fogOfWarMap[spotted]
+			&& (!nearestSpotted || spotted.dist2dSQ(ourPos) < nearestSpotted->dist2dSQ(ourPos)))
+		{
+			nearestSpotted = spotted;
+		}
+	}
+}
+
+float ExplorationHelper::pullTowardsSpotted(const int3 & tile) const
+{
+	if(!nearestSpotted)
+		return 1;
+
+	// up to twice the value for a tile a whole sight radius closer to the object
+	const double progress = ourPos.dist2d(*nearestSpotted) - tile.dist2d(*nearestSpotted);
+	return 1 + std::clamp(progress / sightRadius, 0.0, 1.0);
 }
 
 ExplorationHelper::~ExplorationHelper()
@@ -330,6 +349,7 @@ void ExplorationHelper::scanTile(const int3 & tile)
 	if(object && object->isBlockedVisitable())
 		return;
 
+	const float pull = pullTowardsSpotted(tile);
 	std::vector<size_t> candidateIndices;
 	for(size_t index = 0; index != summaries.size(); ++index)
 	{
@@ -341,7 +361,7 @@ void ExplorationHelper::scanTile(const int3 & tile)
 			continue;
 		}
 
-		const float value = static_cast<float>(tilesDiscovered) * tilesDiscovered / summary.cost;
+		const float value = static_cast<float>(tilesDiscovered) * tilesDiscovered * pull / summary.cost;
 		if(value > bestValue)
 			candidateIndices.push_back(index);
 	}
@@ -401,7 +421,7 @@ void ExplorationHelper::scanTile(const int3 & tile)
 		if(goal->invalid())
 			continue;
 
-		const float ourValue = static_cast<float>(tilesDiscovered) * tilesDiscovered / path->movementCost();
+		const float ourValue = static_cast<float>(tilesDiscovered) * tilesDiscovered * pull / path->movementCost();
 		if(ourValue <= bestValue)
 			continue;
 
@@ -475,7 +495,9 @@ void ExplorationHelper::scanDimensionDoorTile(const CSpell * spell, const Dimens
 	candidate.movementPointsRemaining = hero->movementPointsRemaining();
 	candidate.movementPointsLimit = hero->movementPointsLimit();
 	candidate.movementPointsTaken = effect->getMovementPointsTaken();
-	candidate.currentBestValue = bestValue;
+	// bestValue carries the pull of its own tile, so a landing is compared and kept with its pull too
+	const float pull = pullTowardsSpotted(tile);
+	candidate.currentBestValue = bestValue / pull;
 
 	if(candidate.dimensionDoorTriggersGuards && visible)
 	{
@@ -492,7 +514,7 @@ void ExplorationHelper::scanDimensionDoorTile(const CSpell * spell, const Dimens
 		castGoal.tile = tile;
 
 		bestGoal = sptr(castGoal);
-		bestValue = evaluation.value;
+		bestValue = evaluation.value * pull;
 		bestTile = tile;
 		bestTilesDiscovered = evaluation.tilesDiscovered;
 	}
