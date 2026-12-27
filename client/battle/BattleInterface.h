@@ -214,7 +214,7 @@ public:
 
 	void displayBattleLog(const std::vector<MetaString> & battleLog);
 
-	void displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity = 1.f);
+	void displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity = 1.f, const std::function<void()> & onMidpoint = {});
 	void displaySpellCast(const CSpell * spell, const BattleHex & destinationTile); //displays spell`s cast animation
 	void displaySpellEffect(const CSpell * spell, const BattleHex & destinationTile, float opacity = 1.f); //displays spell`s affected animation
 	void displaySpellHit(const CSpell * spell, const BattleHex & destinationTile, float opacity = 1.f); //displays spell`s affected animation

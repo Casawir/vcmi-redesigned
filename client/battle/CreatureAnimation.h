@@ -24,6 +24,8 @@ namespace AnimationControls
 	/// get color for creature selection borders
 	ColorRGBA getBlueBorder();
 	ColorRGBA getGoldBorder();
+	/// marks an enemy that gets a free strike at the moving unit
+	ColorRGBA getOrangeBorder();
 	ColorRGBA getNoBorder();
 	/// marks a commander, whose sprite may be that of an ordinary creature
 	ColorRGBA getCommanderBorder();

@@ -71,19 +71,29 @@ static void describeAttackModifiers(ActionPreview & preview, const CBattleInfoCa
 	}
 }
 
+static bool attacksAfterMove(const ActionPreview & preview, const ActionContext & context)
+{
+	return preview.cursor.starts_with("combatHit") && context.approach;
+}
+
+/// where the move behind the preview takes the actor, invalid if the preview moves no unit
+static BattleHex previewDestination(const ActionPreview & preview, const CBattleInfoCallback & battle, const ActionContext & context)
+{
+	if(!context.actor)
+		return BattleHex::INVALID;
+
+	if(attacksAfterMove(preview, context))
+		return context.approach->from;
+	if(preview.cursor == "combatMove" || preview.cursor == "combatFly")
+		return battle.toWhichHexMove(context.actor, context.hoveredHex);
+	return BattleHex::INVALID;
+}
+
 /// warns that the move behind the preview gives enemies a free strike: marks them and says how much it would hurt
 static void describeOpportunityAttack(ActionPreview & preview, const CBattleInfoCallback & battle, const ActionContext & context)
 {
-	if(!context.actor)
-		return;
-
-	const bool attacks = preview.cursor.starts_with("combatHit") && context.approach;
-	BattleHex destination;
-	if(attacks)
-		destination = context.approach->from;
-	else if(preview.cursor == "combatMove" || preview.cursor == "combatFly")
-		destination = battle.toWhichHexMove(context.actor, context.hoveredHex);
-	else
+	const BattleHex destination = previewDestination(preview, battle, context);
+	if(!destination.isValid())
 		return;
 
 	const auto [strikers, total, stopsMover] = battle.battleEstimateOpportunityAttacks(context.actor, destination);
@@ -108,7 +118,7 @@ static void describeOpportunityAttack(ActionPreview & preview, const CBattleInfo
 		warning.replaceRawString(range(std::min(total.kills.min, count), std::min(total.kills.max, count)));
 
 	// the status bar shows two lines: an attack estimate fills them, so there the warning goes first
-	if(attacks)
+	if(attacksAfterMove(preview, context))
 	{
 		warning.appendRawString(" ");
 		warning.append(preview.statusText);
@@ -169,6 +179,17 @@ ActionPreview LibActionEntry::preview(const BattleHex & hex) const
 	ActionPreview result = option.type->preview(*owner.curInt->cb, *owner.getBattle(), option, context);
 	describeAttackModifiers(result, *owner.getBattle(), context);
 	describeOpportunityAttack(result, *owner.getBattle(), context);
+	return result;
+}
+
+std::vector<uint32_t> LibActionEntry::getStrikers(const ActionPreview & preview, const BattleHex & hex) const
+{
+	const ActionContext context = getContext(hex);
+	const BattleHex destination = previewDestination(preview, *owner.getBattle(), context);
+	std::vector<uint32_t> result;
+	if(destination.isValid())
+		for(const auto * striker : owner.getBattle()->battleEstimateOpportunityAttacks(context.actor, destination).strikers)
+			result.push_back(striker->unitId());
 	return result;
 }
 

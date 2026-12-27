@@ -49,11 +49,8 @@
 		"gainChance" : {},
 		"targetType" : "CREATURE",
 		"heroOrder" : { "duration" : 2 },
-		"animation" : {
-			"affect" : [ { "effectName" : "bloodlust" } ]
-		},
 		"sounds" : {
-			"cast" : "BLOODLUS"
+			"cast" : "CHMPMOVE"
 		},
 		"levels" : {
 			// a spell without legacy data needs every level listed, or "base" is not applied to it
@@ -85,6 +82,11 @@
 						}
 					}
 				}
+			}
+		},
+		"targetCondition" : {
+			"noneOf" : {
+				"bonus.SIEGE_WEAPON" : "absolute"
 			}
 		},
 		"flags" : {
@@ -216,10 +218,10 @@
 		"targetType" : "CREATURE",
 		"heroOrder" : { "woundedTargetsOnly" : true, "duration" : 2 },
 		"animation" : {
-			"affect" : [ "C04SPW" ]
+			"affect" : [ "C13SPW0" ]
 		},
 		"sounds" : {
-			"cast" : "CURSE"
+			"cast" : "CAVAATTK"
 		},
 		"levels" : {
 			// a spell without legacy data needs every level listed, or "base" is not applied to it

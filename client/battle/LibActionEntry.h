@@ -33,6 +33,8 @@ public:
 	SpellID getSpell() const override;
 	std::optional<UnitActionButton> getPanelButton() const override;
 
+	/// Enemies that get a free strike at the actor on the move behind the preview of the hex
+	std::vector<uint32_t> getStrikers(const ActionPreview & preview, const BattleHex & hex) const;
 	/// Ways to reach the hex that the cursor position selects between, empty if the option needs none
 	std::vector<ActionApproach> getApproaches(const BattleHex & hex) const;
 	const BattleActionType * getType() const;

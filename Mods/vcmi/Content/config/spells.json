@@ -27,6 +27,10 @@
 		}
 	},
 	"core:orderCharge" : {
+		// here because a core config may not name a file of this mod
+		"animation" : {
+			"affect" : [ { "defName" : "battle/charge/charge", "verticalPosition" : "bottom" } ]
+		},
 		"graphics" : {
 			"iconBook" : "heroOrders/charge",
 			"iconEffect" : "generated/heroOrderEffect_charge",

@@ -79,6 +79,15 @@ public:
 	size_t currentSize() const;
 };
 
+/// Count in the bottom right corner of a picture, on a dark box that keeps it readable over light pixels
+class CCornerLabel : public CLabel
+{
+public:
+	/// x, y is the bottom right corner of the text
+	CCornerLabel(int x, int y, EFonts Font, const std::string & Text = "");
+	void showAll(Canvas & to) override;
+};
+
 /// Multi-line label that can display multiple lines of text
 /// If text is too big to fit into requested area remaining part will not be visible
 class CMultiLineLabel : public CLabel

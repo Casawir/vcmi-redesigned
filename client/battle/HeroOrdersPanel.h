@@ -28,8 +28,8 @@ class HeroOrdersPanel : public CIntObject
 	std::vector<std::shared_ptr<CLabel>> labels;
 	std::vector<std::shared_ptr<CPicture>> icons;
 	std::vector<std::shared_ptr<GraphicalPrimitiveCanvas>> bevels;
-	std::vector<std::shared_ptr<TransparentFilledRectangle>> costBoxes;
-	std::shared_ptr<TransparentFilledRectangle> armedFrame; ///< around the counterspell while it waits for a spell
+	std::vector<std::shared_ptr<TransparentFilledRectangle>> cornerBoxes; ///< behind the cost and the loaded spell
+	std::vector<std::shared_ptr<TransparentFilledRectangle>> armedFrames; ///< around an order whose spell waits to be used
 	std::vector<std::shared_ptr<CHoverableArea>> hovers;
 	std::vector<std::shared_ptr<LRClickableArea>> buttons;
 

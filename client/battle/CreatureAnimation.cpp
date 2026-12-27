@@ -22,6 +22,7 @@
 
 static const ColorRGBA creatureBlueBorder = { 0, 255, 255, 255 };
 static const ColorRGBA creatureGoldBorder = { 255, 255, 0, 255 };
+static const ColorRGBA creatureOrangeBorder = { 255, 130, 0, 255 };
 static const ColorRGBA creatureCommanderBorder = { 200, 80, 255, 255 };
 static const ColorRGBA creatureNoBorder  =  { 0, 0, 0, 0 };
 
@@ -33,6 +34,11 @@ ColorRGBA AnimationControls::getBlueBorder()
 ColorRGBA AnimationControls::getGoldBorder()
 {
 	return creatureGoldBorder;
+}
+
+ColorRGBA AnimationControls::getOrangeBorder()
+{
+	return creatureOrangeBorder;
 }
 
 ColorRGBA AnimationControls::getCommanderBorder()

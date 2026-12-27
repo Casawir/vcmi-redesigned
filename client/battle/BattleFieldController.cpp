@@ -1149,23 +1149,48 @@ void BattleFieldController::tick(uint32_t msPassed)
 
 void BattleFieldController::showCursorNote(Canvas & canvas) const
 {
+	if(!isActive())
+		return;
+
+	const auto drawOutlined = [&canvas](const Point & position, EFonts font, const ColorRGBA & color, const std::string & text)
+	{
+		for(const Point outline : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1), Point(1, 1)})
+			canvas.drawText(position + outline, font, Colors::BLACK, ETextAlignment::TOPLEFT, text);
+		canvas.drawText(position, font, color, ETextAlignment::TOPLEFT, text);
+	};
+	const Point cursor = ENGINE->getCursorPosition();
+	// a note moved above the cursor ends at this line
+	int noteBottom = cursor.y - 4;
+
+	if(owner.actionsController->hasCursorWarning())
+	{
+		const std::string warning = "!";
+		const auto font = ENGINE->renderHandler().loadFont(FONT_BIG);
+		const int width = static_cast<int>(font->getStringWidth(warning));
+		const int height = static_cast<int>(font->getLineHeight());
+		const Rect image(cursor - ENGINE->cursor().getPivotOffset(), ENGINE->cursor().getCurrentImage()->dimensions());
+		// on top of the cursor picture, or left of it where the battlefield ends above
+		Point position(image.center().x - width / 2, image.y - height + 6);
+		if(position.y < pos.y)
+			position = Point(image.x - width, image.center().y - height / 2);
+		drawOutlined(position, FONT_BIG, AnimationControls::getOrangeBorder(), warning);
+		noteBottom = std::min(noteBottom, position.y);
+	}
+
 	const std::string & note = owner.actionsController->getCursorNote();
-	if(note.empty() || !isActive())
+	if(note.empty())
 		return;
 
 	const auto font = ENGINE->renderHandler().loadFont(FONT_MEDIUM);
 	const int width = static_cast<int>(font->getStringWidth(note));
 	const int height = static_cast<int>(font->getLineHeight());
-	const Point cursor = ENGINE->getCursorPosition();
 	// the drawing is clipped to the battlefield, so near its edges the note moves above or left of the cursor
 	Point position = cursor + Point(10, 20);
 	if(position.y + height >= pos.y + pos.h)
-		position.y = cursor.y - height - 4;
+		position.y = noteBottom - height;
 	if(position.x + width >= pos.x + pos.w)
 		position.x = cursor.x - width - 4;
-	for(const Point outline : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1), Point(1, 1)})
-		canvas.drawText(position + outline, FONT_MEDIUM, Colors::BLACK, ETextAlignment::TOPLEFT, note);
-	canvas.drawText(position, FONT_MEDIUM, ColorRGBA(255, 232, 140), ETextAlignment::TOPLEFT, note);
+	drawOutlined(position, FONT_MEDIUM, ColorRGBA(255, 232, 140), note);
 }
 
 void BattleFieldController::showControllerPrompts(Canvas & canvas)

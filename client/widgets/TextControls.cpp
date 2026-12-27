@@ -45,6 +45,23 @@ void CLabel::showAll(Canvas & to)
 
 }
 
+CCornerLabel::CCornerLabel(int x, int y, EFonts Font, const std::string & Text)
+	: CLabel(x, y, Font, ETextAlignment::BOTTOMRIGHT, Colors::WHITE, Text)
+{
+}
+
+void CCornerLabel::showAll(Canvas & to)
+{
+	if(!visibleText().empty())
+	{
+		const auto & fontPtr = ENGINE->renderHandler().loadFont(font);
+		const Point size(fontPtr->getStringWidth(visibleText()) + 2, fontPtr->getLineHeight());
+		// opaque: a garrison slot redraws over itself, and a blended box would get darker every time
+		to.drawColor(Rect(pos.topLeft() - size + Point(1, 0), size), ColorRGBA(24, 16, 8, ColorRGBA::ALPHA_OPAQUE));
+	}
+	CLabel::showAll(to);
+}
+
 CLabel::CLabel(int x, int y, EFonts Font, ETextAlignment Align, const ColorRGBA & Color, const std::string & Text, int maxWidth)
 	: CTextContainer(Align, Font, Color), text(Text), maxWidth(maxWidth)
 {

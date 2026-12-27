@@ -165,7 +165,7 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 	else if(offersUs)
 		caption = "vcmi.alliance.button.accept";
 
-	auto button = std::make_shared<CButton>(Point(WIDTH - 206, top + 16), AnimationPath::builtin("settingsWindow/button190"), CButton::tooltip(), nullptr);
+	auto button = std::make_shared<CButton>(Point(WIDTH - 214, top + 16), AnimationPath::builtin("settingsWindow/button190"), CButton::tooltip(), nullptr);
 	if(ally)
 		button->addCallback(confirmLeave);
 	else if(offersUs)

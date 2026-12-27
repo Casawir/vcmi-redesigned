@@ -29,13 +29,12 @@ namespace Cursor
 		HARDWARE
 	};
 
-	/// colour put over a combat cursor to show what an action on the hovered hex gains or risks
+	/// colour put over a combat cursor to show what an action on the hovered hex gains
 	enum class Tint : int8_t {
 		NONE,
 		FLANKING,              // gold
 		BACKSTAB,              // red
-		BACKSTAB_AND_FLANKING, // purple
-		OPPORTUNITY_ATTACK     // orange
+		BACKSTAB_AND_FLANKING  // purple
 	};
 
 	enum class Combat : int8_t {

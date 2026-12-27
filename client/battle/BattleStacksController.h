@@ -78,6 +78,7 @@ class BattleStacksController
 	{
 		int32_t count;
 		int64_t availableHealth;
+		uint32_t maxHealth; ///< a hit can change it
 		std::shared_ptr<IImage> amountBox;
 	};
 	std::map<uint32_t, DisplayedStackSnapshot> displayedStackSnapshot;
@@ -87,6 +88,7 @@ class BattleStacksController
 
 	/// stacks or their battle queue images below mouse pointer (multiple stacks possible while spellcasting), used for border animation
 	std::vector<const CStack *> mouseHoveredStacks;
+	std::vector<uint32_t> hoveredStrikers; ///< unit ids of the hovered stacks with the outline of a free strike
 
 	///when animation is playing, we should wait till the end to make the next stack active; nullptr of none
 	const CStack *stackToActivate;
@@ -102,6 +104,7 @@ class BattleStacksController
 	void unlockStackAmountBox(uint32_t stackID);
 	int32_t getDisplayedStackAmount(const CStack * stack) const;
 	int64_t getDisplayedStackHealth(const CStack * stack) const;
+	uint32_t getDisplayedStackMaxHealth(const CStack * stack) const;
 	std::shared_ptr<IImage> getDisplayedStackAmountBox(const CStack * stack);
 
 	std::shared_ptr<IImage> getStackAmountBox(const CStack * stack);

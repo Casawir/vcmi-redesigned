@@ -1356,7 +1356,7 @@ CCreaInfo::CCreaInfo(Point position, const CGTownInstance * Town, int Level, boo
 
 	if(compact)
 	{
-		label = std::make_shared<CLabel>(40, 32, FONT_TINY, ETextAlignment::BOTTOMRIGHT, Colors::WHITE, value);
+		label = std::make_shared<CCornerLabel>(39, 32, FONT_TINY, value);
 		pos.x += 8;
 		pos.w = 32;
 		pos.h = 32;

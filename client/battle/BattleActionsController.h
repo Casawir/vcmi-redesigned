@@ -31,6 +31,7 @@ class BattleActionsController
 	{
 		BattleHex hex;
 		ActionPreview preview;
+		std::vector<uint32_t> strikers; ///< enemies that get a free strike at the unit on its way
 	};
 
 	/// Selection of the last queried hex, reused by the per-frame queries until the next hover or change of the controller state
@@ -47,7 +48,8 @@ class BattleActionsController
 
 	/// cached message that was set by this class in status bar
 	std::string currentConsoleMsg;
-	std::string cursorNote; ///< drawn beside the cursor: the bonus of the hovered attack, "!" for a free strike it gives
+	std::string cursorNote; ///< bonus of the hovered attack, drawn beside the cursor
+	bool cursorWarning = false; ///< the hovered move gives an enemy a free strike, shown as "!" beside the cursor
 
 	/// Spell that the active unit rolled for its turn out of its weighted SPELLCASTER bonuses, if any
 	SpellID rolledCreatureSpell = SpellID::NONE;
@@ -92,6 +94,8 @@ public:
 
 	/// Units affected by clicking the hovered hex, besides the unit on the hex
 	std::vector<uint32_t> getAffectedUnits(const BattleHex & hoveredHex);
+	/// The affected units that get a free strike at the moving unit
+	std::vector<uint32_t> getStrikers(const BattleHex & hoveredHex);
 
 	/// enter targeted spellcasting mode for creature, e.g. via "F" hotkey
 	void enterCreatureCastingMode();
@@ -115,8 +119,9 @@ public:
 	/// called when cursor is no longer over battlefield and cursor/battle log should be reset
 	void onHoverEnded();
 	const std::string & getCursorNote() const { return cursorNote; }
+	bool hasCursorWarning() const { return cursorWarning; }
 	/// for when no unit is active: no hover replaces the note until one is
-	void clearCursorNote() { cursorNote.clear(); }
+	void clearCursorNote() { cursorNote.clear(); cursorWarning = false; }
 
 	/// performs action according to selected hex
 	void onHexLeftClicked(const BattleHex & clickedHex, const std::function<void(const CStack *)> & showStackInfo = {});

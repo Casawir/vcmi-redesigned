@@ -44,6 +44,59 @@ static bool isQuickExchangeLayoutAvailable()
 	return CResourceHandler::get()->existsResource(ImagePath::builtin("SPRITES/" + QUICK_EXCHANGE_BG));
 }
 
+namespace
+{
+
+/// Secondary skills of a hero that do not fit into his row in the exchange window
+class CMoreSkillsWindow : public CWindowObject
+{
+	std::shared_ptr<CFilledTexture> backgroundTexture;
+	std::vector<std::shared_ptr<CIntObject>> items;
+	std::shared_ptr<CButton> buttonClose;
+
+public:
+	/// first - position in the skills of the hero of the first one to show
+	CMoreSkillsWindow(const CGHeroInstance * hero, size_t first);
+};
+
+CMoreSkillsWindow::CMoreSkillsWindow(const CGHeroInstance * hero, size_t first)
+	: CWindowObject(BORDERED) // a base picture has a fixed size, the window does not
+{
+	OBJECT_CONSTRUCTION;
+
+	constexpr int cellWidth = 88;
+	constexpr int cellHeight = 80;
+	constexpr int margin = 14;
+	constexpr int gridTop = 56;
+	constexpr int footerHeight = 50;
+
+	const int count = static_cast<int>(hero->secSkills.size() - first);
+	const int columns = std::clamp(count, 3, 8);
+	const int rows = (count + columns - 1) / columns;
+
+	pos = Rect(pos.x, pos.y, columns * cellWidth + 2 * margin, gridTop + rows * cellHeight + footerHeight);
+	backgroundTexture = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(0, 0, pos.w, pos.h));
+	updateShadow();
+	center();
+
+	items.push_back(std::make_shared<CLabel>(pos.w / 2, 20, FONT_BIG, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.kingdomOverview.secSkillOverflow.hover")));
+	items.push_back(std::make_shared<CLabel>(pos.w / 2, 42, FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE, GAME->translator().translate(hero->getNameTextID())));
+
+	for(int i = 0; i < count; ++i)
+	{
+		const auto & [skill, level] = hero->secSkills.at(first + i);
+		const Point cell(margin + i % columns * cellWidth, gridTop + i / columns * cellHeight);
+
+		items.push_back(std::make_shared<CSecSkillPlace>(cell + Point((cellWidth - 44) / 2, 0), CSecSkillPlace::ImageSize::MEDIUM, skill, level));
+		items.push_back(std::make_shared<CMultiLineLabel>(Rect(cell.x + 1, cell.y + 46, cellWidth - 2, cellHeight - 46),
+			FONT_SMALL, ETextAlignment::TOPCENTER, Colors::WHITE, skill.toEntity(LIBRARY)->getNameTranslated()));
+	}
+
+	buttonClose = std::make_shared<CButton>(Point(pos.w / 2 - 32, pos.h - 42), AnimationPath::builtin("IOKAY"), CButton::tooltip(), [this](){ close(); }, EShortcut::GLOBAL_RETURN);
+}
+
+}
+
 CExchangeWindow::CExchangeWindow(ObjectInstanceID hero1, ObjectInstanceID hero2, QuestionID questionID)
 	: CWindowObject(PLAYER_COLORED | BORDERED, ImagePath::builtin(isQuickExchangeLayoutAvailable() ? QUICK_EXCHANGE_BG : (ENGINE->isRoeData() ? "TRADE" : "TRADE2"))),
 	controller(hero1, hero2),
@@ -414,7 +467,9 @@ void CExchangeWindow::updateArtifacts()
 				{
 					Rect r(Point(32 + 36 * m + 454 * leftRight, qeLayout ? 83 : 88), Point(34, 28));
 					secSkillsFull[leftRight] = std::make_shared<CMultiLineLabel>(r, EFonts::FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, "...");
-					secSkillsFullArea[leftRight] = std::make_shared<LRClickableAreaWText>(r, LIBRARY->generaltexth->translate("vcmi.kingdomOverview.secSkillOverflow.hover"), LIBRARY->generaltexth->translate("vcmi.kingdomOverview.secSkillOverflow.help"));
+					auto area = std::make_shared<CSpecialtyArea>(r, LIBRARY->generaltexth->translate("vcmi.kingdomOverview.secSkillOverflow.hover"), LIBRARY->generaltexth->translate("vcmi.exchange.moreSkills.help"));
+					area->onList = [hero, first = m](){ ENGINE->windows().createAndPushWindow<CMoreSkillsWindow>(hero, first); };
+					secSkillsFullArea[leftRight] = area;
 					secSkills[leftRight][m]->setSkill(SecondarySkill::NONE);
 					continue;
 				}

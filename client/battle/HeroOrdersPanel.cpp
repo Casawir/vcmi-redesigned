@@ -123,8 +123,8 @@ void HeroOrdersPanel::create(bool column)
 	buttons.clear();
 	hovers.clear();
 	bevels.clear();
-	costBoxes.clear();
-	armedFrame.reset();
+	cornerBoxes.clear();
+	armedFrames.clear();
 	icons.clear();
 	labels.clear();
 	frame.reset();
@@ -163,8 +163,12 @@ void HeroOrdersPanel::create(bool column)
 			: Rect(ZEAL_WIDTH + i * STEP, 2, ICON, ICON);
 
 		const bool armed = spell->getHeroOrder()->counterspell && owner.getBattle()->battleGetMageState(side).counterspellReady;
-		// an armed counterspell can not be given again, but it is not spent either, so it is not dimmed
-		const bool ready = armed || spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		const bool imbues = spell->getHeroOrder()->imbueArrows;
+		const SpellID loaded = imbues ? owner.getBattle()->battleGetMageState(side).imbuedSpell : SpellID(SpellID::NONE);
+		const bool waiting = armed || loaded.hasValue();
+		const bool castable = spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		// a waiting spell is not spent, so its order is not dimmed even when it can not be given again
+		const bool ready = waiting || castable;
 		// the spellbook picture, as the effect picture of an order is smaller
 		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spells"), id.num, 0, EImageBlitMode::COLORKEY);
 		if(!ready)
@@ -173,23 +177,30 @@ void HeroOrdersPanel::create(bool column)
 			image->setAlpha(190);
 		}
 		icons.push_back(std::make_shared<CPicture>(image, area.topLeft()));
-		bevels.push_back(makeBevel(area, ready && !armed));
-		if(armed)
-			armedFrame = std::make_shared<TransparentFilledRectangle>(area.resize(1), ColorRGBA(0, 0, 0, 0), ColorRGBA(255, 230, 90, 255), 2);
+		bevels.push_back(makeBevel(area, castable && !armed));
+		if(waiting)
+			armedFrames.push_back(std::make_shared<TransparentFilledRectangle>(area.resize(1), ColorRGBA(0, 0, 0, 0), ColorRGBA(255, 230, 90, 255), 2));
+		if(loaded.hasValue())
+		{
+			const Rect box(area.x, area.y + ICON - 20, 26, 20);
+			cornerBoxes.push_back(std::make_shared<TransparentFilledRectangle>(box, ColorRGBA(16, 8, 3), ColorRGBA(140, 112, 66)));
+			auto spellImage = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spellint"), loaded.num + 1, 0, EImageBlitMode::COLORKEY);
+			spellImage->scaleTo(Point(box.w - 2, box.h - 2), EScalingAlgorithm::BILINEAR);
+			icons.push_back(std::make_shared<CPicture>(spellImage, box.topLeft() + Point(1, 1)));
+		}
 
 		if(spell->getCost(0) > 0)
 		{
 			const Rect box(area.x + ICON - 13, area.y + ICON - 14, 13, 14);
-			costBoxes.push_back(std::make_shared<TransparentFilledRectangle>(box, ColorRGBA(16, 8, 3), ColorRGBA(140, 112, 66)));
+			cornerBoxes.push_back(std::make_shared<TransparentFilledRectangle>(box, ColorRGBA(16, 8, 3), ColorRGBA(140, 112, 66)));
 			labels.push_back(std::make_shared<CLabel>(box.center().x, box.center().y, FONT_SMALL, ETextAlignment::CENTER,
 				ready ? Colors::WHITE : ColorRGBA(130, 120, 105), std::to_string(spell->getCost(0))));
 		}
 
-		const bool imbues = spell->getHeroOrder()->imbueArrows;
 		auto hover = std::make_shared<CHoverableArea>();
 		hover->pos = area + pos.topLeft();
 		hover->hoverText = spell->getNameTranslated();
-		if(const SpellID loaded = owner.getBattle()->battleGetMageState(side).imbuedSpell; imbues && loaded.hasValue())
+		if(loaded.hasValue())
 			hover->hoverText += " (" + loaded.toSpell()->getNameTranslated() + ")";
 		if(const int limit = spell->getHeroOrder()->usesPerBattle)
 		{

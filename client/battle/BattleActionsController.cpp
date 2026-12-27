@@ -45,10 +45,6 @@ bool BattleActionsController::isLibAction(const IBattleActionEntry & entry, Batt
 
 static Cursor::Tint cursorTint(const ActionPreview & preview)
 {
-	// what a move costs is shown before what the attack after it gains, which the status bar also names
-	if(preview.opportunityAttack)
-		return Cursor::Tint::OPPORTUNITY_ATTACK;
-
 	const AttackPositionBonus & bonus = preview.positionBonus;
 	if(bonus.backstabPercent != 0)
 		return bonus.flankingPercent != 0 ? Cursor::Tint::BACKSTAB_AND_FLANKING : Cursor::Tint::BACKSTAB;
@@ -58,14 +54,10 @@ static Cursor::Tint cursorTint(const ActionPreview & preview)
 
 static std::string makeCursorNote(const ActionPreview & preview)
 {
-	std::string note = preview.opportunityAttack ? "!" : "";
-	if(const int percent = preview.positionBonus.totalPercent(); percent != 0)
-	{
-		if(!note.empty())
-			note += " ";
-		note += (percent > 0 ? "+" : "") + std::to_string(percent) + "%";
-	}
-	return note;
+	const int percent = preview.positionBonus.totalPercent();
+	if(percent == 0)
+		return {};
+	return (percent > 0 ? "+" : "") + std::to_string(percent) + "%";
 }
 
 BattleActionsController::BattleActionsController(BattleInterface & owner):
@@ -283,7 +275,10 @@ const BattleActionsController::HexSelection & BattleActionsController::getSelect
 	if(!cachedSelection || cachedSelection->hex != hex)
 	{
 		const auto entry = selectEntry(hex);
-		cachedSelection = HexSelection{hex, entry ? entry->preview(hex) : ActionPreview{"combatBlocked", {}, {}, {}}};
+		cachedSelection = HexSelection{hex, entry ? entry->preview(hex) : ActionPreview{"combatBlocked", {}, {}, {}}, {}};
+		const auto * libEntry = dynamic_cast<const LibActionEntry *>(entry.get());
+		if(libEntry && cachedSelection->preview.opportunityAttack)
+			cachedSelection->strikers = libEntry->getStrikers(cachedSelection->preview, hex);
 	}
 	return *cachedSelection;
 }
@@ -300,7 +295,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 	{
 		currentConsoleMsg = LIBRARY->generaltexth->translate("vcmi.battleWindow.pressKeyToSkipIntro");
 		ENGINE->statusbar()->write(currentConsoleMsg);
-		cursorNote.clear();
+		clearCursorNote();
 		return;
 	}
 
@@ -313,7 +308,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 			ENGINE->statusbar()->clearIfMatching(currentConsoleMsg);
 
 		currentConsoleMsg.clear();
-		cursorNote.clear();
+		clearCursorNote();
 		ENGINE->cursor().set(Cursor::Combat::BLOCKED);
 		return;
 	}
@@ -330,6 +325,7 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 
 	ENGINE->cursor().set(preview.cursor, cursorTint(preview));
 	cursorNote = makeCursorNote(preview);
+	cursorWarning = preview.opportunityAttack;
 	const std::string newConsoleMsg = preview.statusText.toString(&GAME->translator());
 
 	if (!currentConsoleMsg.empty())
@@ -355,7 +351,7 @@ void BattleActionsController::onHexRightHovered(const BattleHex & hoveredHex)
 void BattleActionsController::onHoverEnded()
 {
 	ENGINE->cursor().set(Cursor::Combat::POINTER);
-	cursorNote.clear();
+	clearCursorNote();
 
 	if (!currentConsoleMsg.empty())
 		ENGINE->statusbar()->clearIfMatching(currentConsoleMsg);
@@ -523,6 +519,14 @@ std::vector<uint32_t> BattleActionsController::getAffectedUnits(const BattleHex 
 		return {};
 
 	return getSelection(hoveredHex).preview.affectedUnits;
+}
+
+std::vector<uint32_t> BattleActionsController::getStrikers(const BattleHex & hoveredHex)
+{
+	if(!owner.stacksController->getActiveStack() && !suspendedStack)
+		return {};
+
+	return getSelection(hoveredHex).strikers;
 }
 
 void BattleActionsController::resetCurrentStackPossibleActions()

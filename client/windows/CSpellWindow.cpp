@@ -61,6 +61,10 @@ static const std::array schoolTabOrder =
 	SpellSchool::ANY
 };
 
+// dark inks, light text is hard to read on the page in letters this small
+static const ColorRGBA ink(45, 24, 6);
+static const ColorRGBA missingInk(150, 16, 8); ///< for a spell or a resource the hero can not pay
+
 int getAnimFrameFromSchool(SpellSchool school)
 {
 	auto it = std::find(schoolTabOrder.begin(), schoolTabOrder.end(), school);
@@ -904,22 +908,13 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 
 		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
 
-		ColorRGBA firstLineColor, secondLineColor;
-		if((spellCost > owner->myHero->mana || !owner->myHero->canPaySpellResources(mySpell)) && !owner->onSpellSelect) //hero cannot cast this spell
-		{
-			firstLineColor = Colors::WHITE;
-			secondLineColor = Colors::ORANGE;
-		}
-		else
-		{
-			firstLineColor = Colors::YELLOW;
-			secondLineColor = Colors::WHITE;
-		}
+		const bool cannotCast = (spellCost > owner->myHero->mana || !owner->myHero->canPaySpellResources(mySpell)) && !owner->onSpellSelect;
+		const ColorRGBA textColor = cannotCast ? missingInk : ink;
 
-		name->color = firstLineColor;
+		name->color = textColor;
 		name->setText(mySpell->getNameTranslated());
 
-		level->color = secondLineColor;
+		level->color = textColor;
 		std::string levelTextID = mySpell->getLevel() > 0 ? TextIdentifier("core.genrltxt", 171 + mySpell->getLevel()).get()
 														  : "vcmi.spellBook.zero_level.hint";
 
@@ -941,7 +936,7 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 			return;
 		}
 
-		cost->color = secondLineColor;
+		cost->color = textColor;
 		MetaString costText = MetaString::createFromRawString("%s: %d");
 		costText.replaceTextID("core.genrltxt.387"); // Spell Points
 		costText.replaceNumber(spellCost);
@@ -967,9 +962,6 @@ void CSpellWindow::SpellArea::showResourcePrice(const ResourceSet & price)
 	const int gap = count == 3 ? 1 : 6;
 	const int slotWidth = digitWidth + digitGap + iconSize;
 	const int rowStart = 39 - (perRow * slotWidth + (perRow - 1) * gap) / 2;
-	// dark inks, the yellow of the names is hard to read on the page in digits this small
-	const ColorRGBA ink(45, 24, 6);
-	const ColorRGBA missingInk(150, 16, 8);
 
 	for(int i = 0; i < count; i++)
 	{

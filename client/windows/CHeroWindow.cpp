@@ -31,6 +31,7 @@
 #include "../widgets/TextControls.h"
 #include "../widgets/Buttons.h"
 #include "../widgets/Slider.h"
+#include "../render/IFont.h"
 #include "render/IRenderHandler.h"
 
 #include "../../lib/CConfigHandler.h"
@@ -202,7 +203,7 @@ CHeroWindow::CHeroWindow(const CGHeroInstance * hero)
 		int width = isSmallBox ? 71 : 87;
 
 		secSkillValues.push_back(std::make_shared<CLabel>(x, y, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, "", width));
-		secSkillNames.push_back(std::make_shared<CLabel>(x, y+20, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, "", width));
+		secSkillNames.push_back(std::make_shared<CMultiLineLabel>(Rect(x, y+20, width, 20), FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE));
 	}
 
 	// as in the tavern, where the skills are picked only when the hero is hired
@@ -334,8 +335,7 @@ void CHeroWindow::updateArtifacts()
 		std::string skillName = skill.toEntity(LIBRARY)->getNameTranslated();
 		std::string skillValue = GAME->translator().translate("core.skilllev", level-1);
 
-		secSkillNames[g]->setText(skillName);
-		secSkillValues[g]->setText(skillValue);
+		setSecSkillText(g, skillValue, skillName);
 		secSkills[g]->setSkill(skill, level);
 	}
 
@@ -393,6 +393,28 @@ void CHeroWindow::updateArtifacts()
 	luck->set(curHero);
 
 	redraw();
+}
+
+void CHeroWindow::setSecSkillText(size_t slot, const std::string & level, const std::string & name)
+{
+	const auto & levelLabel = secSkillValues[slot];
+	const auto & nameLabel = secSkillNames[slot];
+	const int width = nameLabel->pos.w;
+	const auto isWider = [width](EFonts font, const std::string & text)
+	{
+		return static_cast<int>(ENGINE->renderHandler().loadFont(font)->getStringWidth(text)) > width;
+	};
+
+	// two lines need the smaller font for the level as well, to fit into the height of the box
+	const bool twoLines = isWider(FONT_TINY, name);
+	levelLabel->font = twoLines || isWider(FONT_SMALL, level) ? FONT_TINY : FONT_SMALL;
+	nameLabel->font = isWider(FONT_SMALL, name) ? FONT_TINY : FONT_SMALL;
+	nameLabel->moveTo(Point(nameLabel->pos.x, levelLabel->pos.y + (twoLines ? 12 : 20)));
+	nameLabel->pos.h = twoLines ? 26 : 20;
+	nameLabel->setVisibleSize(Rect(0, 0, width, nameLabel->pos.h), false);
+
+	levelLabel->setText(level);
+	nameLabel->setText(name);
 }
 
 void CHeroWindow::dismissCurrent()

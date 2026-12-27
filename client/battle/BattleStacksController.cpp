@@ -352,9 +352,9 @@ void BattleStacksController::showStackAmountBox(Canvas & canvas, const CStack * 
 	if(settings["battle"]["showHealthBar"].Bool())
 	{
 		double healthMaxType = stack->unitType()->getMaxHealth();
-		double healthMaxStack = stack->getMaxHealth();
+		double healthMaxStack = getDisplayedStackMaxHealth(stack);
 		double healthMaxRatio = std::min(healthMaxStack / healthMaxType, 1.0);
-		double healthRemaining = std::max(getDisplayedStackHealth(stack) - (displayedCount - 1) * healthMaxStack, .0) * healthMaxRatio;
+		double healthRemaining = std::clamp(getDisplayedStackHealth(stack) - (displayedCount - 1) * healthMaxStack, .0, healthMaxStack) * healthMaxRatio;
 		Rect r(boxPosition.x, boxPosition.y - 3, amountBG->width(), 4);
 		canvas.drawColor(r, Colors::RED);
 		canvas.drawColor(Rect(r.x, r.y, (r.w / healthMaxStack) * healthRemaining, r.h), Colors::GREEN);
@@ -477,7 +477,7 @@ void BattleStacksController::stackRemoved(uint32_t stackID)
 
 void BattleStacksController::lockStackAmountBox(const CStack * stack)
 {
-	displayedStackSnapshot.try_emplace(stack->unitId(), DisplayedStackSnapshot{stack->getCount(), stack->getAvailableHealth(), getStackAmountBox(stack)});
+	displayedStackSnapshot.try_emplace(stack->unitId(), DisplayedStackSnapshot{stack->getCount(), stack->getAvailableHealth(), stack->getMaxHealth(), getStackAmountBox(stack)});
 }
 
 void BattleStacksController::unlockStackAmountBox(uint32_t stackID)
@@ -499,6 +499,14 @@ int64_t BattleStacksController::getDisplayedStackHealth(const CStack * stack) co
 	if(it != displayedStackSnapshot.end())
 		return it->second.availableHealth;
 	return stack->getAvailableHealth();
+}
+
+uint32_t BattleStacksController::getDisplayedStackMaxHealth(const CStack * stack) const
+{
+	auto it = displayedStackSnapshot.find(stack->unitId());
+	if(it != displayedStackSnapshot.end())
+		return it->second.maxHealth;
+	return stack->getMaxHealth();
 }
 
 std::shared_ptr<IImage> BattleStacksController::getDisplayedStackAmountBox(const CStack * stack)
@@ -910,12 +918,23 @@ void BattleStacksController::updateHoveredStacks()
 			stackAnimation[stack->unitId()]->setBorderColor(getRestingBorder(stack));
 	}
 
+	const BattleHex hoveredHex = owner.fieldController->getHoveredHex();
+	std::vector<uint32_t> strikers;
+	if(!newStacks.empty() && hoveredHex.isValid())
+		strikers = owner.actionsController->getStrikers(hoveredHex);
+
 	for(const auto * stack : newStacks)
 	{
-		if (vstd::contains(mouseHoveredStacks, stack))
+		const bool isNew = !vstd::contains(mouseHoveredStacks, stack);
+		const bool strikes = vstd::contains(strikers, stack->unitId());
+
+		// another approach to the same hex changes who strikes among the same stacks
+		if(isNew || strikes != vstd::contains(hoveredStrikers, stack->unitId()))
+			stackAnimation[stack->unitId()]->setBorderColor(strikes ? AnimationControls::getOrangeBorder() : AnimationControls::getBlueBorder());
+
+		if(!isNew)
 			continue;
 
-		stackAnimation[stack->unitId()]->setBorderColor(AnimationControls::getBlueBorder());
 		if (stackAnimation[stack->unitId()]->framesInGroup(ECreatureAnimType::MOUSEON) > 0 && stack->alive() && !stack->isFrozen())
 			stackAnimation[stack->unitId()]->playOnce(ECreatureAnimType::MOUSEON);
 	}
@@ -924,6 +943,7 @@ void BattleStacksController::updateHoveredStacks()
 		ENGINE->windows().totalRedraw(); //fix for frozen stack info window and blue border in action bar
 
 	mouseHoveredStacks = newStacks;
+	hoveredStrikers = strikers;
 }
 
 std::vector<const CStack *> BattleStacksController::selectHoveredStacks()

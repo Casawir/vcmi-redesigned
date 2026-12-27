@@ -11,6 +11,7 @@
 #include "CGarrisonInt.h"
 
 #include "Buttons.h"
+#include "GraphicalPrimitiveCanvas.h"
 #include "Images.h"
 #include "TextControls.h"
 #include "RadialMenu.h"
@@ -334,7 +335,8 @@ void CGarrisonSlot::clickPressed(const Point & cursorPosition)
 		{
 			if(creature)
 				owner->selectSlot(this);
-			owner->redraw();
+			// only a repaint of the whole window removes the outline of the stack selected before
+			ENGINE->windows().totalRedraw();
 			refr = true;
 		}
 		else
@@ -477,9 +479,19 @@ CGarrisonSlot::CGarrisonSlot(CGarrisonInt * Owner, int x, int y, SlotID IID, EGa
 	artifactImage->setScale(artifactIconSize);
 	artifactImage->disable();
 
-	selectionImage = std::make_shared<CAnimImage>(imgName, 1);
+	if(Owner->smallIcons)
+	{
+		// some mods replace frame 1 of CPRSMALL with a blank image, so the H3 outline is drawn here
+		auto outline = std::make_shared<GraphicalPrimitiveCanvas>(Rect(0, 0, 32, 32));
+		outline->addRectangle(Point(0, 0), Point(32, 32), ColorRGBA(255, 233, 150));
+		selectionImage = outline;
+	}
+	else
+	{
+		selectionImage = std::make_shared<CAnimImage>(imgName, 1);
+		selectionImage->center(creatureImage->pos.center());
+	}
 	selectionImage->disable();
-	selectionImage->center(creatureImage->pos.center());
 
 	if(Owner->smallIcons)
 	{
@@ -504,7 +516,11 @@ CGarrisonSlot::CGarrisonSlot(CGarrisonInt * Owner, int x, int y, SlotID IID, EGa
 			? ETextAlignment::CENTER
 			: ETextAlignment::BOTTOMRIGHT;
 
-	stackCount = std::make_shared<CLabel>(labelPosW, labelPosH, owner->smallIcons ? FONT_TINY : FONT_MEDIUM, labelAlignment, Colors::WHITE);
+	// the small font has no shadow, so a count over the icon gets a box; in the reversed rows it stands under the icon
+	if(owner->smallIcons && Owner->layout != CGarrisonInt::ESlotsLayout::REVERSED_TWO_ROWS)
+		stackCount = std::make_shared<CCornerLabel>(labelPosW - 2, labelPosH - 1, FONT_TINY); // inside the selection outline
+	else
+		stackCount = std::make_shared<CLabel>(labelPosW, labelPosH, owner->smallIcons ? FONT_TINY : FONT_MEDIUM, labelAlignment, Colors::WHITE);
 
 	// slot frames in the info bar background are drawn around the icon, so clicks on the frame should hit the slot
 	if(Owner->layout == CGarrisonInt::ESlotsLayout::REVERSED_TWO_ROWS)

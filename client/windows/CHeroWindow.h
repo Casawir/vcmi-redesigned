@@ -31,6 +31,7 @@ class CToggleGroup;
 class CGStatusBar;
 class CTextBox;
 class CGarrisonInt;
+class CMultiLineLabel;
 class CSlider;
 
 /// specialty text of the hero type, followed by the specializations the player picked
@@ -89,7 +90,7 @@ class CHeroWindow : public CStatusbarWindow, public IGarrisonHolder, public CWin
 	std::shared_ptr<MoraleLuckBox> morale;
 	std::shared_ptr<MoraleLuckBox> luck;
 	std::vector< std::shared_ptr<CSecSkillPlace>> secSkills;
-	std::vector<std::shared_ptr<CLabel>> secSkillNames;
+	std::vector<std::shared_ptr<CMultiLineLabel>> secSkillNames;
 	std::vector<std::shared_ptr<CLabel>> secSkillValues;
 	std::shared_ptr<CSlider> secSkillSlider;
 
@@ -109,6 +110,9 @@ class CHeroWindow : public CStatusbarWindow, public IGarrisonHolder, public CWin
 	std::shared_ptr<CArtifactsOfHeroMain> arts;
 
 	std::vector<std::shared_ptr<CLabel>> labels;
+
+	/// Writes a secondary skill into its box. A name too wide for it takes a smaller font, and then two lines
+	void setSecSkillText(size_t slot, const std::string & level, const std::string & name);
 
 public:
 	const CGHeroInstance * curHero;

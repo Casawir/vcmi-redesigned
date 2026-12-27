@@ -400,7 +400,7 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 
 	const CSpell * spell = spellID.toSpell();
 	auto targetedTile = sc->tile;
-	const float opacity = sc->echo ? 0.45f : 1.f; // the echo of a spell is drawn faded
+	const float opacity = sc->echo ? 0.6f : 1.f; // the echo of a spell is drawn faded
 
 	const AudioPath & castSoundPath = spell->getCastSound();
 
@@ -523,8 +523,13 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 			{
 				// secondary affected targets (e.g. the sacrificed unit) use a distinct effect if the spell defines one
 				bool useSecondary = affectedIndex > 0 && !spell->animationInfo.affectSecondary.empty();
-				addToAnimationStage(EAnimationEvents::HIT, [this, stack, spell, useSecondary, opacity](){
-					if(useSecondary)
+				// the order against a wounded unit is shown as a blow, so its target flinches halfway through the picture
+				const bool flinches = spell->getHeroOrder() && spell->getHeroOrder()->woundedTargetsOnly;
+				addToAnimationStage(EAnimationEvents::HIT, [this, stack, spell, useSecondary, flinches, opacity](){
+					if(flinches)
+						displaySpellAnimationQueue(spell, spell->animationInfo.affect, stack->getPosition(), false, opacity,
+							[this, stack](){ stacksController->addNewAnim(new HittedAnimation(*this, stack)); });
+					else if(useSecondary)
 						displaySpellAnimationQueue(spell, spell->animationInfo.affectSecondary, stack->getPosition(), false, opacity);
 					else
 						displaySpellEffect(spell, stack->getPosition(), opacity);
@@ -605,7 +610,7 @@ void BattleInterface::displayBattleLog(const std::vector<MetaString> & battleLog
 	}
 }
 
-void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity)
+void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity, const std::function<void()> & onMidpoint)
 {
 	for(const auto & animation : q)
 	{
@@ -633,10 +638,11 @@ void BattleInterface::displaySpellAnimationQueue(const CSpell * spell, const Spe
 			if (!destinationTile.isValid())
 				flags |= EffectAnimation::SCREEN_FILL;
 
-			if (!destinationTile.isValid())
-				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, flags, animation.transparency * opacity));
-			else
-				stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, destinationTile, flags, animation.transparency * opacity));
+			auto * effect = destinationTile.isValid()
+				? new EffectAnimation(*this, animation.resourceName, destinationTile, flags, animation.transparency * opacity)
+				: new EffectAnimation(*this, animation.resourceName, flags, animation.transparency * opacity);
+			effect->onMidpoint = onMidpoint;
+			stacksController->addNewAnim(effect);
 		}
 	}
 }
