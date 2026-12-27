@@ -117,7 +117,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Hold the Line}\n\nAll your units take 20% less damage, this round and the next. Costs 6 zeal.",
+				"description" : "{Hold the Line}\n\nAll your units take 20% less damage from melee attacks and shots, this round and the next. It does not protect against spells or the Hero's Strike. Costs 6 zeal.",
 				"cost" : 6,
 				"power" : 0,
 				"range" : "X",
@@ -228,7 +228,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage, this round and the next. Costs 3 zeal.",
+				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage from melee attacks and shots, this round and the next. It does not strengthen spells or the Hero's Strike. Costs 3 zeal.",
 				"cost" : 3,
 				"power" : 0,
 				"range" : "0",
@@ -315,7 +315,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell. For the rest of the battle your shooters may put it on the unit they hit. Costs the mana of that spell.",
+				"description" : "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell from your book. For the rest of the battle your shooters put it on the unit they hit, at advanced level at most. Costs the mana of that spell.",
 				"cost" : 0,
 				"power" : 0,
 				"range" : "X",

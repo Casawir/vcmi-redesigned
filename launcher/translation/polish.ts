@@ -1825,7 +1825,7 @@ Zmniejsza to bezpieczeństwo połączenia i zwykle powinno pozostać wyłączone
 This starts faster but may allow broken mod data to cause errors or crashes.</source>
         <translation>Pomija walidację zawartości modów.
 
-Gra uruchamia się szybciej, ale uszkodzone dane modów mogą powodować błędy lub zawieszanie.</translation>
+Gra uruchamia się szybciej, ale uszkodzone dane modów mogą powodować błędy lub awarie.</translation>
     </message>
     <message>
         <location filename="../settingsView/csettingsview_moc.ui" line="3578"/>
@@ -4314,7 +4314,7 @@ Czy chcesz kontynuować?</translation>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="683"/>
         <source>&lt;p&gt;Some required Heroes III data files are missing, unsupported or corrupted.&lt;/p&gt;&lt;p&gt;VCMI may not start correctly and could crash during gameplay.&lt;/p&gt;&lt;p&gt;&lt;b&gt;How to fix the problem&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Import the game data again from one of these supported editions:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Heroes of Might and Magic III: Complete&lt;/li&gt;&lt;li&gt;Heroes of Might and Magic III: The Shadow of Death&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;The GOG version of Heroes III Complete is supported. Heroes III HD Edition cannot provide the required base game data.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Niektórych wymaganych plików danych Heroes III brakuje, są nieobsługiwane albo uszkodzone.&lt;/p&gt;&lt;p&gt;VCMI może nie uruchomić się poprawnie i zawiesić się w trakcie gry.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Jak to naprawić&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Zaimportuj ponownie dane gry z jednego z obsługiwanych wydań:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Heroes of Might and Magic III: Complete&lt;/li&gt;&lt;li&gt;Heroes of Might and Magic III: Cień Śmierci&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Obsługiwana jest wersja Heroes III Complete z GOG. Heroes III HD Edition nie dostarcza wymaganych podstawowych danych gry.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Niektórych wymaganych plików danych Heroes III brakuje, są nieobsługiwane albo uszkodzone.&lt;/p&gt;&lt;p&gt;VCMI może nie uruchomić się poprawnie i ulec awarii w trakcie gry.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Jak to naprawić&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Zaimportuj ponownie dane gry z jednego z obsługiwanych wydań:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Heroes of Might and Magic III: Complete&lt;/li&gt;&lt;li&gt;Heroes of Might and Magic III: Cień Śmierci&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Obsługiwana jest wersja Heroes III Complete z GOG. Heroes III HD Edition nie dostarcza wymaganych podstawowych danych gry.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../startGame/StartGameTab.cpp" line="700"/>
@@ -4499,7 +4499,7 @@ Po instalacji musisz ustawić filtr skalowania na x2 lub wyższy, aby zobaczyć 
         <location filename="../startGame/StartGameTab.cpp" line="771"/>
         <location filename="../startGame/StartGameTab.cpp" line="780"/>
         <source>Preset import failed</source>
-        <translation>Import listy modów nie powiódł się</translation>
+        <translation>Import zestawu modów nie powiódł się</translation>
     </message>
     <message>
         <source>Failed to import preset - data in clipboard does not looks like mod preset!</source>

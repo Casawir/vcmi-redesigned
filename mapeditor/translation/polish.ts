@@ -1069,7 +1069,7 @@ Zalecamy używanie edytora map na tablecie (albo z myszką/piórkiem).</translat
     <message>
         <location filename="../mainwindow.cpp" line="989"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="990"/>
@@ -1771,7 +1771,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/mineselector.cpp" line="36"/>
         <source>Resource</source>
-        <translation>Zasób</translation>
+        <translation>Surowiec</translation>
     </message>
     <message>
         <location filename="../templateeditor/mineselector.cpp" line="36"/>
@@ -1906,7 +1906,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="147"/>
         <source>Resource</source>
-        <translation>Zasób</translation>
+        <translation>Surowiec</translation>
     </message>
     <message>
         <location filename="../templateeditor/objectselector.cpp" line="148"/>
@@ -2248,7 +2248,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../inspector/inspector.cpp" line="423"/>
         <source>Resource</source>
-        <translation>Zasób</translation>
+        <translation>Surowiec</translation>
     </message>
     <message>
         <location filename="../inspector/inspector.cpp" line="456"/>
@@ -2288,7 +2288,7 @@ Czy chcesz to zrobić teraz?</translation>
     <message>
         <location filename="../inspector/inspector.cpp" line="535"/>
         <source>Quest</source>
-        <translation>Misja</translation>
+        <translation>Zadanie</translation>
     </message>
     <message>
         <location filename="../inspector/inspector.cpp" line="544"/>
@@ -3083,7 +3083,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/questsourcewidget.ui" line="199"/>
         <source>Quest</source>
-        <translation>Misja</translation>
+        <translation>Zadanie</translation>
     </message>
     <message>
         <source>Repeatable</source>
@@ -3167,7 +3167,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="306"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../inspector/segments/questwidget.ui" line="355"/>
@@ -3309,7 +3309,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="275"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../inspector/segments/rewardwidget.ui" line="324"/>
@@ -3541,7 +3541,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="514"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../inspector/rewardswidget.ui" line="563"/>
@@ -4097,7 +4097,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
         <location filename="../campaigneditor/startingbonus.ui" line="414"/>
         <location filename="../campaigneditor/startingbonus.cpp" line="393"/>
         <source>Resource</source>
-        <translation>Zasób</translation>
+        <translation>Surowiec</translation>
     </message>
     <message>
         <location filename="../campaigneditor/startingbonus.ui" line="100"/>
@@ -4148,7 +4148,7 @@ Dodaj go do wymaganych modów w Ustawieniach ogólnych mapy.</translation>
     <message>
         <location filename="../campaigneditor/startingbonus.ui" line="420"/>
         <source>Resource type</source>
-        <translation>Typ zasobu</translation>
+        <translation>Typ surowca</translation>
     </message>
     <message>
         <location filename="../campaigneditor/startingbonus.cpp" line="36"/>
@@ -4988,7 +4988,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mapsettings/timedevent.ui" line="135"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../mapsettings/timedevent.ui" line="194"/>
@@ -5119,7 +5119,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../inspector/towneventdialog.ui" line="173"/>
         <source>Resources</source>
-        <translation>Zasoby</translation>
+        <translation>Surowce</translation>
     </message>
     <message>
         <location filename="../inspector/towneventdialog.ui" line="205"/>
@@ -5448,7 +5448,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../validator.cpp" line="80"/>
         <source>No human players allowed to play this map</source>
-        <translation>Żaden gracz ludzki nie został dozwolony, by rozegrać tę mapę</translation>
+        <translation>Na tej mapie nie może grać żaden człowiek</translation>
     </message>
     <message>
         <location filename="../validator.cpp" line="91"/>
@@ -5654,7 +5654,7 @@ Strażnik: %3</translation>
     <message>
         <location filename="../mapsettings/victoryconditions.cpp" line="45"/>
         <source>Accumulate resources</source>
-        <translation>Zbierz zasoby</translation>
+        <translation>Zbierz surowce</translation>
     </message>
     <message>
         <location filename="../mapsettings/victoryconditions.cpp" line="46"/>
