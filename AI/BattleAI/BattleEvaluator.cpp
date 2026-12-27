@@ -35,6 +35,9 @@
 #include "../../lib/GameLibrary.h"
 #include "../../lib/CPlayerState.h"
 #include "../../lib/entities/ResourceTypeHandler.h"
+#include "../../lib/modding/IdentifierStorage.h"
+#include "../../lib/modding/ModScope.h"
+#include "../../lib/bonuses/BonusParameters.h"
 
 // TODO: remove
 // Eventually only IBattleInfoCallback and battle::Unit should be used,
@@ -60,6 +63,28 @@ SpellTypes spellType(const CSpell * spell)
 		return SpellTypes::BATTLE;
 
 	return SpellTypes::OTHER;
+}
+
+/// whether a stack which a spell kills may come back: castEval does not run rebirth
+static bool mayBeReborn(const battle::Unit * unit, bool onlyIfSure)
+{
+	const auto rebirth = LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "script", std::string("rebirth"));
+	const auto spent = LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "bonus", std::string("REBIRTH_SPENT"));
+	const auto bonuses = unit->getBonusesOfType(BonusType::BATTLE_EVENT_TRIGGER, ScriptID(rebirth.value()));
+
+	if(unit->hasBonusOfType(static_cast<BonusType>(spent.value())))
+		return false;
+
+	// the server runs the script once for each bonus, with the percentage of that bonus alone
+	return std::ranges::any_of(*bonuses, [&](const auto & bonus)
+	{
+		if(bonus->val <= 0)
+			return false;
+
+		// "guaranteed" raises at least one creature, however small the stack
+		return !onlyIfSure || unit->unitBaseAmount() * bonus->val >= 100
+			|| (bonus->parameters && bonus->parameters->template toCustom<JsonNode>()["guaranteed"].Bool());
+	});
 }
 
 BattleEvaluator::BattleEvaluator(
@@ -1299,6 +1324,28 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 					ps.value += breachScore;
 					breachCastFound = true;
 				}
+
+				// a cast which leaves only the enemy with troops loses the battle, whatever it kills.
+				// Count on the enemy being reborn, and on our own rebirth only when it is certain
+				for(const auto * unit : allUnits)
+				{
+					const auto * before = cb->getBattle(battleID)->battleGetUnitByID(unit->unitId());
+
+					if(unit->alive() || !before || !before->alive() || !mayBeReborn(unit, unit->unitSide() == side))
+						continue;
+
+					auto reborn = state->getForUpdate(unit->unitId());
+
+					// clones, summons and disintegrated stacks are removed when they die
+					if(reborn->ghostPending)
+						continue;
+
+					int64_t health = reborn->getMaxHealth();
+					reborn->heal(health, EHealLevel::RESURRECT, EHealPower::PERMANENT);
+				}
+
+				if(state->battleIsFinished() == CBattleInfoEssentials::otherSide(side))
+					ps.value = std::numeric_limits<float>::lowest();
 
 #if BATTLE_TRACE_LEVEL >= 1
 				logAi->trace("Total score for %s: %2f (action: %2f, friedly damage: %2f, hostile damage: %2f, bonuses: %2f)", ps.spell->getJsonKey(), ps.value, stackActionScore, damageToFriendliesScore, damageToHostilesScore, bonusEffectsScore);
