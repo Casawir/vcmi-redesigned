@@ -334,11 +334,8 @@ void AIGateway::exchangeArmyAndArtifacts(const CGHeroInstance * firstHero, const
 	const bool firstIsMoving = nullkiller->isActive(firstHero);
 	const auto * moving = firstIsMoving ? firstHero : secondHero;
 	const auto * standing = firstIsMoving ? secondHero : firstHero;
-	// hero chains are planned with the standing hero taking the army, except for a main hero reaching a scout
-	const bool movingReceives = nullkiller->heroManager->getHeroRoleOrDefaultInefficient(moving) == HeroRole::MAIN
-		&& nullkiller->heroManager->getHeroRoleOrDefaultInefficient(standing) == HeroRole::SCOUT;
-
-	if(movingReceives)
+	// hero chains are planned with the standing hero taking the army, except when the better fighter reaches him
+	if(nullkiller->heroManager->shouldTakeArmyFrom(moving, standing))
 		giveArmyAndArtifacts(moving, standing);
 	else
 		giveArmyAndArtifacts(standing, moving);

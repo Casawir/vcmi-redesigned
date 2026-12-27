@@ -65,6 +65,26 @@ protected:
 		startWithMap(std::move(builder));
 	}
 
+	/// Planned paths on which the carrier arrives with the army of the other hero
+	static int countChains(NK2AI::Nullkiller & ai, const CGHeroInstance * carrier, const CGHeroInstance * other)
+	{
+		int chains = 0;
+
+		for(int x = 0; x < 36; ++x)
+		{
+			for(int y = 0; y < 36; ++y)
+			{
+				for(const auto & path : ai.pathfinder->getPathInfo(int3(x, y, 0)))
+				{
+					if(path.targetHero == carrier && path.containsHero(other))
+						++chains;
+				}
+			}
+		}
+
+		return chains;
+	}
+
 	/// The server lets two heroes trade without an exchange window only inside the same town
 	void putIntoOneTown(const CGHeroInstance & visiting, const CGHeroInstance & garrisoned) const
 	{
@@ -302,6 +322,32 @@ TEST_F(Nullkiller2_HeroExchange, armyAndWeaponStayTogetherWhenTwoMainHeroesMeet)
 		<< "the hero who got the army would fight it without the better weapon";
 }
 
+TEST_F(Nullkiller2_HeroExchange, betterFighterReachingAnotherMainHeroKeepsTheArmyAndTakesTheirs)
+{
+	startWithStrongAndWeakHero(true);
+
+	auto * strong = findHeroAt(MAIN_POS);
+	auto * weak = findHeroAt(SCOUT_POS);
+	ASSERT_NE(strong, nullptr);
+	ASSERT_NE(weak, nullptr);
+
+	GameHandlerTestClient client(gameState(), PLAYER);
+	const auto gateway = makeGateway(PLAYER, &client);
+	strong->setPrimarySkill(PrimarySkill::ATTACK, 10, ChangeValueMode::ABSOLUTE);
+	preparePlanning(*gateway);
+	putIntoOneTown(*strong, *weak);
+	gateway->nullkiller->setActive(strong, weak->visitablePos());
+
+	auto & heroManager = *gateway->nullkiller->heroManager;
+	ASSERT_GT(heroManager.evaluateHero(strong), heroManager.evaluateHero(weak));
+	ASSERT_EQ(heroManager.getHeroRoleOrDefaultInefficient(weak), NK2AI::HeroRole::MAIN);
+	const auto armyBefore = strong->getArmyStrength();
+	gateway->exchangeArmyAndArtifacts(strong, weak);
+
+	EXPECT_GT(strong->getArmyStrength(), armyBefore);
+	EXPECT_EQ(weaponOf(*strong), ArtifactID(ArtifactID::decode("blackshardOfTheDeadKnight")));
+}
+
 TEST_F(Nullkiller2_HeroExchange, chainsNeverHandTheArmyOfAMainHeroToAScout)
 {
 	// enough pikemen for the strong hero to plan a chain that collects them, and one pikeman of his own,
@@ -317,23 +363,28 @@ TEST_F(Nullkiller2_HeroExchange, chainsNeverHandTheArmyOfAMainHeroToAScout)
 	auto & ai = *gateway->nullkiller;
 	NK2AI::NullkillerTestAccess::prepareState(ai);
 
-	int chainsCarriedByStrong = 0;
-	int chainsCarriedByWeak = 0;
+	EXPECT_GT(countChains(ai, strong, weak), 0);
+	EXPECT_EQ(countChains(ai, weak, strong), 0);
+}
 
-	for(int x = 0; x < 36; ++x)
-	{
-		for(int y = 0; y < 36; ++y)
-		{
-			for(const auto & path : ai.pathfinder->getPathInfo(int3(x, y, 0)))
-			{
-				if(path.targetHero == strong && path.containsHero(weak))
-					++chainsCarriedByStrong;
-				if(path.targetHero == weak && path.containsHero(strong))
-					++chainsCarriedByWeak;
-			}
-		}
-	}
+TEST_F(Nullkiller2_HeroExchange, chainsNeverHandTheArmyOfABetterMainHeroToAWeakerOne)
+{
+	// the armies of the scout case above, with two towns so that both heroes are main ones
+	startWithStrongAndWeakHero(true, 300, 1);
 
-	EXPECT_GT(chainsCarriedByStrong, 0);
-	EXPECT_EQ(chainsCarriedByWeak, 0);
+	auto * strong = findHeroAt(MAIN_POS);
+	auto * weak = findHeroAt(SCOUT_POS);
+	ASSERT_NE(strong, nullptr);
+	ASSERT_NE(weak, nullptr);
+
+	const auto gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	strong->setPrimarySkill(PrimarySkill::ATTACK, 10, ChangeValueMode::ABSOLUTE);
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	ASSERT_EQ(ai.heroManager->getHeroRoleOrDefaultInefficient(weak), NK2AI::HeroRole::MAIN);
+	ASSERT_GT(ai.heroManager->evaluateHero(strong), ai.heroManager->evaluateHero(weak));
+
+	EXPECT_GT(countChains(ai, strong, weak), 0);
+	EXPECT_EQ(countChains(ai, weak, strong), 0);
 }

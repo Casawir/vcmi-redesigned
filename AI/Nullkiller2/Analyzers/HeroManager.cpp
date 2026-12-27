@@ -359,6 +359,17 @@ float HeroManager::evaluateHero(const CGHeroInstance * hero) const
 	return evaluateFightingStrength(hero);
 }
 
+bool HeroManager::shouldTakeArmyFrom(const CGHeroInstance * hero, const CGHeroInstance * other) const
+{
+	return shouldTakeArmy(
+		getHeroRoleOrDefaultInefficient(hero), evaluateHero(hero), getHeroRoleOrDefaultInefficient(other), evaluateHero(other));
+}
+
+bool HeroManager::shouldTakeArmy(HeroRole role, float score, HeroRole otherRole, float otherScore)
+{
+	return role == HeroRole::MAIN && (otherRole != HeroRole::MAIN || score > otherScore);
+}
+
 bool HeroManager::heroCapReached(bool includeGarrisoned) const
 {
 	int heroCount = cc->getHeroCount(aiNk->playerID, includeGarrisoned);

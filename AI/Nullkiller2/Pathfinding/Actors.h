@@ -71,6 +71,7 @@ public:
 	uint32_t initialTurn = 0;
 	uint64_t armyValue;
 	float heroFightingStrength;
+	float heroScore = 0; ///< HeroManager::evaluateHero of the hero, kept here to not repeat it for every pair of nodes
 	uint8_t actorExchangeCount;
 	TResources armyCost;
 

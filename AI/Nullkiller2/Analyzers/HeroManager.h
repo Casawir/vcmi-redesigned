@@ -62,6 +62,10 @@ public:
 	void update();
 	float evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const;
 	float evaluateHero(const CGHeroInstance * hero) const;
+	/// Whether the army of another own hero belongs to this one: a main hero over a scout or over a weaker main hero
+	bool shouldTakeArmyFrom(const CGHeroInstance * hero, const CGHeroInstance * other) const;
+	/// shouldTakeArmyFrom on already known roles and scores, for the pathfinder
+	static bool shouldTakeArmy(HeroRole role, float score, HeroRole otherRole, float otherScore);
 	bool canRecruitHero(const CGTownInstance * t = nullptr) const;
 	bool heroCapReached(bool includeGarrisoned = true) const;
 	/// Whether there are several towns, one hero, a large army in their garrisons and a hero to hire as its carrier

@@ -51,7 +51,7 @@ ChainActor::ChainActor(const CGHeroInstance * hero, HeroRole heroRole, uint64_t 
 
 ChainActor::ChainActor(const ChainActor * carrier, const ChainActor * other, const CCreatureSet * heroArmy)
 	:hero(carrier->hero), heroRole(carrier->heroRole), isMovable(true), creatureSet(heroArmy), chainMask(carrier->chainMask | other->chainMask),
-	baseActor(this), carrierParent(carrier), otherParent(other), heroFightingStrength(carrier->heroFightingStrength),
+	baseActor(this), carrierParent(carrier), otherParent(other), heroFightingStrength(carrier->heroFightingStrength), heroScore(carrier->heroScore),
 	actorExchangeCount(carrier->actorExchangeCount + other->actorExchangeCount), armyCost(carrier->armyCost + other->armyCost), actorAction()
 {
 	armyValue = getHeroArmyStrengthWithCommander(hero, heroArmy);
@@ -100,6 +100,7 @@ std::string ObjectActor::toString() const
 HeroActor::HeroActor(const CGHeroInstance * hero, HeroRole heroRole, uint64_t chainMask, const Nullkiller * aiNk)
 	:ChainActor(hero, heroRole, chainMask)
 {
+	heroScore = aiNk->heroManager->evaluateHero(hero);
 	exchangeMap.reset(new HeroExchangeMap(this, aiNk));
 	setupSpecialActors();
 }
@@ -130,6 +131,7 @@ void ChainActor::setBaseActor(HeroActor * base)
 	creatureSet = base->creatureSet;
 	isMovable = base->isMovable;
 	heroFightingStrength = base->heroFightingStrength;
+	heroScore = base->heroScore;
 	armyCost = base->armyCost;
 	actorAction = base->actorAction;
 	actorExchangeCount = base->actorExchangeCount;

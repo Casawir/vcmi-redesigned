@@ -832,8 +832,8 @@ void HeroChainCalculationTask::calculateHeroChain(
 
 		if(other->actor->isMovable)
 		{
-			// the arriving hero hands its army over, which would leave a main hero's army on a scout
-			if(carrier->actor->heroRole == HeroRole::SCOUT && other->actor->heroRole == HeroRole::MAIN)
+			// the arriving hero hands its army over, unless AIGateway would have it take the army instead
+			if(HeroManager::shouldTakeArmy(other->actor->heroRole, other->actor->heroScore, carrier->actor->heroRole, carrier->actor->heroScore))
 				return;
 
 			bool hasLessMp = carrier->turns > other->turns || (carrier->turns == other->turns && carrier->moveRemains < other->moveRemains);
