@@ -1232,11 +1232,8 @@ void AIGateway::pickBestCreatures(const CArmedInstance * destinationArmy, const 
 void AIGateway::recruitCreatures(const CGDwelling * d, const CArmedInstance * recruiter)
 {
 	//now used only for visited dwellings / towns, not BuyArmy goal
-	for(int i = 0; i < d->creatures.size(); i++)
+	for(int i : ArmyManager::purchaseOrder(*d))
 	{
-		if(!d->creatures[i].second.size())
-			continue;
-
 		int count = d->creatures[i].first;
 		CreatureID creID = d->creatures[i].second.back();
 		ArtifactID warMachine = creID.toCreature()->warMachine;

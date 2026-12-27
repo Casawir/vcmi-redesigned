@@ -209,6 +209,24 @@ static void addCarriedMorale(CArmedInstance & army, const IBonusBearer & carrier
 	}
 }
 
+std::vector<int> ArmyManager::purchaseOrder(const CGDwelling & dwelling)
+{
+	std::vector<int> order;
+
+	for(int i = 0; i < dwelling.creatures.size(); i++)
+	{
+		if(!dwelling.creatures[i].second.empty())
+			order.push_back(i);
+	}
+
+	std::ranges::stable_sort(order, std::ranges::greater(), [&dwelling](int i)
+	{
+		return LIBRARY->creh->getCombatValue().getAIValue(dwelling.creatures[i].second.back().toCreature());
+	});
+
+	return order;
+}
+
 bool ArmyManager::takesWholeSource(const CCreatureSet * source, const std::vector<SlotInfo> & army)
 {
 	return std::ranges::all_of(source->Slots(), [&army](const auto & slot)
@@ -409,7 +427,7 @@ std::shared_ptr<CCreatureSet> ArmyManager::getArmyAvailableToBuyAsCCreatureSet(
 	std::vector<creInfo> creaturesInDwellings;
 	auto army = std::make_shared<TemporaryArmy>();
 
-	for(int i = dwelling->creatures.size() - 1; i >= 0; i--)
+	for(int i : purchaseOrder(*dwelling))
 	{
 		auto ci = infoFromDC(dwelling->creatures[i]);
 
@@ -472,7 +490,7 @@ std::vector<creInfo> ArmyManager::getArmyAvailableToBuy(
 
 	std::set<SlotID> alreadyDisbanded;
 
-	for(int i = dwelling->creatures.size() - 1; i >= 0; i--)
+	for(int i : purchaseOrder(*dwelling))
 	{
 		auto ci = infoFromDC(dwelling->creatures[i]);
 

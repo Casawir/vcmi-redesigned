@@ -182,6 +182,46 @@ TEST_F(Nullkiller2_TownVisit, mainHeroLeavesUnitsThatLowerMoraleInAnEmptyTown)
 	EXPECT_EQ(expectAt<CGTownInstance>(TOWN_POS)->stacksCount(), 2);
 }
 
+TEST_F(Nullkiller2_TownVisit, shortOfGoldTheHighestLevelIsBoughtFirst)
+{
+	start(FactionID::CASTLE, "griffin");
+	const auto pikeman = CreatureID(CreatureID::decode("pikeman"));
+	const auto angel = CreatureID(CreatureID::decode("angel"));
+	const auto * town = expectAt<CGTownInstance>(TOWN_POS);
+
+	SetAvailableCreatures available;
+	available.tid = town->id;
+	available.creatures = town->creatures;
+	available.creatures.at(0) = {14, {pikeman}};
+	available.creatures.at(6) = {1, {angel}};
+	gameState()->apply(available);
+
+	const auto * hero = visitTownWith(MAIN_POS, 0);
+
+	// the price of one angel, which 14 pikemen would cut into
+	SetResources resources;
+	resources.player = PLAYER;
+	resources.res[EGameResID::GOLD] = 3000;
+	resources.res[EGameResID::GEMS] = 1;
+	gameState()->apply(resources);
+
+	gateway->recruitCreatures(town, hero);
+
+	const auto count = [hero](CreatureID creature)
+	{
+		int total = 0;
+		for(const auto & [slot, stack] : hero->Slots())
+		{
+			if(stack->getCreatureID() == creature)
+				total += stack->getCount();
+		}
+		return total;
+	};
+
+	EXPECT_EQ(count(angel), 1);
+	EXPECT_EQ(count(pikeman), 0);
+}
+
 TEST_F(Nullkiller2_TownVisit, mainHeroKeepsUnitsThatOnlyTakeTheMoraleBonus)
 {
 	start(FactionID::CASTLE, "griffin");

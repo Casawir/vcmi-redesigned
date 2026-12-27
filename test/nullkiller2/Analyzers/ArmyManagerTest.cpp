@@ -13,6 +13,7 @@
 #include "mock/TinyH3MBuilder.h"
 #include "nullkiller2/NullkillerTest.h"
 
+#include "lib/mapObjects/CGDwelling.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 
 TEST(Nullkiller2_Analyzers_ArmyManager, armyWithoutOneSourceCreatureDoesNotTakeWholeSource)
@@ -30,6 +31,43 @@ TEST(Nullkiller2_Analyzers_ArmyManager, armyWithoutOneSourceCreatureDoesNotTakeW
 }
 
 using Nullkiller2_Analyzers_ArmyManagerMap = NullkillerTest;
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, shortOfGoldTheStrongestCreatureOfADwellingIsBoughtFirst)
+{
+	const PlayerColor player(0);
+	const CreatureID redDragon(CreatureID::decode("redDragon"));
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(player)
+		.hero({5, 5, 0}, HeroTypeID(0), player)
+		.heroGarrison({{CreatureID::PEASANT, 1}});
+	startWithMap(std::move(builder));
+	const auto gateway = makeGateway(player);
+
+	// as with a Portal of Summoning, which follows the town's own levels
+	CGDwelling dwelling(nullptr);
+	dwelling.creatures = {{1, {redDragon}}, {12, {CreatureID(CreatureID::decode("gnoll"))}}};
+
+	TResources resources;
+	resources[EGameResID::GOLD] = 2500;
+	resources[EGameResID::SULFUR] = 1;
+
+	const auto army = gateway->nullkiller->armyManager->getArmyAvailableToBuy(findHeroAt({5, 5, 0}), &dwelling, resources);
+
+	ASSERT_EQ(army.size(), 1);
+	EXPECT_EQ(army.front().creID, redDragon);
+}
+
+TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, warMachinesAreBoughtBallistaFirst)
+{
+	CGDwelling factory(nullptr);
+	for(const auto * machine : {"ballista", "firstAidTent", "ammoCart"})
+		factory.creatures.push_back({1, {CreatureID(CreatureID::decode(machine))}});
+
+	// the ballista deals damage, so gold must not go to the other two first
+	EXPECT_EQ(NK2AI::ArmyManager::purchaseOrder(factory).front(), 0);
+}
 
 TEST_F(Nullkiller2_Analyzers_ArmyManagerMap, targetKeepsOwnArmyWhenOnlyWantedUnitMustStayInSource)
 {

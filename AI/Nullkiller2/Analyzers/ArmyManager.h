@@ -119,6 +119,10 @@ public:
 		const CGObjectInstance * upgrader,
 		const TResources & availableResources) const override;
 
+	/// Indices of the dwelling's creature entries, strongest creature first, to spend scarce resources in this order.
+	/// A later entry is not always stronger: Portal of Summoning, War Machine Factory
+	static std::vector<int> purchaseOrder(const CGDwelling & dwelling);
+
 	/// True if the army takes every creature type of the source, leaving the source empty
 	static bool takesWholeSource(const CCreatureSet * source, const std::vector<SlotInfo> & army);
 
