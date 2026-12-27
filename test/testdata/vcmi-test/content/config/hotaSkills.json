@@ -1,5 +1,5 @@
-// Minimal Runes skill required as the source of script-generated bonuses, and a skill that
-// grants a level when learned, like HotA Learning.
+// Minimal Runes skill required as the source of script-generated bonuses, an empty Runelore for the
+// skill picks of the bot, and a skill that grants a level when learned, like HotA Learning.
 {
 	"runes" : {
 		"name" : "Runes",
@@ -19,6 +19,15 @@
 		"basic" : { "description" : "{Basic Runes}", "effects" : { "runesCap" : { "val" : 3 } } },
 		"advanced" : { "description" : "{Advanced Runes}", "effects" : { "runesCap" : { "val" : 6 } } },
 		"expert" : { "description" : "{Expert Runes}", "effects" : { "runesCap" : { "val" : 9 } } }
+	},
+	"runelore" : {
+		"name" : "Runelore",
+		"gainChance" : { "might" : 0, "magic" : 0 },
+		"specialty" : [ ],
+		"base" : { "description" : "", "effects" : { } },
+		"basic" : { "description" : "", "effects" : { } },
+		"advanced" : { "description" : "", "effects" : { } },
+		"expert" : { "description" : "", "effects" : { } }
 	},
 	"levelGranting" : {
 		"name" : "Level Granting",

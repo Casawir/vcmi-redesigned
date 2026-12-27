@@ -114,6 +114,31 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesTheRunesOfA
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::DIPLOMACY, runes}), runes);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroWithRunesTakesRuneloreBeforeRaisingOtherSkills)
+{
+	startGame();
+	const SecondarySkill runes(SecondarySkill::decode("vcmi-test:runes"));
+	const SecondarySkill runelore(SecondarySkill::decode("vcmi-test:runelore"));
+	const std::vector<SecondarySkill> owned = {runes, SecondarySkill::OFFENCE, SecondarySkill::EARTH_MAGIC};
+
+	// every skill on offer, as with the whole list on level-up
+	std::vector<SecondarySkill> wholeList = owned;
+	wholeList.push_back(runelore);
+	fighter->secSkills.clear();
+
+	for(int i = 0; i < LIBRARY->skillh->size(); i++)
+	{
+		if(!vstd::contains(wholeList, SecondarySkill(i)) && fighter->canLearnSkillOnLevelUp(SecondarySkill(i)))
+			wholeList.emplace_back(i);
+	}
+
+	EXPECT_EQ(chosen(fighter, owned, wholeList), runelore);
+
+	auto withRunelore = owned;
+	withRunelore.push_back(runelore);
+	EXPECT_NE(chosen(fighter, withRunelore, wholeList), runelore) << "only the first level comes early";
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEconomyAndMovementSkills)
 {
 	startGame();

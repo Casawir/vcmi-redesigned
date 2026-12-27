@@ -577,7 +577,16 @@ void RuneSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill sk
 	if(key.ends_with(":runes"))
 		score = 9;
 	else if(key.ends_with(":runelore"))
-		score = 8;
+	{
+		const bool hasRunes = std::ranges::any_of(hero->secSkills, [](const auto & owned)
+		{
+			return owned.first.hasValue() && owned.first.toSkill()->getJsonKey().ends_with(":runes");
+		});
+
+		// with every skill on offer an owned one is raised before a new one of the same worth,
+		// so the first level must outscore the owned skills
+		score = hasRunes && hero->getSecSkillLevel(skill) == MasteryLevel::NONE ? 11 : 8;
+	}
 }
 
 void EstatesSecondRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
