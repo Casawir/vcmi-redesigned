@@ -40,7 +40,7 @@
 	// - used for fights for towns, against other players and in defence
 	// maxNeutralArmyLossTarget: the same limit for all other fights, e.g. with wandering creatures
 
-	"maxRoamingHeroes" : 2,
+	"maxRoamingHeroes" : 3,
 	"maxRoamingHeroesPerTown" : 1,
 	"maxPass" : 40,
 	"maxPriorityPass" : 40,
