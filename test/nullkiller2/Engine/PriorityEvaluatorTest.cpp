@@ -342,6 +342,63 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, scoutValuesTheCreaturesOfAnOwnDw
 	EXPECT_FALSE(NK2AI::shouldVisit(gateway->nullkiller.get(), full, dwelling));
 }
 
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, onlyAMainHeroPaysMoreToBreakThroughANeutralGuard)
+{
+	startWithMap(makePlannedArmyEvaluationMap());
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto * hero = findHeroAt({6, 5, 0});
+	ASSERT_NE(hero, nullptr);
+	gateway->nullkiller->armyManager->update();
+
+	NK2AI::AIPath path;
+	path.targetHero = hero;
+	path.heroArmy = hero;
+	path.exchangeCount = 1;
+	path.targetObjectDanger = 0;
+	path.armyLoss = 0;
+	path.targetObjectArmyLoss = 0;
+	path.chainMask = 1;
+	auto node = pathNode(*hero, {8, 5, 0});
+	node.cost = 0.5f;
+	path.nodes.push_back(node);
+
+	const auto task = sptr(NK2AI::Goals::Composition()
+		.addNext(NK2AI::Goals::ExplorationPoint({8, 5, 0}, 80))
+		.addNext(NK2AI::Goals::ExecuteHeroChain(path, nullptr)));
+	gateway->nullkiller->dangerHitMap->updateHitMap();
+	auto context = gateway->nullkiller->priorityEvaluator->buildEvaluationContext(task);
+	context.heroRole = NK2AI::HeroRole::MAIN;
+	context.powerRatio = 1;
+	context.armyLossRatio = 2 * gateway->nullkiller->settings->getMaxNeutralArmyLossTarget();
+
+	const auto worth = [&](NK2AI::PriorityEvaluator::PriorityTier tier)
+	{
+		return gateway->nullkiller->priorityEvaluator->evaluate(task, tier, context);
+	};
+	EXPECT_FLOAT_EQ(worth(NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER), 0.0f);
+	EXPECT_GT(worth(NK2AI::PriorityEvaluator::BREAKTHROUGH), 0.0f);
+
+	context.heroRole = NK2AI::HeroRole::SCOUT;
+	EXPECT_FLOAT_EQ(worth(NK2AI::PriorityEvaluator::BREAKTHROUGH), 0.0f);
+	context.heroRole = NK2AI::HeroRole::MAIN;
+
+	context.fightsPlayerOnTheWay = true;
+	context.armyLossRatio = 1.2f * gateway->nullkiller->settings->getMaxArmyLossTarget();
+	EXPECT_FLOAT_EQ(worth(NK2AI::PriorityEvaluator::BREAKTHROUGH), 0.0f);
+	context.fightsPlayerOnTheWay = false;
+
+	context.armyLossRatio = 0.3f;
+	EXPECT_FLOAT_EQ(worth(NK2AI::PriorityEvaluator::BREAKTHROUGH), 0.0f);
+
+	// a fight which reveals nothing
+	context.armyLossRatio = 2 * gateway->nullkiller->settings->getMaxNeutralArmyLossTarget();
+	context.explorePriority = 0;
+	context.skillReward = 10;
+	EXPECT_FLOAT_EQ(worth(NK2AI::PriorityEvaluator::BREAKTHROUGH), 0.0f);
+}
+
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArmyShare)
 {
 	startWithMap(makePlannedArmyEvaluationMap());

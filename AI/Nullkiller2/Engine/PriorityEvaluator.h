@@ -134,7 +134,8 @@ public:
 		ESCAPE,
 		EXPLORE_AND_GATHER, // Includes guarded resources/artifacts/portals
 		DEFEND,
-		MAX_PRIORITY_TIER = DEFEND
+		BREAKTHROUGH, // A main hero with nothing else to do explores past a neutral guard at a higher price
+		MAX_PRIORITY_TIER = BREAKTHROUGH
 	};
 
 private:

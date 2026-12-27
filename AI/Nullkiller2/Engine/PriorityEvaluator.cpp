@@ -54,6 +54,8 @@ constexpr float combatManaArmyShare = 0.1f;
 constexpr uint64_t combatManaArmyFloor = 100000;
 /// A main hero with more army than this and no enemy in sight is worth more exploring than collecting
 constexpr uint64_t searchForEnemiesArmy = 200000;
+// the share of his army a main hero with nothing else to do may lose to explore past a neutral guard
+constexpr float breakthroughArmyLossRatio = 0.25f;
 // a delivery that adds this share of the receiver's strength goes ahead of the receiver's own tasks
 constexpr float largeDeliveryShare = 0.1f;
 
@@ -1776,6 +1778,7 @@ float PriorityEvaluator::evaluate(
 			}
 			case EXPLORE_AND_GATHER:
 			case ESCAPE:
+			case BREAKTHROUGH:
 			// TODO: Mircea: Should not go to something that gives army if no slots available in the hero, but probably not in the evaluator, but in the finder
 			// task.get()->hero->getSlotFor(creature, 7) == false (not sure I get to know which creature is there in Orc Tower building)
 			// /// so I can't know for sure if it fits my stacks or not, but at least we can avoid going there with all 7 stacks occupied by other units
@@ -1788,10 +1791,17 @@ float PriorityEvaluator::evaluate(
 					return 0;
 				if(evaluationContext.buildingCost.marketValue() > 0)
 					return 0;
-				if(maxWillingToLoseForTask - evaluationContext.armyLossRatio < 0)
+				const bool breakthrough = priorityTier == BREAKTHROUGH;
+				// only to open the way: a guard which hides nothing new is not worth the army
+				if(breakthrough && (evaluationContext.heroRole != HeroRole::MAIN || isFightForTownOrAgainstPlayer || !evaluationContext.explorePriority))
+					return 0;
+				const float allowedLoss = breakthrough
+					? std::max(maxWillingToLoseForTask, breakthroughArmyLossRatio)
+					: maxWillingToLoseForTask;
+				if(allowedLoss - evaluationContext.armyLossRatio < 0)
 					return 0;
 
-				if(priorityTier == EXPLORE_AND_GATHER && evaluationContext.enemyHeroDangerRatio > maxEnemyDangerRatio)
+				if(priorityTier != ESCAPE && evaluationContext.enemyHeroDangerRatio > maxEnemyDangerRatio)
 					return 0;
 				// ESCAPE is tried before EXPLORE_AND_GATHER and scores the same targets, so it takes only a hero who has to run.
 				// With any other task here the danger check above never applies.
