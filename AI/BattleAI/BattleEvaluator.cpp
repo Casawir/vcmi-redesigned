@@ -1247,8 +1247,12 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 							damageToHostilesScore += dpsReduce * scoreEvaluator.getPositiveEffectMultiplier();
 						}
 						else
-							// discourage AI making collateral damage with spells
-							damageToFriendliesScore -= 4 * dpsReduce * scoreEvaluator.getNegativeEffectMultiplier();
+						{
+							// discourage AI making collateral damage with spells. The weaker side values its own losses
+							// less to trade more, but a cast must still not count them for less than the enemy's
+							damageToFriendliesScore -= dpsReduce * std::max(
+								4 * scoreEvaluator.getNegativeEffectMultiplier(), scoreEvaluator.getPositiveEffectMultiplier());
+						}
 
 #if BATTLE_TRACE_LEVEL >= 1
 						// Ensure ps.dest is not empty before accessing the first element

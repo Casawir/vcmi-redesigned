@@ -153,6 +153,44 @@ TEST_F(BattleEvaluatorResourceSpellTest, HeroKeepsTheResourcesWhenTheFightIsWon)
 	EXPECT_FALSE(castsWithStrengthRatio(5.0f));
 }
 
+class BattleEvaluatorCollateralTest : public BattleEvaluatorTest
+{
+public:
+	/// whether a much weaker hero casts Armageddon, which also hits his two stacks of elves
+	bool castsArmageddon(int pikemanStacks)
+	{
+		const SpellID spell(SpellID::ARMAGEDDON);
+		teachSpell(defenderSideHero, spell);
+		defenderSideHero->mana = 1000;
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 100);
+		addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 7), 100);
+		for(int i = 0; i < pikemanStacks; ++i)
+			addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 2 + i), 500);
+		battle()->activeStack = elves->unitId();
+
+		ActionRecordingClient client;
+		evaluateAsDefender();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 0.1f, 2);
+		evaluator.selectStackAction(elves);
+
+		const bool cast = evaluator.attemptCastingSpell(elves);
+		return cast && client.actions.size() == 1 && client.actions[0].spell == spell;
+	}
+};
+
+TEST_F(BattleEvaluatorCollateralTest, AWeakerHeroDoesNotCastWhatCostsHimMoreThanTheEnemy)
+{
+	EXPECT_FALSE(castsArmageddon(1));
+}
+
+TEST_F(BattleEvaluatorCollateralTest, AWeakerHeroCastsWhatCostsTheEnemyMore)
+{
+	EXPECT_TRUE(castsArmageddon(7));
+}
+
 class BattleEvaluatorOrdersTest : public BattleEvaluatorTest
 {
 public:
