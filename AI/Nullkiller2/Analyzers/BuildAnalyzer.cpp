@@ -297,6 +297,15 @@ void BuildAnalyzer::updateOtherBuildings(TownDevelopmentInfo & developmentInfo,
 	otherBuildings.push_back({ BuildingID::SPECIAL_2 });
 	otherBuildings.push_back({ BuildingID::SPECIAL_3 });
 	otherBuildings.push_back({ BuildingID::SPECIAL_4 });
+
+	// a mod may put a further level of a special building under an ID that is not listed above
+	const std::array specials = {BuildingID::SPECIAL_1, BuildingID::SPECIAL_2, BuildingID::SPECIAL_3, BuildingID::SPECIAL_4};
+	for(const auto & [id, building] : developmentInfo.town->getTown()->buildings)
+	{
+		if(!vstd::contains(specials, id) && vstd::contains(specials, building->upgrade) && developmentInfo.town->hasBuilt(building->upgrade))
+			otherBuildings.push_back({id});
+	}
+
 	otherBuildings.push_back({ BuildingID::MARKETPLACE });
 
 	for(auto & buildingSet : otherBuildings)

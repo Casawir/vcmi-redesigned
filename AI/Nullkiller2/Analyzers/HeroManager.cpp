@@ -77,7 +77,7 @@ const SecondarySkillEvaluator HeroManager::scoutSkillsEvaluator = SecondarySkill
 		std::make_shared<LevelUpGrantingSkillRule>()
 	});
 
-// the hero who fights the big battles; Resistance and the skills mods add are not listed and count as middling
+// the hero who fights the big battles; unlisted skills count as middling, except the rune skills of the mods
 const SecondarySkillEvaluator HeroManager::fighterLevelUpEvaluator = SecondarySkillEvaluator(
 	{
 		std::make_shared<SecondarySkillScoreMap>(
@@ -111,7 +111,8 @@ const SecondarySkillEvaluator HeroManager::fighterLevelUpEvaluator = SecondarySk
 				{SecondarySkill::NAVIGATION, 0},
 				{SecondarySkill::MYSTICISM, 0}
 			},
-			4)
+			4),
+		std::make_shared<RuneSkillRule>()
 	});
 
 // scouts, couriers and heroes sitting in a town
@@ -562,6 +563,20 @@ void AtLeastOneMagicRule::evaluateScore(const CGHeroInstance * hero, SecondarySk
 
 	if(!heroHasAnyMagic)
 		score += 1;
+}
+
+void RuneSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
+{
+	if(!skill.hasValue())
+		return;
+
+	const std::string key = skill.toSkill()->getJsonKey();
+
+	// Runes are free in battle, the rune spells of Runelore cost resources
+	if(key.ends_with(":runes"))
+		score = 9;
+	else if(key.ends_with(":runelore"))
+		score = 8;
 }
 
 void LevelUpGrantingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const

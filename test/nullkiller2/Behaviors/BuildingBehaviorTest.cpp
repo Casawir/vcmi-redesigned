@@ -21,6 +21,8 @@
 #include "lib/mapObjects/CGTownInstance.h"
 #include "lib/CPlayerState.h"
 #include "lib/entities/faction/CTown.h"
+#include "lib/entities/building/CBuilding.h"
+#include "lib/ScopeGuard.h"
 
 namespace
 {
@@ -112,6 +114,33 @@ TEST_F(Nullkiller2_Behaviors_BuildingBehavior, offersTheFourthMageGuildLevelWher
 	EXPECT_TRUE(std::ranges::any_of(developmentInfos.front().toBuild, [](const NK2AI::BuildingInfo & info)
 	{
 		return info.id == BuildingID::MAGES_GUILD_4;
+	}));
+}
+
+TEST_F(Nullkiller2_Behaviors_BuildingBehavior, offersAFurtherLevelOfASpecialBuildingUnderAnUnlistedId)
+{
+	const auto towns = startWithTowns(1);
+
+	// a mod's third level of a special building, like the Runic Shrine of the Highlands mod
+	const BuildingID furtherLevel = BuildingID::EXTRA_TOWN_HALL;
+	auto & buildings = const_cast<CTown *>(towns[0]->getTown())->buildings;
+	auto building = std::make_unique<CBuilding>(*buildings.at(BuildingID::SPECIAL_3));
+	building->bid = furtherLevel;
+	building->upgrade = BuildingID::SPECIAL_3;
+	ASSERT_TRUE(buildings.emplace(furtherLevel, std::move(building)).second);
+	// the town type is shared by the other tests
+	const auto restore = vstd::makeScopeGuard([&buildings, furtherLevel]() { buildings.erase(furtherLevel); });
+	add(towns[0], {BuildingID::SPECIAL_3});
+
+	gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	const auto & developmentInfos = ai.buildAnalyzer->getDevelopmentInfo();
+	ASSERT_EQ(developmentInfos.size(), 1);
+	EXPECT_TRUE(std::ranges::any_of(developmentInfos.front().toBuild, [furtherLevel](const NK2AI::BuildingInfo & info)
+	{
+		return info.id == furtherLevel;
 	}));
 }
 

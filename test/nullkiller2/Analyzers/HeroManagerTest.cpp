@@ -106,6 +106,14 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesCombatSkill
 	EXPECT_EQ(chosen(fighter, {SecondarySkill::EAGLE_EYE}, {SecondarySkill::EAGLE_EYE, SecondarySkill::RESISTANCE}), SecondarySkill::RESISTANCE);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesTheRunesOfAModdedTown)
+{
+	startGame();
+	const SecondarySkill runes(SecondarySkill::decode("vcmi-test:runes"));
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::DIPLOMACY, runes}), runes);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEconomyAndMovementSkills)
 {
 	startGame();

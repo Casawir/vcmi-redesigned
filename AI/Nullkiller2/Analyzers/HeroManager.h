@@ -116,6 +116,13 @@ public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
+// The skills of the rune towns come from mods and have no fixed ID, so they are matched by name
+class RuneSkillRule : public ISecondarySkillRule
+{
+public:
+	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
+};
+
 // Skills that grant a level-up when gained are worth an extra level
 class LevelUpGrantingSkillRule : public ISecondarySkillRule
 {
