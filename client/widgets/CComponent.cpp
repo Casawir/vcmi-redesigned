@@ -190,12 +190,15 @@ size_t CComponent::getIndex() const
 		case ComponentType::NONE:
 			return 0;
 		case ComponentType::PRIM_SKILL:
+			// PSKIL42, the medium set, has the mana points at frame 3 and knowledge at 5, the other sets have them swapped
+			if(size == medium && data.subType.as<PrimarySkill>() == PrimarySkill::KNOWLEDGE)
+				return 5;
 			return data.subType.getNum();
 		case ComponentType::EXPERIENCE:
 		case ComponentType::LEVEL:
 			return 4; // for whatever reason, in H3 experience icon is located in primary skills icons
 		case ComponentType::MANA:
-			return 5; // for whatever reason, in H3 mana points icon is located in primary skills icons
+			return size == medium ? 3 : 5; // for whatever reason, in H3 mana points icon is located in primary skills icons
 		case ComponentType::SEC_SKILL:
 			return data.subType.getNum() * 3 + 3 + data.value.value_or(1) - 1;
 		case ComponentType::RESOURCE:

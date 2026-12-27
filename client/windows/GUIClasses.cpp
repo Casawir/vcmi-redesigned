@@ -546,8 +546,25 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 
 	//%s has gained a level.
 	MetaString mainTitleText;
-	mainTitleText.appendTextID(startingSkill ? "vcmi.levelUp.startingSkill" : "core.genrltxt.444");
+	int totalPicks = 0;
+
+	if(startingSkill)
+		for(const auto & skill : hero->getHeroType()->secSkillsInit)
+			totalPicks += skill.second;
+
+	// a shorter wording with the count, so that it stays inside the title bar
+	if(totalPicks > 1)
+		mainTitleText.appendTextID("vcmi.levelUp.startingSkillOf");
+	else
+		mainTitleText.appendTextID(startingSkill ? "vcmi.levelUp.startingSkill" : "core.genrltxt.444");
+
 	mainTitleText.replaceTextID(hero->getNameTextID());
+
+	if(totalPicks > 1)
+	{
+		mainTitleText.replaceNumber(totalPicks - hero->startingSkillPicks + 1);
+		mainTitleText.replaceNumber(totalPicks);
+	}
 
 	mainTitle = std::make_shared<CLabel>(192, 33, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, mainTitleText.toString(&GAME->translator()));
 
@@ -610,7 +627,8 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	skillValueText.appendTextID("core.priskill", pskill.getNum());
 	skillValueText.appendRawString(" +1");
 
-	skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("PSKIL42"), pskill.getNum(), 0, 174, 190);
+	// in PSKIL42 knowledge is at frame 5
+	skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("PSKIL42"), pskill == PrimarySkill::KNOWLEDGE ? 5 : pskill.getNum(), 0, 174, 190);
 	skillValue = std::make_shared<CLabel>(192, 253, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, skillValueText.toString(&GAME->translator()));
 }
 
@@ -688,8 +706,11 @@ void CLevelWindow::createSkillGrid()
 		const SecondarySkill skill = sortedSkills[i];
 		auto comp = std::make_shared<CSelectableComponent>(ComponentType::SEC_SKILL, skill, hero->getSecSkillLevel(skill) + 1, CComponent::small);
 
-		std::string name = comp->getSubtitle();
-		std::replace(name.begin(), name.end(), '\n', ' ');
+		const int level = hero->getSecSkillLevel(skill) + 1;
+		MetaString nameText;
+		nameText.appendTextID("vcmi.levelUp.skillName." + std::to_string(level));
+		nameText.replaceName(skill);
+		const std::string name = nameText.toString(&GAME->translator());
 		comp->removeSubtitle();
 
 		const int inRow = std::min<int>(columns, sortedSkills.size() - i / columns * columns);
@@ -701,30 +722,43 @@ void CLevelWindow::createSkillGrid()
 
 		// the number keys can not reach a list of this size
 		comp->assignedKey = EShortcut::NONE;
-		const int level = hero->getSecSkillLevel(skill) + 1;
 		// the yellow line names the skill under the cursor, and the picked one when the cursor is elsewhere
-		comp->onHover = [this, name](bool on)
+		comp->onHover = [this, i, name](bool on)
 		{
 			const std::string picked = gridSelection >= 0 ? skillNames[gridSelection] : LIBRARY->generaltexth->translate("vcmi.levelUp.chooseSkill");
 			skillName->setText(on ? name : picked);
+			showStartingSkillIcon(on ? i : gridSelection);
 		};
 		skillNames.push_back(name);
-		comp->onSelect = [this, i, name, skill, level]()
+		comp->onSelect = [this, i, name]()
 		{
-			OBJECT_CONSTRUCTION;
 			if(gridSelection >= 0)
 				skillGrid[gridSelection]->select(false);
 			gridSelection = i;
 			skillGrid[i]->select(true);
 			skillName->setText(name);
-			// and the picked icon into its frame, which is empty without a primary skill
-			if(startingSkill)
-				skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("SECSKILL"), skill.getNum() * 3 + 2 + level, 0, 172, 190);
+			showStartingSkillIcon(i);
 			redraw();
 		};
 		comp->onChoose = std::bind(&CLevelWindow::submitSelection, this);
 		skillGrid.push_back(comp);
 	}
+}
+
+void CLevelWindow::showStartingSkillIcon(int index)
+{
+	// the frame for the primary skill is empty when a starting skill is asked for
+	if(!startingSkill)
+		return;
+
+	OBJECT_CONSTRUCTION;
+	skillIcon.reset();
+	if(index >= 0)
+	{
+		const SecondarySkill skill = sortedSkills.at(index);
+		skillIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("SECSKILL"), skill.getNum() * 3 + 3 + hero->getSecSkillLevel(skill), 0, 172, 190);
+	}
+	redraw();
 }
 
 void CLevelWindow::submitSelection()

@@ -920,6 +920,10 @@
 	"vcmi.list.or": " lub ",
 	"vcmi.levelUp.chooseSkill": "Wybierz umiejętność",
 	"vcmi.levelUp.startingSkill": "%s wybiera umiejętność startową",
+	"vcmi.levelUp.startingSkillOf": "%s: umiejętność startowa %d z %d",
+	"vcmi.levelUp.skillName.1": "%s (poziom podstawowy)",
+	"vcmi.levelUp.skillName.2": "%s (poziom zaawansowany)",
+	"vcmi.levelUp.skillName.3": "%s (poziom mistrzowski)",
 
 	"vcmi.lobby.author": "Autor",
 	"vcmi.lobby.backToLobby": "Powrót do lobby",

@@ -63,7 +63,7 @@ bool hasComputerInTeam(PlayerColor color)
 }
 
 CAllianceWindow::CAllianceWindow()
-	: CWindowObject(PLAYER_COLORED | BORDERED, ImagePath::builtin("DIBOXBCK"))
+	: CWindowObject(BORDERED) // the base picture has a fixed height, the window does not
 {
 	OBJECT_CONSTRUCTION;
 

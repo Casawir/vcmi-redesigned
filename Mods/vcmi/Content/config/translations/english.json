@@ -920,6 +920,10 @@
 	"vcmi.list.or": " or ",
 	"vcmi.levelUp.chooseSkill": "Choose a skill",
 	"vcmi.levelUp.startingSkill": "%s picks a starting skill",
+	"vcmi.levelUp.startingSkillOf": "%s: starting skill %d of %d",
+	"vcmi.levelUp.skillName.1": "Basic %s",
+	"vcmi.levelUp.skillName.2": "Advanced %s",
+	"vcmi.levelUp.skillName.3": "Expert %s",
 
 	"vcmi.lobby.author": "Author",
 	"vcmi.lobby.backToLobby": "Return to lobby",

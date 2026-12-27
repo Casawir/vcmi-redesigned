@@ -176,6 +176,8 @@ class CLevelWindow : public CWindowObject
 	void createLevelUpControls(PrimarySkill pskill);
 	void createSkillBox();
 	void createSkillGrid();
+	/// icon of the skill at this place of the grid, or an empty frame for -1
+	void showStartingSkillIcon(int index);
 	void submitSelection();
 	void answer(ui32 selection);
 
