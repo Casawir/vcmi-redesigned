@@ -1694,6 +1694,9 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	list["ownType"]["hero"].String() = "orrin";
 	list["otherType"]["order"].Integer() = 3;
 	list["otherType"]["hero"].String() = "cragHack";
+	// mephala and tazar have the same specialty, armorer
+	list["twin"]["order"].Integer() = 4;
+	list["twin"]["hero"].String() = "mephala";
 	// a copy of a hero whose mod is not there is for nobody
 	list["ghost"]["hero"].String() = "noSuchHero";
 	// the hero is at level 1
@@ -1712,7 +1715,7 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	ASSERT_TRUE(hero->setCreature(SlotID(0), CreatureID(0), 1));
 	ASSERT_TRUE(hero->setCreature(SlotID(6), CreatureID(12), 100000));
 
-	const std::vector<std::string> expected{"recruit", "army", "either", "otherType"};
+	const std::vector<std::string> expected{"recruit", "army", "either", "otherType", "twin"};
 	EXPECT_EQ(hero->specializationsToChooseFrom(), expected);
 
 	const auto & settings = gameState()->getSettings();
@@ -1728,6 +1731,11 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	EXPECT_EQ(mixed.back(), ')') << mixed;
 	const auto veteran = HeroSpecialization("veteran", settings).requirementsText().toString(LIBRARY->staticTexts());
 	EXPECT_NE(veteran.find("25"), std::string::npos) << veteran;
+
+	// a copy of the hero's own specialty would add up with it, whichever hero it is taken from
+	hero->setHeroType(HeroTypeID(HeroTypeID::decode("tazar")));
+	EXPECT_FALSE(HeroSpecialization("twin", settings).isAvailableTo(*hero));
+	EXPECT_TRUE(HeroSpecialization("otherType", settings).isAvailableTo(*hero));
 }
 
 TEST_F(LevelUpActivityTest, answerNamingASupersededQuestionIsIgnored)

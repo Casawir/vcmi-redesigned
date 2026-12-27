@@ -49,6 +49,22 @@ static int armyShare(const CGHeroInstance & hero, const Predicate & predicate)
 	return total > 0 ? static_cast<int>(accepted * 100 / total) : 0;
 }
 
+/// Specialty of a hero type without the fields that differ between two types with the same specialty
+static std::vector<std::string> specialtyKey(const HeroTypeID & type)
+{
+	std::vector<std::string> result;
+	for(const auto & bonus : type.toHeroType()->specialty)
+	{
+		JsonNode node = bonus->toJsonNode();
+		node.Struct().erase("sourceType");
+		node.Struct().erase("sourceID");
+		node.Struct().erase("description");
+		result.push_back(node.toCompactString());
+	}
+	std::ranges::sort(result);
+	return result;
+}
+
 static std::optional<CreatureID> creatureFromJson(const JsonNode & node)
 {
 	const auto index = LIBRARY->identifiers()->getIdentifier("creature", node);
@@ -230,8 +246,8 @@ bool HeroSpecialization::isAvailableTo(const CGHeroInstance & hero) const
 		return false;
 
 	const auto source = copiedHeroType();
-	// the specialty of the hero's own type is his already
-	if(source && *source == hero.getHeroTypeID())
+	// a second copy of the hero's own specialty would add up with it
+	if(source && specialtyKey(*source) == specialtyKey(hero.getHeroTypeID()))
 		return false;
 	return meets(config["requires"], hero);
 }
