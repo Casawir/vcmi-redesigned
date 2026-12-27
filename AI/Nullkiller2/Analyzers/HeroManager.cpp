@@ -136,7 +136,8 @@ const SecondarySkillEvaluator HeroManager::supportLevelUpEvaluator = SecondarySk
 				{SecondarySkill::LEADERSHIP, 2},
 				{SecondarySkill::LUCK, 2},
 				{SecondarySkill::TACTICS, 1}
-			})
+			}),
+		std::make_shared<EstatesSecondRule>()
 	});
 
 float HeroManager::evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const
@@ -577,6 +578,13 @@ void RuneSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill sk
 		score = 9;
 	else if(key.ends_with(":runelore"))
 		score = 8;
+}
+
+void EstatesSecondRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
+{
+	// helpers rarely level up, so the second starting pick is often the only chance for Estates
+	if(skill == SecondarySkill::ESTATES && !hero->secSkills.empty() && hero->getSecSkillLevel(skill) == MasteryLevel::NONE)
+		score += 1;
 }
 
 void LevelUpGrantingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const

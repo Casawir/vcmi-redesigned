@@ -123,6 +123,25 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEconomyAndMove
 	EXPECT_EQ(chosen(support, {SecondarySkill::OFFENCE}, {SecondarySkill::EAGLE_EYE, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroTakesEstatesBeforeRaisingLogistics)
+{
+	startGame();
+
+	// every skill on offer, as for the starting skills picked at hire
+	std::vector<SecondarySkill> wholeList = {SecondarySkill::LOGISTICS};
+	support->secSkills.clear();
+
+	for(int i = 0; i < LIBRARY->skillh->size(); i++)
+	{
+		if(SecondarySkill(i) != SecondarySkill::LOGISTICS && support->canLearnSkillOnLevelUp(SecondarySkill(i)))
+			wholeList.emplace_back(i);
+	}
+
+	EXPECT_EQ(chosen(support, {}, wholeList), SecondarySkill::LOGISTICS);
+	EXPECT_EQ(chosen(support, {SecondarySkill::LOGISTICS}, wholeList), SecondarySkill::ESTATES);
+	EXPECT_EQ(chosen(support, {SecondarySkill::LOGISTICS, SecondarySkill::ESTATES}, wholeList), SecondarySkill::LOGISTICS);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroKeepsTheRolledPrimarySkill)
 {
 	startGame();

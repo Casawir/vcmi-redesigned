@@ -123,6 +123,13 @@ public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
+// A helper takes Estates before raising its first skill, unless that one is its specialty
+class EstatesSecondRule : public ISecondarySkillRule
+{
+public:
+	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
+};
+
 // Skills that grant a level-up when gained are worth an extra level
 class LevelUpGrantingSkillRule : public ISecondarySkillRule
 {
