@@ -54,6 +54,8 @@ constexpr float combatManaArmyShare = 0.1f;
 constexpr uint64_t combatManaArmyFloor = 100000;
 /// A main hero with more army than this and no enemy in sight is worth more exploring than collecting
 constexpr uint64_t searchForEnemiesArmy = 200000;
+// a delivery that adds this share of the receiver's strength goes ahead of the receiver's own tasks
+constexpr float largeDeliveryShare = 0.1f;
 
 float evaluateEnemyTownConquestValue(float baseValue, int visibleEnemyTownCount)
 {
@@ -944,6 +946,9 @@ public:
 		evaluationContext.danger = heroExchange.exchangePath.getTotalDanger();
 		evaluationContext.heroRole = giverHeroRole;
 		evaluationContext.isExchange = true;
+
+		if(heroExchange.exchangePath.turn() == 0 && additionalArmyRatio >= largeDeliveryShare)
+			evaluationContext.deliveryReceiver = heroExchange.hero;
 	}
 };
 

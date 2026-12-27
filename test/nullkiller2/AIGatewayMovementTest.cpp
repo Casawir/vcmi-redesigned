@@ -190,6 +190,52 @@ TEST_F(Nullkiller2_AIGateway, mergesSingleCreaturesBackBeforePlanning)
 	EXPECT_EQ(hero->getStackCount(SlotID(0)), 13);
 }
 
+TEST_F(Nullkiller2_AIGateway, plansAgainWhenNothingIsLeftToRunAfterAFailedTask)
+{
+	const std::vector<int3> nearPiles = {{7, 5, 0}, {7, 25, 0}};
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false)
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 10}})
+		.hero({5, 25, 0}, HeroTypeID(1), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 10}});
+	for(const auto & pile : nearPiles)
+		builder.resource(pile, GameResID::GOLD, 1000);
+	builder.resource({12, 5, 0}, GameResID::GOLD, 500)
+		.resource({12, 25, 0}, GameResID::GOLD, 500);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+
+	client = std::make_unique<ScriptedMovementClient>(gameState());
+	callback = makeCallback(PLAYER, client.get());
+	gateway = makeGateway(callback);
+	client->notify(*gateway);
+	const auto heroes = callback->getHeroesInfo();
+	ASSERT_EQ(heroes.size(), 2);
+	const std::vector<int3> starts = {heroes[0]->visitablePos(), heroes[1]->visitablePos()};
+
+	// the first step fails, and by then the pile the other hero was about to take is gone
+	client->failMovement();
+	client->afterMovement = [&]()
+	{
+		client->acceptMovement();
+		for(const auto & pile : nearPiles)
+			for(const auto * object : callback->getVisitableObjs(pile))
+				if(object->ID == Obj::RESOURCE)
+				{
+					RemoveObject taken(object->id, PLAYER);
+					gameState()->apply(taken);
+				}
+		gateway->invalidatePaths();
+	};
+
+	gateway->nullkiller->makeTurn();
+
+	for(int i = 0; i < 2; ++i)
+		EXPECT_NE(heroes[i]->visitablePos(), starts[i]) << "hero " << i << " stood the whole day";
+}
+
 TEST_F(Nullkiller2_AIGateway, stopsRouteWhenMoveConsumesLastMovementPoint)
 {
 	startGame();

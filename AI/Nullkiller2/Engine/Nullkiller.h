@@ -78,6 +78,9 @@ enum class TaskFailureAction
 
 TaskFailureAction chooseTaskFailureAction(bool hasAnySuccess, bool hasRemainingTasks, bool canReplan);
 
+/// Puts off the own tasks of a hero who can be given a large army this turn, so that he is still there when it arrives
+void waitForDeliveries(const Goals::TGoalVec & tasks, const std::map<const Goals::AbstractGoal *, EvaluationContext> & contexts);
+
 class NullkillerTestAccess;
 
 class Nullkiller
