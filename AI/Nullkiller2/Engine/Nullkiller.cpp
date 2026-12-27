@@ -349,6 +349,10 @@ void Nullkiller::updateState()
 	std::map<std::string, uint64_t> methodToElapsedMs = {};
 	logAi->trace("PERFORMANCE: NK2 AI updateState started");
 
+	// a building may level up the visiting hero: the server rejects requests until the answer,
+	// and answering rebuilds the hero roles that planning reads without aiStateMutex
+	aiGw->waitTillFree();
+
 	makingTurnInterruption.interruptionPoint();
 	// planning expects one stack per creature; done before the lock, as the server replies to each merge
 	for(const auto * hero : cc->getHeroesInfo())

@@ -26,6 +26,8 @@ public:
 
 	static void prepareState(Nullkiller & ai)
 	{
+		// held as in makeTurn: waiting for open questions releases it
+		std::shared_lock gameStateLock(CGameState::mutex);
 		ai.resetState();
 		ai.updateState();
 	}

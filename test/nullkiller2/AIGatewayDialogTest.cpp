@@ -112,3 +112,21 @@ TEST_F(Nullkiller2_AIGatewayDialog, theAnswerIsTheSkillAloneWhenTheGameRollsTheP
 {
 	EXPECT_EQ(answerToLevelUp("orrin", false, {3, 3, 1, 1}, PrimarySkill::DEFENSE), 1);
 }
+
+TEST_F(Nullkiller2_AIGatewayDialog, planningWaitsForAnUnansweredQuestion)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false).playerActive(PLAYER).hero({5, 5, 0}, HeroTypeID(0), PLAYER);
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(PLAYER);
+	// e.g. a level-up from a building, answered on another thread
+	gateway->status.addQuestion(QuestionID(7), "Hero got a level");
+
+	auto planning = std::async(std::launch::async, [&gateway]() { NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller); });
+	EXPECT_EQ(planning.wait_for(std::chrono::milliseconds(500)), std::future_status::timeout);
+
+	gateway->status.attemptedAnsweringQuestion(QuestionID(7), 1);
+	gateway->status.receivedAnswerConfirmation(1, 1);
+	planning.get();
+}
