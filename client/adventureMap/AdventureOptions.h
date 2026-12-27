@@ -42,6 +42,9 @@ class AdventureOptions : public CStatusbarWindow
 	/// Labels for the currently visible buttons (enhanced mode only)
 	std::vector<std::shared_ptr<CMultiLineLabel>> buttonLabels;
 
+	/// Classic mode only: the entry next to the OK button, outside the five rows of the ADVOPTS picture
+	std::shared_ptr<CButton> extraButton;
+
 	/// Scrollbar – only created when allEntries.size() > MAX_VISIBLE
 	std::shared_ptr<CSlider> scrollBar;
 
@@ -49,6 +52,8 @@ class AdventureOptions : public CStatusbarWindow
 	static constexpr int BUTTON_START_Y = 23;
 	static constexpr int BUTTON_STEP    = 58;
 	static constexpr int MAX_VISIBLE    = 5;
+
+	std::shared_ptr<CButton> createButton(const ButtonEntry & be, const Point & position);
 
 	/// (Re)creates the visible buttons for the given scroll position.
 	void rebuildVisibleButtons(int scrollPos, bool enhanced);

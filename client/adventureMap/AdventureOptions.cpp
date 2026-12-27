@@ -50,6 +50,7 @@ AdventureOptions::AdventureOptions()
 
 	const JsonNode config(JsonPath::builtin("config/widgets/adventureOptions"));
 	bool generatedButtons = false;
+	std::optional<ButtonEntry> extraEntry;
 
 	// Pre-parse all entries from JSON into ButtonEntry records
 	for(const JsonNode & entry : config["buttons"].Vector())
@@ -58,7 +59,11 @@ AdventureOptions::AdventureOptions()
 		const EShortcut   shortcut   = ENGINE->shortcuts().findShortcut(shortcutId);
 
 		AnimationPath animPath;
-		if(enhanced && !entry["overlay"].isNull())
+		if(!enhanced && entry["classic"].Bool())
+		{
+			animPath = AnimationPath::builtin("settingsWindow/button80");
+		}
+		else if(enhanced && !entry["overlay"].isNull())
 		{
 			const std::string overlayName = entry["overlay"].String();
 			animPath = AnimationPath::builtin("SPRITES/" + overlayName);
@@ -96,7 +101,11 @@ AdventureOptions::AdventureOptions()
 		const std::string labelKey = entry["label"].isNull() ? "" : entry["label"].String();
 		be.labelKey  = enhanced ? labelKey : "";
 		be.hoverText = labelKey.empty() ? "" : LIBRARY->generaltexth->translate(labelKey);
-		allEntries.push_back(std::move(be));
+		// the ADVOPTS picture has baked labels for its five rows, so the list cannot take a sixth one
+		if(!enhanced && entry["classic"].Bool())
+			extraEntry = std::move(be);
+		else
+			allEntries.push_back(std::move(be));
 	}
 	if(generatedButtons)
 		ENGINE->renderHandler().updateGeneratedAssets();
@@ -106,6 +115,13 @@ AdventureOptions::AdventureOptions()
 	const int initScroll  = std::clamp(savedScroll, 0, std::max(0, static_cast<int>(allEntries.size()) - MAX_VISIBLE));
 
 	rebuildVisibleButtons(initScroll, enhanced);
+
+	if(extraEntry)
+	{
+		// next to the OK button: a sixth row would cover the frame of the picture
+		extraButton = createButton(*extraEntry, Point(111, 313));
+		extraButton->setTextOverlay(extraEntry->hoverText, FONT_SMALL, Colors::WHITE);
+	}
 
 	// Scrollbar – only when there are more buttons than fit
 	if(static_cast<int>(allEntries.size()) > MAX_VISIBLE)
@@ -141,6 +157,15 @@ AdventureOptions::AdventureOptions()
 	statusbar = CGStatusBar::create(std::make_shared<CPicture>(background->getSurface(), Rect(8, pos.h - 26, pos.w - 16, 19), 8, pos.h - 26));
 }
 
+std::shared_ptr<CButton> AdventureOptions::createButton(const ButtonEntry & be, const Point & position)
+{
+	auto btn = std::make_shared<CButton>(position, be.animPath, CButton::tooltip(be.hoverText), [this](){ close(); }, be.shortcut);
+	if(be.callback)
+		btn->addCallback(be.callback);
+	btn->block(be.isBlocked);
+	return btn;
+}
+
 void AdventureOptions::rebuildVisibleButtons(int scrollPos, bool enhanced)
 {
 	buttons.clear();
@@ -157,10 +182,7 @@ void AdventureOptions::rebuildVisibleButtons(int scrollPos, bool enhanced)
 		const int slot          = i - from;
 		const Point btnPos(BUTTON_X, BUTTON_START_Y + slot * BUTTON_STEP);
 
-		auto btn = std::make_shared<CButton>(btnPos, be.animPath, CButton::tooltip(be.hoverText), [this](){ close(); }, be.shortcut);
-		if(be.callback)
-			btn->addCallback(be.callback);
-		btn->block(be.isBlocked);
+		auto btn = createButton(be, btnPos);
 
 		if(!be.labelKey.empty())
 		{

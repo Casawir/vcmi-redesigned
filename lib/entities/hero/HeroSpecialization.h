@@ -24,6 +24,9 @@ class DLL_LINKAGE HeroSpecialization
 	std::string id;
 	const JsonNode & config;
 
+	/// true for an entry that repeats the specialty of a hero type that no mod provides
+	bool lacksCopiedHero() const;
+
 public:
 	HeroSpecialization(const std::string & id, const IGameSettings & settings);
 
@@ -41,7 +44,7 @@ public:
 	std::string getImage() const;
 
 	bool isAvailableTo(const CGHeroInstance & hero) const;
-	/// false for an entry of a creature the hero does not lead, unless he has it already
+	/// false for an entry of a creature the hero does not lead or of a missing hero type, unless he has it already
 	bool isListedFor(const CGHeroInstance & hero) const;
 	/// bonuses the hero receives when the specialization is picked
 	std::vector<std::shared_ptr<Bonus>> bonuses(const HeroTypeID & recipient) const;

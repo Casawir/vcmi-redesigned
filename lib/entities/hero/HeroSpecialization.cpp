@@ -218,8 +218,17 @@ std::string HeroSpecialization::getImage() const
 	return config["image"].String();
 }
 
+bool HeroSpecialization::lacksCopiedHero() const
+{
+	return !config["hero"].isNull() && !copiedHeroType();
+}
+
 bool HeroSpecialization::isAvailableTo(const CGHeroInstance & hero) const
 {
+	// such an entry has nothing to give
+	if(lacksCopiedHero())
+		return false;
+
 	const auto source = copiedHeroType();
 	// the specialty of the hero's own type is his already
 	if(source && *source == hero.getHeroTypeID())
@@ -229,7 +238,9 @@ bool HeroSpecialization::isAvailableTo(const CGHeroInstance & hero) const
 
 bool HeroSpecialization::isListedFor(const CGHeroInstance & hero) const
 {
-	return config["requires"]["creature"].isNull() || vstd::contains(hero.specializations, id) || isAvailableTo(hero);
+	if(vstd::contains(hero.specializations, id))
+		return true;
+	return !lacksCopiedHero() && (config["requires"]["creature"].isNull() || isAvailableTo(hero));
 }
 
 std::vector<std::shared_ptr<Bonus>> HeroSpecialization::bonuses(const HeroTypeID & recipient) const

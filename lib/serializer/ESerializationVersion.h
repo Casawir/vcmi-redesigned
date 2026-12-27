@@ -97,13 +97,14 @@ enum class ESerializationVersion : int32_t
 	ORDER_USE_LIMIT, // sides of a battle count the uses of an order with a limit
 	ROUND_DAMAGE_SPELL, // sides of a battle remember a damage spell of the round, spell obstacles the share of damage they do
 	SPELL_RESOURCE_COST, // sides of a battle store the resources paid for spells
+	ALLIANCE_ANSWERS, // players store the answers to alliance offers that they are yet to be told about
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = SPELL_RESOURCE_COST,
+	CURRENT = ALLIANCE_ANSWERS,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

@@ -382,7 +382,9 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 		cachedAttack.waited = evaluationResult.wait;
 
 		//TODO: consider more complex spellcast evaluation, f.e. because "re-retaliation" during enemy move in same turn for melee attack etc.
-		if(bestSpellcast.has_value() && bestSpellcast->value > bestAttack.damageDiff())
+		// an attack is charged for the position it ends the turn in, so casting is charged for the current one
+		if(bestSpellcast.has_value()
+			&& bestSpellcast->value - AttackPossibility::riskOfStaying(stack, damageCache, hb) > bestAttack.damageDiff())
 		{
 			// return because spellcast value is damage dealt and score is dps reduce
 			activeActionMade = true;
@@ -1102,6 +1104,27 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	CStopWatch timer;
 
+	// the attack chosen for the unit, made in the state that a cast leaves behind
+	const auto scoreCachedAttack = [&](const std::shared_ptr<HypotheticBattle> & state, DamageCache & cache) -> float
+	{
+		auto updatedAttacker = state->getForUpdate(cachedAttack.ap->attack.attacker->unitId());
+		auto updatedDefender = state->getForUpdate(cachedAttack.ap->attack.defender->unitId());
+		auto updatedBai = BattleAttackInfo(
+			updatedAttacker.get(),
+			updatedDefender.get(),
+			cachedAttack.ap->attack.chargeDistance,
+			cachedAttack.ap->attack.shooting);
+
+		auto updatedAttack = AttackPossibility::evaluate(updatedBai, cachedAttack.ap->from, cache, state);
+
+		BattleExchangeEvaluator innerEvaluator(scoreEvaluator);
+
+		// the exchange would credit a unit that can not get there with attacks in the following turns
+		return updatedAttack.moveFails
+			? updatedAttack.damageDiff(innerEvaluator.getPositiveEffectMultiplier(), innerEvaluator.getNegativeEffectMultiplier())
+			: innerEvaluator.evaluateExchange(updatedAttack, cachedAttack.turn, *targets, cache, state);
+	};
+
 #if BATTLE_TRACE_LEVEL >= 1
 	tbb::blocked_range<size_t> r(0, possibleCasts.size());
 #else
@@ -1185,22 +1208,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 				}
 				else
 				{
-					auto updatedAttacker = state->getForUpdate(cachedAttack.ap->attack.attacker->unitId());
-					auto updatedDefender = state->getForUpdate(cachedAttack.ap->attack.defender->unitId());
-					auto updatedBai = BattleAttackInfo(
-						updatedAttacker.get(),
-						updatedDefender.get(),
-						cachedAttack.ap->attack.chargeDistance,
-						cachedAttack.ap->attack.shooting);
-
-					auto updatedAttack = AttackPossibility::evaluate(updatedBai, cachedAttack.ap->from, innerCache, state);
-
-					BattleExchangeEvaluator innerEvaluator(scoreEvaluator);
-
-					// the exchange would credit a unit that can not get there with attacks in the following turns
-					stackActionScore = updatedAttack.moveFails
-						? updatedAttack.damageDiff(innerEvaluator.getPositiveEffectMultiplier(), innerEvaluator.getNegativeEffectMultiplier())
-						: innerEvaluator.evaluateExchange(updatedAttack, cachedAttack.turn, *targets, innerCache, state);
+					stackActionScore = scoreCachedAttack(state, innerCache);
 				}
 				for(const auto & unit : allUnits)
 				{
@@ -1298,8 +1306,21 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	LOGFL("Evaluation took %d ms", timer.getDiff());
 
-	const float baselineScore = vstd::isAlmostEqual(cachedAttack.score, EvaluationResult::INEFFECTIVE_SCORE)
-		? 0.0f : cachedAttack.score;
+	float baselineScore = cachedAttack.score;
+
+	// casts are scored with the turn taken after the wait, so what they have to beat is scored the same way
+	if(cachedAttack.ap && cachedAttack.waited)
+	{
+		auto state = std::make_shared<HypotheticBattle>(env.get(), cb->getBattle(battleID));
+		DamageCache safeCopy = damageCache;
+		DamageCache innerCache(&safeCopy);
+		innerCache.buildDamageCache(state, side);
+		state->makeWait(activeStack);
+		baselineScore = scoreCachedAttack(state, innerCache);
+	}
+
+	if(vstd::isAlmostEqual(baselineScore, EvaluationResult::INEFFECTIVE_SCORE))
+		baselineScore = 0;
 
 	// resources do not come back like mana: a cast paid with them has to gain more, the dearer the more
 	static constexpr float PRICE_THAT_HALVES_A_GAIN = 2000;
@@ -1354,15 +1375,17 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 					bait = &cast;
 			}
 		}
-		// resources go into a counterspell only if they then still pay for a spell worth casting
+		// mana and resources go into a counterspell only if they then still pay for a spell worth casting
 		const auto paysForAnother = [&](const PossibleSpellcast & cast)
 		{
 			const ResourceSet total = hero->getSpellResourceCost(bait->spell) + hero->getSpellResourceCost(cast.spell);
-			return !cast.spell->isHeroOrder() && worthCasting(cast) && env->game()->getPlayerState(playerID)->resources.canAfford(total);
+			const int mana = battle->battleGetSpellCost(bait->spell, hero) + battle->battleGetSpellCost(cast.spell, hero);
+			return !cast.spell->isHeroOrder() && worthCasting(cast) && mana <= hero->mana
+				&& env->game()->getPlayerState(playerID)->resources.canAfford(total);
 		};
-		if(bait && priceOf(bait->spell).first)
+		if(bait)
 		{
-			// only spells the stock pays for after the bait weigh against an order
+			// only spells the hero pays for after the bait weigh against an order
 			spellValue = baselineScore;
 			for(const auto & cast : possibleCasts)
 				if(paysForAnother(cast))
@@ -1430,14 +1453,12 @@ bool BattleEvaluator::tryCounterspell(const CGHeroInstance * hero)
 	if(!counterspell)
 		return false;
 
-	// stats of both heroes are visible to everyone in battle
-	const InfoAboutHero enemy = battle->battleGetHeroInfo(battle->otherSide(side));
-	if(!enemy.details)
+	// only an enemy with a hero can cast
+	if(!battle->battleGetHeroInfo(battle->otherSide(side)).details)
 		return false;
 
-	// a counterspell takes no cast of the round, so it is prepared as soon as the enemy can cast
-	if(enemy.details->mana < ENEMY_MANA_WORTH_COUNTERING)
-		return false;
+	// it costs nothing, waits for the spell and takes no cast of the round, so it is prepared at once.
+	// The mana of the enemy hero does not show whether a spell will come, as some spells cost resources
 
 	logAi->debug("%s prepares a counterspell", hero->getNameTextID());
 	cb->battleMakeSpellAction(battleID, BattleAction::makeHeroSpell(side, spells::Target(1), counterspell->id));
@@ -1457,7 +1478,7 @@ void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, cons
 	for(const auto * unit : battle->battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side; }))
 	{
 		armyHealth += unit->getAvailableHealth();
-		if(unit->canShoot())
+		if(unit->canShoot() && !unit->isCatapult())
 			shooterHealth += unit->getAvailableHealth();
 	}
 	// the order takes the spell of the round, which is worth more to an army with few shooters
@@ -1476,7 +1497,7 @@ void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, cons
 
 void BattleEvaluator::evaluateArrows(HypotheticBattle & state, const CGHeroInstance * hero, SpellID imbuedSpell) const
 {
-	const auto shooters = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side && unit->canShoot(); });
+	const auto shooters = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side && unit->canShoot() && !unit->isCatapult(); });
 	if(shooters.empty())
 		return;
 

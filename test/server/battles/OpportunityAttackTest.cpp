@@ -253,6 +253,22 @@ TEST_F(OpportunityAttackTest, flyingPastAnEnemyCostsNothing)
 	EXPECT_TRUE(striker->ableToRetaliate());
 }
 
+TEST_F(OpportunityAttackTest, hypnotizedUnitStrikesForTheSideThatControlsIt)
+{
+	auto * walker = mover("core:pikeman", 1000);
+	auto * turned = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(start + 1, row), 1);
+	auto * friendly = addStack(BattleSide::DEFENDER, creatureByName("core:angel"), BattleHex(start, row - 1), 1);
+	hypnotize(turned);
+	hypnotize(friendly);
+
+	EXPECT_EQ(previewedStrikers(walker), battle::Units{turned});
+
+	ASSERT_TRUE(move(walker, BattleHex(away, row)));
+
+	EXPECT_FALSE(turned->ableToRetaliate());
+	EXPECT_TRUE(friendly->ableToRetaliate());
+}
+
 class OpportunityAttackSiegeTest : public BattleTestFixture
 {
 };

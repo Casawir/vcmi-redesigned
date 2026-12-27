@@ -41,6 +41,8 @@ public:
 	PlayerRelations getPlayerRelations(PlayerColor color1, PlayerColor color2) const override;
 	/// Whether an alliance offer of this callback's player to other is waiting for an answer
 	bool hasOfferedAlliance(PlayerColor other) const;
+	/// The other players still in the game that are allied with the player
+	std::vector<PlayerColor> getAllies(PlayerColor player) const;
 	void getThievesGuildInfo(SThievesGuildInfo & thi, const CGObjectInstance * obj);
 	EPlayerStatus getPlayerStatus(PlayerColor player) const override;
 	bool isPlayerMakingTurn(PlayerColor player) const;

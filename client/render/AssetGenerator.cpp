@@ -151,6 +151,12 @@ void AssetGenerator::initialize()
 	animationFiles[AnimationPath::builtin("SPRITES/heroStrikeDust")] = createHeroStrikeDust();
 	imageFiles[ImagePath::builtin("generated/heroOrderFinishOff")] = [this](){ return createHeroOrderFinishOffIcon();};
 	imageFiles[ImagePath::builtin("generated/heroOrderImbueArrows")] = [this](){ return createHeroOrderImbueArrowsIcon();};
+	for(const std::string order : {"charge", "holdLine", "volley"})
+		imageFiles[ImagePath::builtin("generated/heroOrderEffect_" + order)] = [this, order]()
+		{
+			return createHeroOrderEffectIcon(ENGINE->renderHandler().loadImage(ImagePath::builtin("heroOrders/" + order), EImageBlitMode::COLORKEY));
+		};
+	imageFiles[ImagePath::builtin("generated/heroOrderEffect_finishOff")] = [this](){ return createHeroOrderEffectIcon(createHeroOrderFinishOffIcon());};
 
 	createPaletteShiftedSprites();
 }
@@ -1358,6 +1364,39 @@ AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderImbueArrowsIcon() const
 	auto result = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
 	const auto picture = ENGINE->renderHandler().loadImage(AnimationPath::builtin("Artifact"), 62, 0, EImageBlitMode::COLORKEY);
 	result->getCanvas().draw(picture, Point(0, 0));
+	return result;
+}
+
+AssetGenerator::CanvasPtr AssetGenerator::createHeroOrderEffectIcon(const std::shared_ptr<IImage> & picture) const
+{
+	auto source = ENGINE->renderHandler().createImage(Point(44, 44), CanvasScalingPolicy::IGNORE);
+	auto from = source->getCanvas();
+	from.draw(picture, Point(0, 0));
+	auto result = ENGINE->renderHandler().createImage(Point(48, 36), CanvasScalingPolicy::IGNORE);
+	auto to = result->getCanvas();
+
+	// 44 to 36 pixels is 11 to 9: a pixel of the result covers 11 ninths of source pixels in both directions
+	for(int y = 0; y < 36; ++y)
+		for(int x = 0; x < 36; ++x)
+		{
+			int r = 0;
+			int g = 0;
+			int b = 0;
+			int a = 0;
+			for(int sy = 0; sy < 11; ++sy)
+				for(int sx = 0; sx < 11; ++sx)
+				{
+					const ColorRGBA color = from.getPixel(Point((x * 11 + sx) / 9, (y * 11 + sy) / 9));
+					r += color.r * color.a;
+					g += color.g * color.a;
+					b += color.b * color.a;
+					a += color.a;
+				}
+
+			if(a > 0)
+				to.drawPoint(Point(6 + x, y), ColorRGBA(r / a, g / a, b / a, a / 121));
+		}
+
 	return result;
 }
 

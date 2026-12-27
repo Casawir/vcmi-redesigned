@@ -497,7 +497,7 @@ void BattleFieldController::mouseMoved(const Point & cursorPosition, const Point
 	// This handler is also invoked when the cursor is over the battle queue: in that case keep the cursor and
 	// status bar in sync with the queue-hovered stack, so that pointing at the queue is equivalent to pointing
 	// at the stack on the battlefield.
-	if (pos.isInside(cursorPosition))
+	if (pos.isInside(cursorPosition) && !owner.windowObject->isOnOrdersPanel(cursorPosition))
 	{
 		hoveredHex = getHexAtPosition(cursorPosition);
 		if(usesNativeController() && !allowsControllerPrimaryAction())
@@ -1313,5 +1313,6 @@ bool BattleFieldController::receiveEvent(const Point & position, int eventType) 
 {
 	if (eventType == HOVER)
 		return true;
-	return CIntObject::receiveEvent(position, eventType);
+	// a click on the order panel is not a click on the hex under it
+	return CIntObject::receiveEvent(position, eventType) && !owner.windowObject->isOnOrdersPanel(position);
 }

@@ -1566,6 +1566,8 @@ TEST_F(LevelUpActivityTest, aHeroPicksHisStartingSkillsWithoutGainingALevel)
 	{
 		auto prompt = gameHandler.activities->topActivity(player);
 		ASSERT_NE(prompt, nullptr) << "pick " << i;
+		// a game saved while the question is open must ask again after loading
+		EXPECT_EQ(hero->startingSkillPicks, picks - i);
 		ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 0), ReplyOutcome::Accepted);
 	}
 
@@ -1692,6 +1694,8 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	list["ownType"]["hero"].String() = "orrin";
 	list["otherType"]["order"].Integer() = 3;
 	list["otherType"]["hero"].String() = "cragHack";
+	// a copy of a hero whose mod is not there is for nobody
+	list["ghost"]["hero"].String() = "noSuchHero";
 	// the hero is at level 1
 	list["recruit"]["requires"]["level"].Integer() = 1;
 	list["veteran"]["requires"]["level"].Integer() = 25;
@@ -1712,6 +1716,7 @@ TEST_F(LevelUpActivityTest, specializationIsOfferedToHeroMeetingItsRequirement)
 	EXPECT_EQ(hero->specializationsToChooseFrom(), expected);
 
 	const auto & settings = gameState()->getSettings();
+	EXPECT_FALSE(HeroSpecialization("ghost", settings).isListedFor(*hero));
 	EXPECT_TRUE(HeroSpecialization("otherType", settings).requirementsText().empty());
 	// every part of a requirement is named, alternatives included
 	const auto either = HeroSpecialization("either", settings).requirementsText().toString(LIBRARY->staticTexts());

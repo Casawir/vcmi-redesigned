@@ -5,6 +5,9 @@
 	//   "overlay"         - (optional) Overlay image for enhanced mode. If present, the button animation
 	//                       is generated from this image (placed under SPRITES/<overlay>).
 	//                       If absent, legacyAnimation is used even in enhanced mode.
+	//   "classic"         - (optional) Shows the entry in classic mode as a text button next to OK,
+	//                       for an entry without legacyAnimation. One entry only. Entries with
+	//                       neither are skipped there.
 	//   "label"           - (optional) Translation key for the text label shown in enhanced mode.
 	//   "shortcut"        - Shortcut identifier string (see ShortcutHandler). Used to look up
 	//                       the callback and enabled-state from AdventureMapShortcuts::getShortcuts().
@@ -13,7 +16,7 @@
 		{ "legacyAnimation" : "ADVPUZ.DEF",       "label" : "core.help.371.hover",             "shortcut" : "adventureViewPuzzle"    },
 		{ "legacyAnimation" : "ADVDIG.DEF",       "label" : "core.help.373.hover",             "shortcut" : "adventureDigGrail"      },
 		{ "legacyAnimation" : "ADVINFO.DEF",      "label" : "core.genrltxt.661",               "shortcut" : "adventureViewScenario"  },
-		{ "overlay" : "adventureOptionAlliance",  "label" : "vcmi.alliance.title",             "shortcut" : "adventureAlliances"     },
+		{ "overlay" : "adventureOptionAlliance",  "label" : "vcmi.alliance.title",             "shortcut" : "adventureAlliances",  "classic" : true },
 		{ "legacyAnimation" : "ADVTURN.DEF",      "label" : "vcmi.replay.replayTurn",           "shortcut" : "adventureReplayTurn"    },
 		{ "overlay" : "adventureOptionWiki",      "label" : "vcmi.wiki.title",                 "shortcut" : "adventureOpenWiki"      },
 		{ "overlay" : "adventureOptionLobby",     "label" : "vcmi.lobby.login.title",          "shortcut" : "mainMenuLobby"          },

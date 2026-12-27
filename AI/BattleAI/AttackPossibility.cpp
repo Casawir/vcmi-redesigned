@@ -403,6 +403,14 @@ static int64_t estimatePositionRisk(
 	return std::min<int64_t>(risk, unit.getAvailableHealth());
 }
 
+float AttackPossibility::riskOfStaying(
+	const battle::Unit * unit,
+	const DamageCache & damageCache,
+	std::shared_ptr<CBattleInfoCallback> state)
+{
+	return calculateDamageReduce(unit, estimatePositionRisk(*unit, {}, state), damageCache);
+}
+
 AttackPossibility AttackPossibility::evaluate(
 	const BattleAttackInfo & attackInfo,
 	BattleHex hex,
@@ -474,7 +482,6 @@ AttackPossibility AttackPossibility::evaluate(
 
 				ap.opportunityDamageReduce = calculateDamageReduce(attacker, damage, damageCache);
 				ap.attackerState->damage(damage);
-				mainAttack.attacker = ap.attackerState.get();
 
 				for(const auto * striker : strikes.strikers)
 					ap.opportunityStrikers.push_back(striker->unitId());
@@ -527,6 +534,14 @@ AttackPossibility AttackPossibility::evaluate(
 			// as on the server, each shot of a multi-shot attack needs its own ammo
 			if(attackInfo.shooting && !ap.attackerState->shots.canUse())
 				break;
+
+			// one attack hits all of its targets before the retaliation, which only weakens the next attack
+			std::shared_ptr<battle::CUnitState> hitting;
+			if(!strikes.strikers.empty())
+			{
+				hitting = ap.attackerState->acquireState();
+				mainAttack.attacker = hitting.get();
+			}
 
 			for(auto u : defenderUnits)
 			{

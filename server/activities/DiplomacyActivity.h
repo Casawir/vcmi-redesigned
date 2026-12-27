@@ -29,6 +29,9 @@ public:
 	/// Tells the player who ended their alliance since their last turn
 	static void announceBroken(CGameHandler & gh, PlayerColor player);
 
+	/// Tells the player how alliance offers were answered since their last turn
+	static void announceAnswers(CGameHandler & gh, PlayerColor player);
+
 	DiplomacyActivity(CGameHandler * owner, PlayerColor player, PlayerColor proposer);
 
 	bool acceptsAnswer(int32_t reply) const override;

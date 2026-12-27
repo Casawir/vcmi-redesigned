@@ -29,7 +29,7 @@
 	"core:orderCharge" : {
 		"graphics" : {
 			"iconBook" : "heroOrders/charge",
-			"iconEffect" : "heroOrders/charge",
+			"iconEffect" : "generated/heroOrderEffect_charge",
 			"iconImmune" : "heroOrders/charge",
 			"iconScenarioBonus" : "heroOrders/charge",
 			"iconScroll" : "heroOrders/charge"
@@ -38,7 +38,7 @@
 	"core:orderHoldLine" : {
 		"graphics" : {
 			"iconBook" : "heroOrders/holdLine",
-			"iconEffect" : "heroOrders/holdLine",
+			"iconEffect" : "generated/heroOrderEffect_holdLine",
 			"iconImmune" : "heroOrders/holdLine",
 			"iconScenarioBonus" : "heroOrders/holdLine",
 			"iconScroll" : "heroOrders/holdLine"
@@ -47,7 +47,7 @@
 	"core:orderVolley" : {
 		"graphics" : {
 			"iconBook" : "heroOrders/volley",
-			"iconEffect" : "heroOrders/volley",
+			"iconEffect" : "generated/heroOrderEffect_volley",
 			"iconImmune" : "heroOrders/volley",
 			"iconScenarioBonus" : "heroOrders/volley",
 			"iconScroll" : "heroOrders/volley"
@@ -56,7 +56,7 @@
 	"core:orderFinishOff" : {
 		"graphics" : {
 			"iconBook" : "generated/heroOrderFinishOff",
-			"iconEffect" : "generated/heroOrderFinishOff",
+			"iconEffect" : "generated/heroOrderEffect_finishOff",
 			"iconImmune" : "generated/heroOrderFinishOff",
 			"iconScenarioBonus" : "generated/heroOrderFinishOff",
 			"iconScroll" : "generated/heroOrderFinishOff"

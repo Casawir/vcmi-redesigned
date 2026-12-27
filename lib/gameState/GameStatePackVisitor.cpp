@@ -259,9 +259,13 @@ void GameStatePackVisitor::visitChangeAlliance(ChangeAlliance & pack)
 		case ChangeAlliance::EAction::ACCEPT:
 			gs.players.at(pack.player).allianceOffers.erase(pack.other);
 			gs.formAlliance(pack.other, pack.player);
+			for(const auto member : gs.getPlayerTeam(pack.player)->players)
+				if(member != pack.player)
+					gs.players.at(member).allianceAnswers.push_back({pack.player, pack.other, true});
 			break;
 		case ChangeAlliance::EAction::DECLINE:
 			gs.players.at(pack.player).allianceOffers.erase(pack.other);
+			gs.players.at(pack.other).allianceAnswers.push_back({pack.player, pack.other, false});
 			break;
 		case ChangeAlliance::EAction::BREAK:
 		{
@@ -274,6 +278,12 @@ void GameStatePackVisitor::visitChangeAlliance(ChangeAlliance & pack)
 		}
 		case ChangeAlliance::EAction::NOTICE_SEEN:
 			gs.players.at(pack.player).brokenAlliances.erase(pack.other);
+			break;
+		case ChangeAlliance::EAction::DROP_OFFER:
+			gs.players.at(pack.player).allianceOffers.erase(pack.other);
+			break;
+		case ChangeAlliance::EAction::ANSWERS_SEEN:
+			gs.players.at(pack.player).allianceAnswers.clear();
 			break;
 	}
 }
@@ -1397,12 +1407,10 @@ void GameStatePackVisitor::visitHeroLevelUp(HeroLevelUp & pack)
 {
 	auto * hero = gs.getHero(pack.heroId);
 	assert(hero);
-	// a pack without a primary skill is a starting skill pick: the hero's level stays
+	// a pack without a primary skill asks for a starting skill pick: the hero's level stays,
+	// and the pick is spent by the answer, so that a save made before it keeps the pick
 	if(pack.primskill == PrimarySkill::NONE)
-	{
-		--hero->startingSkillPicks;
 		return;
-	}
 	// bonuses the hero hands on to other nodes are computed from its level when attached, as on owner change
 	hero->detachFromBonusSystem(gs);
 	hero->levelUp();

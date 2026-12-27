@@ -17,6 +17,7 @@
 #include "../gui/WindowHandler.h"
 #include "../render/Colors.h"
 #include "../widgets/Buttons.h"
+#include "../widgets/CComponent.h"
 #include "../widgets/GraphicalPrimitiveCanvas.h"
 #include "../widgets/Images.h"
 #include "../widgets/TextControls.h"
@@ -26,6 +27,7 @@
 #include "../../lib/StartInfo.h"
 #include "../../lib/callback/CCallback.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
+#include "../../lib/texts/MetaString.h"
 
 namespace
 {
@@ -129,6 +131,28 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 		close();
 		GAME->interface()->cb->requestAlliance(other, false);
 	};
+	// accepting joins the two whole teams, so the player is told who that is
+	const auto confirmAccept = [this, other]()
+	{
+		close();
+		const auto & cb = GAME->interface()->cb;
+		std::vector<PlayerColor> allies = {other};
+		vstd::concatenate(allies, cb->getAllies(other));
+		vstd::concatenate(allies, cb->getAllies(GAME->interface()->playerID));
+
+		std::vector<std::string> names;
+		std::vector<std::shared_ptr<CComponent>> flags;
+		for(const auto color : allies)
+		{
+			names.push_back(cb->getPlayerSettings(color)->name);
+			flags.push_back(std::make_shared<CComponent>(ComponentType::FLAG, color));
+		}
+		MetaString question;
+		question.appendTextID("vcmi.alliance.offer");
+		question.replaceRawString(cb->getPlayerSettings(other)->name);
+		question.replaceRawString(boost::algorithm::join(names, ", "));
+		GAME->interface()->showYesNoDialog(question.toString(&GAME->translator()), [other](){ GAME->interface()->cb->requestAlliance(other, false); }, nullptr, flags);
+	};
 	const auto confirmLeave = [this, other]()
 	{
 		close();
@@ -144,6 +168,8 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 	auto button = std::make_shared<CButton>(Point(WIDTH - 206, top + 16), AnimationPath::builtin("settingsWindow/button190"), CButton::tooltip(), nullptr);
 	if(ally)
 		button->addCallback(confirmLeave);
+	else if(offersUs)
+		button->addCallback(confirmAccept);
 	else
 		button->addCallback(request);
 	button->setTextOverlay(LIBRARY->generaltexth->translate(caption), FONT_SMALL, Colors::YELLOW);

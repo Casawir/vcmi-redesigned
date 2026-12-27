@@ -202,7 +202,9 @@ StepResult TurnStartRoutine::advance()
 			return StepResult::Continue;
 
 		case Step::Diplomacy:
-			// broken alliances are reported ahead of new offers
+			// answers come before broken alliances, as an alliance is accepted before it is broken.
+			// Both are reported ahead of new offers
+			DiplomacyActivity::announceAnswers(*gh, getPlayers().front());
 			DiplomacyActivity::announceBroken(*gh, getPlayers().front());
 			// one offer at a time: the step is repeated until none is left
 			if(!DiplomacyActivity::askOffer(*gh, getPlayers().front()))

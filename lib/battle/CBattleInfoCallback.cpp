@@ -1955,12 +1955,13 @@ std::vector<OpportunityStrike> CBattleInfoCallback::battleGetOpportunityStrikes(
 	if(mover->hasBonusOfType(BonusType::BLOCKS_RETALIATION) || mover->isInvincible())
 		return {};
 
+	const auto moverOwner = battleGetOwner(mover);
 	const auto enemies = battleGetUnitsIf([&](const battle::Unit * unit)
 	{
 		return unit->ableToRetaliate()
 			&& !unit->hasBonusOfType(BonusType::NOT_ACTIVE)
 			&& unit->getPosition().isValid()
-			&& battleMatchOwner(mover, unit);
+			&& battleGetOwner(unit) != moverOwner; // a hypnotized unit strikes for the side that controls it
 	});
 	if(enemies.empty())
 		return {};

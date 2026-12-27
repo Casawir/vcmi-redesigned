@@ -46,7 +46,9 @@ enum class ObjProperty : int8_t
 
 	//object with reward
 	REWARD_SELECT_UNUSED, //kept so that the values after it keep their meaning in old saves
-	REWARD_CLEARED
+	REWARD_CLEARED,
+
+	HERO_STARTING_SKILL_PICKED //the player has answered one of the starting skill picks
 };
 
 class NumericID : public StaticIdentifier<NumericID>

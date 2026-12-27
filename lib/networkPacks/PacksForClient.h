@@ -452,7 +452,9 @@ struct DLL_LINKAGE ChangeAlliance : public CPackForClient
 		ACCEPT, ///< player accepts the offer of other
 		DECLINE, ///< player declines the offer of other
 		BREAK, ///< player leaves its alliance, other is not used
-		NOTICE_SEEN ///< player was sent the notice that other broke the alliance
+		NOTICE_SEEN, ///< player was sent the notice that other broke the alliance
+		DROP_OFFER, ///< the offer of other to player can no longer be accepted, nobody said no to it
+		ANSWERS_SEEN ///< player was sent the answers to alliance offers, other is not used
 	};
 
 	EAction action = EAction::OFFER;

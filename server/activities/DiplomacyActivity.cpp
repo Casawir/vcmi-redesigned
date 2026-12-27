@@ -51,6 +51,18 @@ void announce(CGameHandler & gh, const std::string & textID, PlayerColor first, 
 	gh.playerMessages->broadcastSystemMessage(text);
 }
 
+/// Writes the names into the next placeholder of the text and adds a flag for each
+void nameAll(CGameHandler & gh, MetaString & text, std::vector<Component> & components, const std::vector<PlayerColor> & players)
+{
+	std::vector<std::string> names;
+	for(const auto player : players)
+	{
+		names.push_back(playerName(gh, player));
+		components.emplace_back(ComponentType::FLAG, player);
+	}
+	text.replaceRawString(boost::algorithm::join(names, ", "));
+}
+
 void send(CGameHandler & gh, ChangeAlliance::EAction action, PlayerColor player, PlayerColor other)
 {
 	ChangeAlliance pack;
@@ -133,6 +145,43 @@ void DiplomacyActivity::announceBroken(CGameHandler & gh, PlayerColor player)
 	}
 }
 
+void DiplomacyActivity::announceAnswers(CGameHandler & gh, PlayerColor player)
+{
+	const auto answers = gh.gameState().players.at(player).allianceAnswers;
+	if(answers.empty())
+		return;
+
+	for(const auto & answer : answers)
+	{
+		InfoWindow window;
+		window.player = player;
+		if(!answer.accepted)
+		{
+			window.text.appendTextID("vcmi.alliance.answer.declined");
+			window.text.replaceRawString(playerName(gh, answer.answeredBy));
+			window.components.emplace_back(ComponentType::FLAG, answer.answeredBy);
+			gh.sendAndApply(window);
+			continue;
+		}
+
+		const bool ownOffer = answer.proposer == player;
+		window.text.appendTextID(ownOffer ? "vcmi.alliance.answer.accepted" : "vcmi.alliance.answer.acceptedByAlly");
+		window.text.replaceRawString(playerName(gh, answer.answeredBy));
+		if(!ownOffer)
+			window.text.replaceRawString(playerName(gh, answer.proposer));
+
+		// the alliance may have been broken again by now
+		if(const auto allies = gh.gameState().getAllies(player); !allies.empty())
+		{
+			window.text.appendRawString("\n\n");
+			window.text.appendTextID("vcmi.alliance.answer.yourAllies");
+			nameAll(gh, window.text, window.components, allies);
+		}
+		gh.sendAndApply(window);
+	}
+	send(gh, ChangeAlliance::EAction::ANSWERS_SEEN, player, player);
+}
+
 bool DiplomacyActivity::askOffer(CGameHandler & gh, PlayerColor player)
 {
 	const auto offers = gh.gameState().players.at(player).allianceOffers;
@@ -140,7 +189,7 @@ bool DiplomacyActivity::askOffer(CGameHandler & gh, PlayerColor player)
 	{
 		if(!gh.gameState().canFormAlliance(proposer, player))
 		{
-			send(gh, ChangeAlliance::EAction::DECLINE, player, proposer);
+			send(gh, ChangeAlliance::EAction::DROP_OFFER, player, proposer);
 			continue;
 		}
 
@@ -148,7 +197,11 @@ bool DiplomacyActivity::askOffer(CGameHandler & gh, PlayerColor player)
 		dialog.player = player;
 		dialog.text.appendTextID("vcmi.alliance.offer");
 		dialog.text.replaceRawString(playerName(gh, proposer));
-		dialog.components.emplace_back(ComponentType::FLAG, proposer);
+		// accepting joins the two whole teams
+		std::vector<PlayerColor> allies = {proposer};
+		vstd::concatenate(allies, gh.gameState().getAllies(proposer));
+		vstd::concatenate(allies, gh.gameState().getAllies(player));
+		nameAll(gh, dialog.text, dialog.components, allies);
 		auto activity = std::make_shared<DiplomacyActivity>(&gh, player, proposer);
 		gh.activities->addActivity(activity);
 		dialog.questionID = activity->askQuestion();
@@ -176,7 +229,10 @@ void DiplomacyActivity::onRemoval()
 	}
 	else
 	{
-		send(*gh, ChangeAlliance::EAction::DECLINE, player, proposer);
-		announce(*gh, "vcmi.alliance.declined", player, proposer);
+		// a yes that came too late is not reported to the proposer as a no
+		const auto action = *answer == 0 ? ChangeAlliance::EAction::DECLINE : ChangeAlliance::EAction::DROP_OFFER;
+		send(*gh, action, player, proposer);
+		if(action == ChangeAlliance::EAction::DECLINE)
+			announce(*gh, "vcmi.alliance.declined", player, proposer);
 	}
 }

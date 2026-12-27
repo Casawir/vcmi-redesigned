@@ -370,6 +370,9 @@ void HeroLevelUpPrompt::onRemoval()
 	if(!levellingHero)
 		throw std::runtime_error("Hero disappeared during level-up");
 
+	if(levelUp.primskill == PrimarySkill::NONE)
+		gh->setObjPropertyValue(hero, ObjProperty::HERO_STARTING_SKILL_PICKED, 0);
+
 	const int primaryChoice = *answer / skillChoices();
 	if(primaryChoice > 0 && PrimarySkill(primaryChoice - 1) != levelUp.primskill)
 	{

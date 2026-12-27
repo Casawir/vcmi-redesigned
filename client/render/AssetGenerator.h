@@ -87,6 +87,8 @@ private:
 	AnimationLayoutMap createHeroStrikeDust();
 	CanvasPtr createHeroOrderFinishOffIcon() const;
 	CanvasPtr createHeroOrderImbueArrowsIcon() const;
+	/// The 44x44 picture of an order, shrunk for the 48x36 slots of the spell effects on a unit
+	CanvasPtr createHeroOrderEffectIcon(const std::shared_ptr<IImage> & picture) const;
 	AnimationLayoutMap createGSPButtonClear();
 	AnimationLayoutMap createGSPButton2Arrow();
 	AnimationLayoutMap createQuickRecruitmentMinButton();

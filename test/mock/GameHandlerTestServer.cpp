@@ -72,6 +72,12 @@ void GameHandlerTestServer::applyPack(CPackForClient & pack)
 	if(const auto * teleport = dynamic_cast<const TeleportDialog *>(&pack))
 		teleportDialogs.push_back(*teleport);
 
+	if(const auto * window = dynamic_cast<const InfoWindow *>(&pack))
+		infoWindows.push_back(*window);
+
+	if(const auto * dialog = dynamic_cast<const BlockingDialog *>(&pack))
+		blockingDialogs.push_back(*dialog);
+
 	if(dynamic_cast<const BattleResultAccepted *>(&pack))
 		battlesConfirmed++;
 

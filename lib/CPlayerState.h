@@ -27,6 +27,21 @@ class CGTownInstance;
 class CGDwelling;
 struct QuestInfo;
 
+/// An answer to an alliance offer, kept for a player until the window about it is sent
+struct DLL_LINKAGE AllianceAnswer
+{
+	PlayerColor answeredBy;
+	PlayerColor proposer;
+	bool accepted = false;
+
+	template <typename Handler> void serialize(Handler &h)
+	{
+		h & answeredBy;
+		h & proposer;
+		h & accepted;
+	}
+};
+
 class DLL_LINKAGE PlayerState : public CBonusSystemNode, public Player, public GameCallbackHolder
 {
 	struct VisitedObjectGlobal
@@ -78,6 +93,8 @@ public:
 	std::set<PlayerColor> allianceOffers;
 	/// players that left an alliance with this player, kept until the notice window is sent
 	std::set<PlayerColor> brokenAlliances;
+	/// answers to alliance offers that this player is told about at the start of the next turn
+	std::vector<AllianceAnswer> allianceAnswers;
 	TurnTimerInfo turnTimer;
 
 	PlayerState(IGameInfoCallback *cb);
@@ -151,6 +168,8 @@ public:
 			h & allianceOffers;
 			h & brokenAlliances;
 		}
+		if(h.hasFeature(Handler::Version::ALLIANCE_ANSWERS))
+			h & allianceAnswers;
 	}
 
 	private:

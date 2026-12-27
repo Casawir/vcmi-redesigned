@@ -165,7 +165,8 @@ void HeroOrdersPanel::create(bool column)
 		const bool armed = spell->getHeroOrder()->counterspell && owner.getBattle()->battleGetMageState(side).counterspellReady;
 		// an armed counterspell can not be given again, but it is not spent either, so it is not dimmed
 		const bool ready = armed || spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
-		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spellint"), id.num + 1, 0, EImageBlitMode::COLORKEY);
+		// the spellbook picture, as the effect picture of an order is smaller
+		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spells"), id.num, 0, EImageBlitMode::COLORKEY);
 		if(!ready)
 		{
 			image->setColorMultiplier(ColorRGBA(110, 110, 110));

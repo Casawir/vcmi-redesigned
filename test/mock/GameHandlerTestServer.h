@@ -46,6 +46,10 @@ public:
 	/// Teleport dialogs that the server sent, in order.
 	std::vector<TeleportDialog> teleportDialogs;
 
+	/// Windows with a message and questions that the server sent, in order.
+	std::vector<InfoWindow> infoWindows;
+	std::vector<BlockingDialog> blockingDialogs;
+
 	/// Number of battles whose result the server actually applied.
 	int battlesConfirmed = 0;
 

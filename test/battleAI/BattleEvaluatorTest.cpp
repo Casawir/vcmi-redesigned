@@ -25,6 +25,7 @@
 #include "lib/callback/CBattleCallback.h"
 #include "lib/callback/IClient.h"
 #include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/spells/CSpellHandler.h"
 #include "lib/networkPacks/PacksForServer.h"
 #include "server/CGameHandler.h"
 
@@ -1633,5 +1634,152 @@ TEST_F(BattleEvaluatorTest, CastsOneSpellBeforeAUnitForAHumanPlayer)
 	battleAI.activeStack(BattleID(0), pikemen);
 	ASSERT_EQ(client.actions.size(), 2u);
 	EXPECT_NE(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+}
+
+TEST_F(BattleEvaluatorOrdersTest, TheLastManaIsNotThrownIntoAnArmedCounterspell)
+{
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	attackerSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, 20, ChangeValueMode::ABSOLUTE);
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 500);
+	beginCombat();
+	// enough for one arrow and nothing after it
+	attackerSideHero->mana = battle()->battleGetSpellCost(SpellID(SpellID::MAGIC_ARROW).toSpell(), attackerSideHero);
+	battle()->getSide(BattleSide::DEFENDER).mage.counterspellReady = true;
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 1u);
+	const auto & action = client.actions.back();
+	EXPECT_FALSE(action.actionType == BattleActionID::HERO_SPELL && action.spell == SpellID(SpellID::MAGIC_ARROW));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroLoadsNoArrowsForACatapult)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	// the catapult shoots at walls only, so nothing in this army puts arrows into an enemy
+	addStack(BattleSide::DEFENDER, creatureByName("core:catapult"), BattleHex(15, 3), 1);
+	auto * pikemen = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(15, 5), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 50);
+	battle()->activeStack = pikemen->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, pikemen,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(pikemen);
+	evaluator.attemptCastingSpell(pikemen);
+
+	for(const auto & action : client.actions)
+		EXPECT_NE(action.spell, spellByName("core:imbueArrows"));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroPreparesACounterspellAgainstAHeroWithoutMana)
+{
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::COUNTERSPELL,
+		BonusSource::OTHER, 1, BonusSourceID()));
+	teachSpell(defenderSideHero, SpellID::MAGIC_ARROW);
+	// the spells of the enemy may cost resources, so its mana says nothing
+	attackerSideHero->mana = 0;
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+	ASSERT_EQ(client.actions.size(), 1);
+	EXPECT_EQ(client.actions[0].spell, spellByName("core:counterspell"));
+}
+
+TEST_F(BattleEvaluatorTest, ASpellIsComparedWithTheAttackOfTheTurnItWouldHelp)
+{
+	// an arrow adds less than attacking at once would gain over attacking after the wait
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	attackerSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, 1, ChangeValueMode::ABSOLUTE);
+	attackerSideHero->mana = 100;
+	battle()->getSide(BattleSide::DEFENDER).color = PlayerColor::NEUTRAL;
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(2, 1), 20);
+	auto * swordsmen = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 12);
+	addStack(BattleSide::DEFENDER, creatureByName("core:dreadKnight"), BattleHex(12, 5), 2);
+	battle()->activeStack = swordsmen->unitId();
+
+	ActionRecordingClient client;
+	callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	damageCache.buildDamageCache(hypotheticalBattle, BattleSide::ATTACKER);
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+	ASSERT_EQ(evaluator.selectStackAction(swordsmen).actionType, BattleActionID::WAIT);
+
+	EXPECT_TRUE(evaluator.attemptCastingSpell(swordsmen));
+}
+
+TEST_F(BattleEvaluatorTest, CreatureCastsOnlyWhenItGainsMoreThanStayingWhereItIsCosts)
+{
+	// a unit of the defending side faces left, so the enemy on its right is behind it until it turns to attack
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * behind = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 100);
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::STACKS_SPEED, BonusSource::OTHER, -100, BonusSourceID()));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER, BonusSource::OTHER, 0,
+		BonusSourceID(), BonusSubtypeID(SpellID(SpellID::MAGIC_ARROW))));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS, BonusSource::OTHER, 1, BonusSourceID()));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_SPELL_POWER, BonusSource::OTHER, 52, BonusSourceID()));
+
+	const auto attack = evaluateMelee(ours, behind, ours->getPosition());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	const auto spell = evaluator.findBestCreatureSpell(ours);
+	// the arrow is worth more than the attack, but not once the enemy behind is counted against staying
+	ASSERT_TRUE(spell.has_value());
+	ASSERT_GT(spell->value, attack.damageDiff());
+	ASSERT_LT(spell->value - AttackPossibility::riskOfStaying(ours, damageCache, hypotheticalBattle), attack.damageDiff());
+
+	EXPECT_EQ(evaluator.selectStackAction(ours).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorTest, RetaliationOfOneTargetDoesNotWeakenTheHitOnTheNext)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 100);
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::ATTACKS_ALL_ADJACENT, BonusSource::OTHER, 0, BonusSourceID()));
+	// strikes our unit as it leaves
+	addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(11, 5), 5);
+	auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 5), 300);
+	const auto * beside = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 4), 300);
+
+	const auto healthLeftBeside = [&]
+	{
+		damageCache = DamageCache();
+		const auto attack = evaluateMelee(ours, target, BattleHex(7, 5));
+		EXPECT_GT(attack.opportunityDamageReduce, 0);
+		for(const auto & unit : attack.affectedUnits)
+			if(unit->unitId() == beside->unitId())
+				return unit->getAvailableHealth();
+		ADD_FAILURE() << "the unit beside the target was not hit";
+		return int64_t(0);
+	};
+
+	// one attack hits both, so both are hit before the target strikes back
+	const auto withRetaliation = healthLeftBeside();
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NO_RETALIATION, BonusSource::OTHER, 0, BonusSourceID()));
+	EXPECT_EQ(healthLeftBeside(), withRetaliation);
 }
 }

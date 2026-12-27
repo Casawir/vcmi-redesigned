@@ -32,6 +32,7 @@ namespace
 const PlayerColor red(0);
 const PlayerColor blue(1);
 const PlayerColor bot(2);
+const PlayerColor green(3);
 
 class DiplomacyTest : public TinyMapGameTest
 {
@@ -42,10 +43,16 @@ protected:
 	{
 		if(settings.color == bot)
 			settings.connectedPlayerIDs.clear();
+		if(settings.color == red)
+			settings.name = "Ada";
+		if(settings.color == blue)
+			settings.name = "Bea";
+		if(settings.color == green)
+			settings.name = "Cleo";
 	}
 
-	/// Two human players, a computer one if asked for, each with a town out of sight of the others
-	void start(bool withBot)
+	/// Two human players, a computer one and a third human one if asked for, each with a town
+	void start(bool withBot, bool withGreen = false)
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder.size(36, false)
@@ -59,6 +66,8 @@ protected:
 			.terrainOverlay({18, 18, 0}, Obj::OBELISK);
 		if(withBot)
 			builder.playerActive(bot).town({30, 8, 0}, FactionID::CASTLE, bot);
+		if(withGreen)
+			builder.playerActive(green).town({20, 8, 0}, FactionID::CASTLE, green);
 		startWithMap(std::move(builder));
 
 		server = std::make_unique<GameHandlerTestServer>(gameState());
@@ -67,6 +76,8 @@ protected:
 		handler->turnOrder->addPlayer(blue);
 		if(withBot)
 			handler->turnOrder->addPlayer(bot);
+		if(withGreen)
+			handler->turnOrder->addPlayer(green);
 		handler->turnOrder->onGameStarted();
 	}
 
@@ -94,9 +105,9 @@ protected:
 		if(acting(color))
 			handler->turnOrder->onPlayerEndsTurn(color);
 
-		for(int ended = 0; ended < 6 && !acting(color); ++ended)
+		for(int ended = 0; ended < 8 && !acting(color); ++ended)
 		{
-			for(const auto other : {red, blue, bot})
+			for(const auto other : {red, blue, bot, green})
 			{
 				if(acting(other))
 				{
@@ -121,6 +132,21 @@ protected:
 	PlayerRelations relations() const
 	{
 		return gameState()->getPlayerRelations(red, blue);
+	}
+
+	/// The messages that opened in a window for the player
+	std::vector<std::string> windowsOf(PlayerColor color) const
+	{
+		std::vector<std::string> texts;
+		for(const auto & window : server->infoWindows)
+			if(window.player == color)
+				texts.push_back(window.text.toString(LIBRARY->staticTexts()));
+		return texts;
+	}
+
+	static bool mentions(const std::string & text, const std::string & name)
+	{
+		return text.find(name) != std::string::npos;
 	}
 
 	std::unique_ptr<GameHandlerTestServer> server;
@@ -299,4 +325,64 @@ TEST_F(DiplomacyTest, requestChosenBeforeTheAlliancesChangedDoesNothing)
 	gameState()->formAlliance(red, blue);
 	request(red, blue);
 	EXPECT_EQ(relations(), PlayerRelations::ALLIES);
+}
+
+TEST_F(DiplomacyTest, offerQuestionNamesEveryFutureAlly)
+{
+	start(true, true);
+	gameState()->formAlliance(red, green);
+
+	request(red, blue);
+	startNextTurnOf(blue);
+
+	ASSERT_FALSE(server->blockingDialogs.empty());
+	const auto & question = server->blockingDialogs.back();
+	const auto text = question.text.toString(LIBRARY->staticTexts());
+	EXPECT_TRUE(mentions(text, "Ada")) << text;
+	EXPECT_TRUE(mentions(text, "Cleo")) << text;
+	EXPECT_EQ(question.components.size(), 2);
+}
+
+TEST_F(DiplomacyTest, acceptedOfferIsToldToEveryOtherHumanOfBothTeams)
+{
+	start(true, true);
+	gameState()->formAlliance(red, green);
+
+	request(red, blue);
+	startNextTurnOf(blue);
+	answer(blue, 1);
+
+	EXPECT_TRUE(player(blue).allianceAnswers.empty());
+	ASSERT_EQ(player(red).allianceAnswers.size(), 1);
+	ASSERT_EQ(player(green).allianceAnswers.size(), 1);
+	server->infoWindows.clear();
+
+	startNextTurnOf(red);
+	startNextTurnOf(green);
+
+	ASSERT_EQ(windowsOf(red).size(), 1);
+	EXPECT_TRUE(mentions(windowsOf(red).front(), "Bea")) << windowsOf(red).front();
+	EXPECT_TRUE(mentions(windowsOf(red).front(), "Cleo")) << windowsOf(red).front();
+	ASSERT_EQ(windowsOf(green).size(), 1);
+	EXPECT_TRUE(mentions(windowsOf(green).front(), "Bea")) << windowsOf(green).front();
+	EXPECT_TRUE(mentions(windowsOf(green).front(), "Ada")) << windowsOf(green).front();
+	EXPECT_TRUE(player(red).allianceAnswers.empty());
+	EXPECT_TRUE(player(green).allianceAnswers.empty());
+}
+
+TEST_F(DiplomacyTest, declinedOfferIsToldToTheProposerAtTheirTurnStart)
+{
+	start(true);
+
+	request(red, blue);
+	startNextTurnOf(blue);
+	server->infoWindows.clear();
+	answer(blue, 0);
+	EXPECT_TRUE(windowsOf(red).empty());
+
+	startNextTurnOf(red);
+
+	ASSERT_EQ(windowsOf(red).size(), 1);
+	EXPECT_TRUE(mentions(windowsOf(red).front(), "Bea")) << windowsOf(red).front();
+	EXPECT_TRUE(player(red).allianceAnswers.empty());
 }

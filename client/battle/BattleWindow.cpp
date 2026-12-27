@@ -515,10 +515,16 @@ void BattleWindow::placeHeroOrdersPanel()
 		return;
 	}
 
-	// a narrow screen: at the top of the battlefield, below the turn queue when that is drawn inside the window
-	const bool queueInside = queue && !queue->isDisabled() && queue->embedded;
-	const int top = queueInside ? queue->pos.y + queue->pos.h + 2 : pos.y + 2;
+	// a narrow screen: at the top of the battlefield, below the turn queue, which may lie on the field or above it
+	int top = owner.fieldController->pos.y + 2;
+	if(queue && !queue->isDisabled())
+		vstd::amax(top, queue->pos.y + queue->pos.h + 2);
 	heroOrdersPanel->moveTo(Point(pos.x + (pos.w - heroOrdersPanel->pos.w) / 2, top));
+}
+
+bool BattleWindow::isOnOrdersPanel(const Point & position) const
+{
+	return heroOrdersPanel && heroOrdersPanel->pos.isInside(position);
 }
 
 void BattleWindow::updateHeroInfoWindow(uint8_t side, const InfoAboutHero & hero)

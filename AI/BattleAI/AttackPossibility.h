@@ -83,6 +83,12 @@ public:
 		uint64_t damageDealt,
 		const DamageCache & damageCache);
 
+	/// positionRiskReduce of a unit that ends the turn where it stands without attacking
+	static float riskOfStaying(
+		const battle::Unit * unit,
+		const DamageCache & damageCache,
+		std::shared_ptr<CBattleInfoCallback> state);
+
 private:
 	static int64_t evaluateBlockedShootersDmg(
 		const BattleAttackInfo & attackInfo,

@@ -875,6 +875,11 @@ void CGHeroInstance::setPropertyDer(ObjProperty what, ObjPropertyID identifier)
 {
 	if(what == ObjProperty::PRIMARY_STACK_COUNT)
 		setStackCount(SlotID(0), identifier.getNum());
+	else if(what == ObjProperty::HERO_STARTING_SKILL_PICKED)
+	{
+		assert(startingSkillPicks > 0); // the count is unsigned and would wrap to 255 picks
+		--startingSkillPicks;
+	}
 }
 
 int CGHeroInstance::getPrimSkillLevel(PrimarySkill id) const

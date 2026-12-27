@@ -80,9 +80,8 @@ public:
 	float breachValue() const;
 	/// Whether last attemptCastingSpell found a cast that opens walls our walking units need opened
 	bool canBreachWalls() const { return breachCastFound; }
-	/// prepares a counterspell if the enemy hero can still cast
+	/// prepares a counterspell against the hero of the enemy
 	bool tryCounterspell(const CGHeroInstance * hero);
-	static constexpr int ENEMY_MANA_WORTH_COUNTERING = 10;
 	/// Adds a candidate for every spell the order can put on the arrows, if none is there yet and the shooters are a fair part of the army
 	void addArrowCasts(std::vector<PossibleSpellcast> & casts, const CSpell * order, const CGHeroInstance * hero) const;
 	/// Casts the spell of the arrows on the enemy units the shooters can hit in the simulated rounds
