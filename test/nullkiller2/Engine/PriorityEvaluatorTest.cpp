@@ -11,9 +11,11 @@
 #include "AI/Nullkiller2/AIUtility.h"
 #include "AI/Nullkiller2/Analyzers/ArmyManager.h"
 #include "AI/Nullkiller2/Behaviors/CaptureObjectsBehavior.h"
+#include "AI/Nullkiller2/Behaviors/ExplorationBehavior.h"
 #include "AI/Nullkiller2/Engine/PriorityEvaluator.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
 #include "AI/Nullkiller2/Goals/Composition.h"
+#include "AI/Nullkiller2/Goals/ExploreNeighbourTile.h"
 #include "AI/Nullkiller2/Goals/ExecuteHeroChain.h"
 #include "AI/Nullkiller2/Markers/ExplorationPoint.h"
 
@@ -159,6 +161,82 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroOutOfManaPlansToVisitMagicWe
 	// the bonus of a visit: the well gives nothing more that day
 	hero->addNewBonus(std::make_shared<Bonus>(BonusDuration::ONE_DAY, BonusType::NONE, BonusSource::OBJECT_TYPE, 0, BonusSourceID(MapObjectID(Obj::MAGIC_WELL))));
 	EXPECT_FLOAT_EQ(wellPriority(), 0.0f);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, championWithNoEnemyInSightSearchesBeforeRefillingMana)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2Champion")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID(CreatureID::decode("angel")), 100}})
+		.heroPrimary(1, 1, 5, 5)
+		.heroEquipped({{ArtifactPosition::SPELLBOOK, ArtifactID::SPELLBOOK}})
+		.heroSpells({SpellID::MAGIC_ARROW})
+		.magicWell({8, 5, 0})
+		// a player without a town has no main hero
+		.town({30, 30, 0}, FactionID::CASTLE, PLAYER)
+		// in sight of the own town: a neutral town is no enemy to search for
+		.town({25, 30, 0}, FactionID::CASTLE, PlayerColor::NEUTRAL)
+		.hero({5, 8, 0}, HeroTypeID(1), PLAYER);
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroAt({5, 5, 0});
+	const auto * helper = findHeroAt({5, 8, 0});
+	ASSERT_NE(hero, nullptr);
+	ASSERT_NE(helper, nullptr);
+	ASSERT_GT(hero->getArmyStrength(), 200000u);
+	hero->mana = 0;
+	hero->setMovementPoints(2000);
+
+	preparePlanning(*gateway);
+	gateway->nullkiller->dangerHitMap->updateHitMap();
+	gateway->nullkiller->objectClusterizer->clusterize();
+	ASSERT_TRUE(gateway->nullkiller->cc->isVisible(int3(25, 30, 0)));
+
+	const auto bestPriority = [&](const NK2AI::Goals::TGoalVec & goals)
+	{
+		float best = 0;
+		for(const auto & goal : goals)
+			best = std::max(best, gateway->nullkiller->priorityEvaluator->evaluate(goal, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER));
+		return best;
+	};
+
+	// without the cap the refill would be worth a tenth of the whole army
+	const NK2AI::RewardEvaluator evaluator(gateway->nullkiller.get());
+	EXPECT_FLOAT_EQ(evaluator.getManaRecoveryArmyReward(hero), 100000 * 0.1f);
+
+	const float well = bestPriority(NK2AI::Goals::CaptureObjectsBehavior().decompose(gateway->nullkiller.get()));
+	const float search = bestPriority(NK2AI::Goals::ExplorationBehavior().decompose(gateway->nullkiller.get()));
+	EXPECT_GT(well, 0.0f);
+	EXPECT_GT(search, well);
+
+	// a search without a hero chain, as with Dimension Door or a single step
+	NK2AI::Goals::Composition step;
+	step.addNext(NK2AI::Goals::ExplorationPoint({9, 9, 0}, 20)).addNext(NK2AI::Goals::ExploreNeighbourTile(hero, 5));
+	EXPECT_GT(bestPriority({NK2AI::Goals::sptr(step)}), well);
+
+	// a relay of two heroes longer than a day is dropped before its losses are counted, so it gets no boost
+	NK2AI::AIPath relay;
+	relay.targetHero = hero;
+	relay.heroArmy = hero;
+	relay.exchangeCount = 1;
+	relay.targetObjectDanger = 0;
+	relay.armyLoss = 0;
+	relay.targetObjectArmyLoss = 0;
+	relay.chainMask = 1;
+	auto arrival = pathNode(*hero, {9, 9, 0});
+	arrival.cost = 2.0f;
+	auto handOver = pathNode(*helper, {6, 8, 0});
+	handOver.cost = 0.5f;
+	relay.nodes.push_back(arrival);
+	relay.nodes.push_back(handOver);
+	NK2AI::Goals::Composition longRelay;
+	longRelay.addNext(NK2AI::Goals::ExplorationPoint({9, 9, 0}, 20)).addNext(NK2AI::Goals::ExecuteHeroChain(relay, nullptr));
+	EXPECT_EQ(gateway->nullkiller->priorityEvaluator->buildEvaluationContext(NK2AI::Goals::sptr(longRelay)).heroArmyStrength, 0u);
 }
 
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithoutSpellsDoesNotValueMana)
