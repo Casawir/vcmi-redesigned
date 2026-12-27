@@ -16,6 +16,7 @@
 #include "AI/Nullkiller2/Pathfinding/AIPathfinder.h"
 #include "AI/Nullkiller2/Pathfinding/Actions/WhirlpoolAction.h"
 
+#include "lib/CPlayerState.h"
 #include "lib/bonuses/Bonus.h"
 #include "lib/callback/CCallback.h"
 #include "lib/mapObjects/CGTownInstance.h"
@@ -234,6 +235,62 @@ TEST_F(Nullkiller2_AIGateway, plansAgainWhenNothingIsLeftToRunAfterAFailedTask)
 
 	for(int i = 0; i < 2; ++i)
 		EXPECT_NE(heroes[i]->visitablePos(), starts[i]) << "hero " << i << " stood the whole day";
+}
+
+/// A main hero next to a guarded gap in a wall of rock, with hidden tiles behind it and, if asked, far from it
+class Nullkiller2_AIGatewayGuard : public Nullkiller2_AIGateway
+{
+protected:
+	const int3 guard = {20, 5, 0};
+
+	void startGuardGame(int size, bool farFreeArea)
+	{
+		// without a town every hero is a scout
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(size, false)
+			.playerActive(PLAYER)
+			.town({5, 25, 0}, FactionID::CASTLE, PLAYER)
+			.hero({15, 5, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 30}})
+			.monster(guard, CreatureID(0), 14);
+		for(int y = 0; y < size; ++y)
+			if(y != guard.y)
+				builder.terrain({guard.x, y, 0}, TerrainId::ROCK);
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+		auto & fog = gameState()->getPlayerTeam(PLAYER)->fogOfWarMap;
+		for(int y = 0; y < size; ++y)
+			for(int x = 0; x < size; ++x)
+				if(x >= 26 || (farFreeArea && x < 10 && y >= 50))
+					fog[int3(x, y, 0)] = 0;
+		hero = findHeroByOwner(PLAYER);
+		hero->setMovementPoints(2000);
+
+		client = std::make_unique<ScriptedMovementClient>(gameState());
+		callback = makeCallback(PLAYER, client.get());
+		gateway = makeGateway(callback);
+		client->notify(*gateway);
+	}
+};
+
+TEST_F(Nullkiller2_AIGatewayGuard, clearsAGuardInTheWayWhenThereIsNothingElseToDo)
+{
+	startGuardGame(36, false);
+
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_TRUE(client->requested(guard));
+}
+
+TEST_F(Nullkiller2_AIGatewayGuard, searchesTheWholeMapBeforeFightingAGuard)
+{
+	startGuardGame(72, true);
+	const int3 start = hero->visitablePos();
+
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_FALSE(client->requested(guard));
+	EXPECT_NE(hero->visitablePos(), start);
 }
 
 TEST_F(Nullkiller2_AIGateway, stopsRouteWhenMoveConsumesLastMovementPoint)

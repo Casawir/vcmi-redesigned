@@ -725,7 +725,11 @@ void Nullkiller::makeTurn()
 		const auto evaluationContexts = buildEvaluationContexts(tasks);
 		TTaskVec selectedTasks;
 		int prioOfTask = 0;
-		for(int prio = PriorityEvaluator::PriorityTier::INSTAKILL; prio <= PriorityEvaluator::PriorityTier::MAX_PRIORITY_TIER; ++prio)
+		// a guard is broken through only after the whole map was searched for something cheaper
+		const int lastTier = scanDepth == ScanDepth::ALL_FULL
+			? PriorityEvaluator::PriorityTier::MAX_PRIORITY_TIER
+			: PriorityEvaluator::PriorityTier::DEFEND;
+		for(int prio = PriorityEvaluator::PriorityTier::INSTAKILL; prio <= lastTier; ++prio)
 		{
 			prioOfTask = prio;
 			selectedTasks = buildPlanAndFilter(tasks, evaluationContexts, prio);
