@@ -10,14 +10,17 @@
 #include "StdInc.h"
 
 #include "AI/Nullkiller2/AIGateway.h"
+#include "AI/Nullkiller2/Behaviors/ExplorationBehavior.h"
 #include "AI/Nullkiller2/Engine/AIMemory.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
+#include "AI/Nullkiller2/Engine/PriorityEvaluator.h"
 #include "AI/Nullkiller2/Helpers/ExplorationHelper.h"
 
 #include "mock/GameHandlerTestClient.h"
 #include "mock/TinyH3MBuilder.h"
 #include "nullkiller2/NullkillerTest.h"
 
+#include "lib/CPlayerState.h"
 #include "lib/gameState/CGameState.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 #include "lib/spells/CSpell.h"
@@ -60,6 +63,70 @@ protected:
 	std::shared_ptr<CCallback> callback;
 	std::unique_ptr<NK2AI::AIGateway> gateway;
 	CGHeroInstance * seer = nullptr;
+};
+
+/// A large hidden area behind a guarded gap in a wall of rock, a smaller and farther one without a fight, or both
+class Nullkiller2_Helpers_GuardedExploration : public NullkillerTest
+{
+protected:
+	struct Scene
+	{
+		bool guardedAreaHidden = false;
+		bool smallGuardedArea = false; ///< only a few tiles behind the guard are hidden
+		bool freeAreaHidden = false;
+		int freeAreaFromY = 28;
+		int size = 36;
+		/// the fog behind the belt can be seen across it, but never reached
+		bool rockBelt = false;
+		NK2AI::ScanDepth scanDepth = NK2AI::ScanDepth::MAIN_FULL;
+	};
+
+	/// Number of offered exploration tasks which the bot would run
+	int worthwhileExplorationTasks(const Scene & scene)
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder
+			.size(scene.size, false)
+			.playerActive(PLAYER)
+			.hero({15, 5, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 30}})
+			.monster({20, 5, 0}, CreatureID(0), 30);
+		for(int y = 0; y < scene.size; ++y)
+			if(y != 5)
+				builder.terrain({20, y, 0}, TerrainId::ROCK);
+		if(scene.rockBelt)
+		{
+			for(int y = 24; y <= 25; ++y)
+				for(int x = 0; x < 20; ++x)
+					builder.terrain({x, y, 0}, TerrainId::ROCK);
+		}
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+
+		auto & fog = gameState()->getPlayerTeam(PLAYER)->fogOfWarMap;
+		for(int y = 0; y < scene.size; ++y)
+		{
+			for(int x = 0; x < scene.size; ++x)
+			{
+				const bool guarded = scene.guardedAreaHidden && x >= 26
+					&& (!scene.smallGuardedArea || (x <= 27 && y >= 4 && y <= 6));
+				const bool free = scene.freeAreaHidden && x < (scene.rockBelt ? 19 : 10) && y >= scene.freeAreaFromY;
+				if(guarded || free)
+					fog[int3(x, y, 0)] = 0;
+			}
+		}
+		findHeroByOwner(PLAYER)->setMovementPoints(2000);
+
+		auto gateway = makeGateway(PLAYER);
+		auto & ai = *gateway->nullkiller;
+		NK2AI::NullkillerTestAccess::prepareState(ai, scene.scanDepth);
+
+		NK2AI::Goals::ExplorationBehavior exploration;
+		return std::ranges::count_if(exploration.decompose(&ai), [&ai](const auto & goal)
+		{
+			return ai.priorityEvaluator->evaluate(goal, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER) > 0;
+		});
+	}
 };
 
 NK2AI::DimensionDoorExplorationCandidate makeCandidate()
@@ -389,4 +456,38 @@ TEST_F(Nullkiller2_Helpers_ViewSpell, dimensionDoorJumpsTowardsAnObjectDeepInThe
 		else
 			EXPECT_LT(helper.getBestTile().x, seer->visitablePos().x);
 	}
+}
+
+TEST_F(Nullkiller2_Helpers_GuardedExploration, doesNotPayAHighPriceForExploring)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.guardedAreaHidden = true}), 0);
+}
+
+TEST_F(Nullkiller2_Helpers_GuardedExploration, exploresAFreeArea)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.freeAreaHidden = true}), 1);
+}
+
+TEST_F(Nullkiller2_Helpers_GuardedExploration, offersAFreeAreaEvenWhenAGuardedOneIsBetter)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.guardedAreaHidden = true, .freeAreaHidden = true}), 1);
+}
+
+TEST_F(Nullkiller2_Helpers_GuardedExploration, searchesTheWholeMapForAFreeAreaWhenTheNearOneIsGuarded)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.guardedAreaHidden = true, .freeAreaHidden = true, .freeAreaFromY = 50,
+		.size = 72, .scanDepth = NK2AI::ScanDepth::ALL_FULL}), 1);
+}
+
+TEST_F(Nullkiller2_Helpers_GuardedExploration, looksAcrossRocksWhenTheReachableFogIsGuarded)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.guardedAreaHidden = true, .freeAreaHidden = true, .freeAreaFromY = 26,
+		.rockBelt = true, .scanDepth = NK2AI::ScanDepth::ALL_FULL}), 1);
+}
+
+// the area across the rocks reveals more than the guarded one, so it is the best of all, but not of the first pass
+TEST_F(Nullkiller2_Helpers_GuardedExploration, looksAcrossRocksWhenTheGuardedAreaIsSmall)
+{
+	EXPECT_EQ(worthwhileExplorationTasks({.guardedAreaHidden = true, .smallGuardedArea = true, .freeAreaHidden = true,
+		.freeAreaFromY = 26, .rockBelt = true, .scanDepth = NK2AI::ScanDepth::ALL_FULL}), 1);
 }

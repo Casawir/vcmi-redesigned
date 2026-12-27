@@ -83,6 +83,9 @@ ExplorationHelper::ExplorationHelper(const CGHeroInstance * hero, const Nullkill
 	bestGoal = sptr(Goals::Invalid());
 	bestValue = 0;
 	bestTilesDiscovered = 0;
+	freeGoal = sptr(Goals::Invalid());
+	freeValue = 0;
+	freeTilesDiscovered = 0;
 	ourPos = hero->visitablePos();
 	allowDeadEndCancellation = true;
 
@@ -121,15 +124,25 @@ ExplorationHelper::~ExplorationHelper()
 		waterScan.accepted);
 }
 
-TSubgoal ExplorationHelper::makeComposition() const
+TGoalVec ExplorationHelper::makeCompositions() const
 {
-	Composition c;
-	c.addNext(ExplorationPoint(bestTile, bestTilesDiscovered));
-	if(shouldExploreNeighbourAfterExplorationGoal(bestGoal->goalType))
-		c.addNextSequence({bestGoal, sptr(ExploreNeighbourTile(hero, 5))});
-	else
-		c.addNext(bestGoal);
-	return sptr(c);
+	const auto compose = [this](const TSubgoal & goal, const int3 & tile, int tilesDiscovered)
+	{
+		Composition c;
+		c.addNext(ExplorationPoint(tile, tilesDiscovered));
+		if(shouldExploreNeighbourAfterExplorationGoal(goal->goalType))
+			c.addNextSequence({goal, sptr(ExploreNeighbourTile(hero, 5))});
+		else
+			c.addNext(goal);
+		return sptr(c);
+	};
+
+	TGoalVec result{compose(bestGoal, bestTile, bestTilesDiscovered)};
+
+	if(!bestCostsNoArmy && freeValue > 0)
+		result.push_back(compose(freeGoal, freeTile, freeTilesDiscovered));
+
+	return result;
 }
 
 bool shouldExploreNeighbourAfterExplorationGoal(Goals::EGoals goalType)
@@ -230,11 +243,14 @@ bool ExplorationHelper::scanMap()
 		scanTile(tile);
 	}
 
-	if(!bestGoal->invalid())
+	if(hasFreeTarget())
 	{
 		return true;
 	}
 
+	// The second pass counts more tiles, so its values must not replace a target of the first one.
+	// It is only still needed there for a target which costs no army.
+	const auto firstBest = std::make_tuple(bestGoal, bestValue, bestTile, bestTilesDiscovered, bestCostsNoArmy);
 	allowDeadEndCancellation = false;
 	logAi->debug("Exploration scan all possible tiles for hero %s", hero->getNameTextID());
 
@@ -267,6 +283,9 @@ bool ExplorationHelper::scanMap()
 
 		std::swap(tilesToExploreFrom, newTilesToExploreFrom);
 	}
+
+	if(!std::get<0>(firstBest)->invalid())
+		std::tie(bestGoal, bestValue, bestTile, bestTilesDiscovered, bestCostsNoArmy) = firstBest;
 
 	return !bestGoal->invalid();
 }
@@ -362,7 +381,8 @@ void ExplorationHelper::scanTile(const int3 & tile)
 		}
 
 		const float value = static_cast<float>(tilesDiscovered) * tilesDiscovered * pull / summary.cost;
-		if(value > bestValue)
+		// the free value is never above the best one
+		if(value > freeValue)
 			candidateIndices.push_back(index);
 	}
 
@@ -422,7 +442,8 @@ void ExplorationHelper::scanTile(const int3 & tile)
 			continue;
 
 		const float ourValue = static_cast<float>(tilesDiscovered) * tilesDiscovered * pull / path->movementCost();
-		if(ourValue <= bestValue)
+		const bool costsNoArmy = path->getTotalArmyLoss() == 0;
+		if(ourValue <= (costsNoArmy ? freeValue : bestValue))
 			continue;
 
 		if(auto * execute = dynamic_cast<ExecuteHeroChain *>(goal.get());
@@ -433,10 +454,21 @@ void ExplorationHelper::scanTile(const int3 & tile)
 
 		if(isSafeToVisit(hero, path->heroArmy, path->getTotalDanger(), aiNk->settings->getSafeAttackRatio()))
 		{
-			bestGoal = goal;
-			bestValue = ourValue;
-			bestTile = tile;
-			bestTilesDiscovered = tilesDiscovered;
+			if(ourValue > bestValue)
+			{
+				bestGoal = goal;
+				bestValue = ourValue;
+				bestTile = tile;
+				bestTilesDiscovered = tilesDiscovered;
+				bestCostsNoArmy = costsNoArmy;
+			}
+			if(costsNoArmy)
+			{
+				freeGoal = goal;
+				freeValue = ourValue;
+				freeTile = tile;
+				freeTilesDiscovered = tilesDiscovered;
+			}
 			accepted = true;
 		}
 		else
@@ -517,6 +549,7 @@ void ExplorationHelper::scanDimensionDoorTile(const CSpell * spell, const Dimens
 		bestValue = evaluation.value * pull;
 		bestTile = tile;
 		bestTilesDiscovered = evaluation.tilesDiscovered;
+		bestCostsNoArmy = !candidate.guardedLandingDanger;
 	}
 }
 
