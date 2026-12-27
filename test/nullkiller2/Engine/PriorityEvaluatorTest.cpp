@@ -8,6 +8,7 @@
  */
 #include "StdInc.h"
 
+#include "AI/Nullkiller2/AIUtility.h"
 #include "AI/Nullkiller2/Analyzers/ArmyManager.h"
 #include "AI/Nullkiller2/Behaviors/CaptureObjectsBehavior.h"
 #include "AI/Nullkiller2/Engine/PriorityEvaluator.h"
@@ -20,6 +21,7 @@
 #include "nullkiller2/NullkillerTest.h"
 
 #include "lib/mapObjects/CGCreature.h"
+#include "lib/mapObjects/CGDwelling.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 
 namespace
@@ -199,6 +201,67 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, pickupIsNoEscapeForAHeroInNoDang
 	// the ESCAPE tier is tried first and does not check for enemy heroes near the target
 	EXPECT_FLOAT_EQ(priority(NK2AI::PriorityEvaluator::ESCAPE), 0.0f);
 	EXPECT_GT(priority(NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER), 0.0f);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, scoutValuesTheCreaturesOfAnOwnDwellingInFull)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2Dwelling")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 100}})
+		.hero({5, 9, 0}, HeroTypeID(1), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 1}})
+		.dwelling({9, 9, 0}, MapObjectSubID(0), PLAYER);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+	grantResources(PLAYER, GameResID::GOLD, 100000);
+
+	auto * dwelling = dynamic_cast<CGDwelling *>(findObjectAt({9, 9, 0}));
+	ASSERT_NE(dwelling, nullptr);
+	ASSERT_FALSE(dwelling->creatures.empty());
+	dwelling->creatures.front().first = 1;
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto * scout = findHeroAt({5, 9, 0});
+	// the builder places the first dwelling type only; golem factories and conflux-like dwellings are the fourth
+	for(const auto type : {Obj::CREATURE_GENERATOR1, Obj::CREATURE_GENERATOR4})
+	{
+		SCOPED_TRACE(static_cast<int>(type));
+		dwelling->ID = type;
+		preparePlanning(*gateway);
+		gateway->nullkiller->dangerHitMap->updateHitMap();
+		gateway->nullkiller->objectClusterizer->clusterize();
+		ASSERT_EQ(gateway->nullkiller->heroManager->getHeroRoleOrDefaultInefficient(scout), NK2AI::HeroRole::SCOUT);
+
+		int evaluated = 0;
+		for(const auto & goal : NK2AI::Goals::CaptureObjectsBehavior().decompose(gateway->nullkiller.get()))
+		{
+			if(goal->asTask()->getHero() != scout)
+				continue;
+
+			auto context = gateway->nullkiller->priorityEvaluator->buildEvaluationContext(goal);
+			const auto asScout = gateway->nullkiller->priorityEvaluator->evaluate(goal, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER, context);
+			context.heroRole = NK2AI::HeroRole::MAIN;
+			const auto asMain = gateway->nullkiller->priorityEvaluator->evaluate(goal, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER, context);
+
+			EXPECT_GT(asScout, 0.0f);
+			EXPECT_FLOAT_EQ(asScout, asMain) << "the creatures join a scout the same as the main hero";
+			++evaluated;
+		}
+		EXPECT_GT(evaluated, 0);
+	}
+
+	// nothing can be bought by a hero without a slot, so the way there is wasted
+	dwelling->ID = Obj::CREATURE_GENERATOR4;
+	auto * full = findHeroAt({5, 9, 0});
+	EXPECT_TRUE(NK2AI::shouldVisit(gateway->nullkiller.get(), full, dwelling));
+	const std::array<const char *, 7> others = {"pikeman", "archer", "griffin", "swordsman", "monk", "cavalier", "angel"};
+	for(int slot = 0; slot < others.size(); ++slot)
+		full->setCreature(SlotID(slot), CreatureID(CreatureID::decode(others[slot])), 1);
+	EXPECT_FALSE(NK2AI::shouldVisit(gateway->nullkiller.get(), full, dwelling));
 }
 
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, lossBudgetScalesWithCommittedArmyShare)

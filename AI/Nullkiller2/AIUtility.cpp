@@ -720,6 +720,9 @@ bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGO
 		return true; //we don't have this quest yet
 	}
 	case Obj::CREATURE_GENERATOR1:
+	case Obj::CREATURE_GENERATOR2:
+	case Obj::CREATURE_GENERATOR3:
+	case Obj::CREATURE_GENERATOR4:
 	{
 		if(relations == PlayerRelations::ENEMIES)
 			return true; //flag just in case
