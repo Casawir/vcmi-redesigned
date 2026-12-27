@@ -9,10 +9,59 @@
  */
 #include "StdInc.h"
 
+#include "AI/Nullkiller2/AIGateway.h"
+#include "AI/Nullkiller2/Engine/AIMemory.h"
+#include "AI/Nullkiller2/Engine/Nullkiller.h"
 #include "AI/Nullkiller2/Helpers/ExplorationHelper.h"
+
+#include "mock/GameHandlerTestClient.h"
+#include "mock/TinyH3MBuilder.h"
+#include "nullkiller2/NullkillerTest.h"
+
+#include "lib/gameState/CGameState.h"
+#include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/spells/CSpell.h"
+#include "lib/spells/ViewSpellInt.h"
 
 namespace
 {
+const PlayerColor PLAYER(0);
+
+class Nullkiller2_Helpers_ViewSpell : public NullkillerTest
+{
+protected:
+	static SpellID viewAir()
+	{
+		return SpellID(SpellID::decode("viewAir"));
+	}
+
+	/// A hero who knows View Air, on a map that is explored only around them
+	void startWithSeer(const int3 & pos = {5, 5, 0}, const std::vector<SpellID> & spells = {viewAir()})
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder
+			.size(36, false)
+			.name("NK2ViewSpell")
+			.playerActive(PLAYER)
+			.hero(pos, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 100}})
+			.heroPrimary(1, 1, 5, 5)
+			.heroEquipped({{ArtifactPosition::SPELLBOOK, ArtifactID::SPELLBOOK}})
+			.heroSpells(spells);
+		startWithMap(std::move(builder));
+
+		client = std::make_unique<GameHandlerTestClient>(gameState(), PLAYER);
+		callback = makeCallback(PLAYER, client.get());
+		gateway = makeGateway(callback);
+		seer = findHeroByOwner(PLAYER);
+	}
+
+	std::unique_ptr<GameHandlerTestClient> client;
+	std::shared_ptr<CCallback> callback;
+	std::unique_ptr<NK2AI::AIGateway> gateway;
+	CGHeroInstance * seer = nullptr;
+};
+
 NK2AI::DimensionDoorExplorationCandidate makeCandidate()
 {
 	NK2AI::DimensionDoorExplorationCandidate candidate;
@@ -274,4 +323,70 @@ TEST(Nullkiller2_Helpers_DimensionDoorExploration, dimensionDoorReturnsToPlanner
 {
 	EXPECT_FALSE(NK2AI::shouldExploreNeighbourAfterExplorationGoal(NK2AI::Goals::ADVENTURE_SPELL_CAST));
 	EXPECT_TRUE(NK2AI::shouldExploreNeighbourAfterExplorationGoal(NK2AI::Goals::EXECUTE_HERO_CHAIN));
+}
+
+TEST_F(Nullkiller2_Helpers_ViewSpell, aHeroWithManaToSpareCastsItAndKeepsHalfForBattles)
+{
+	startWithSeer();
+	const auto * spell = viewAir().toSpell();
+	const int cost = seer->getSpellCost(spell);
+	ASSERT_GT(cost, 0);
+
+	// the map starts before its first turn, and the spell is cast on the first day of a week
+	gameState()->day = 1;
+
+	gateway->nullkiller->memory->spottedUnderFog.insert({30, 30, 0});
+	seer->mana = 2 * cost - 1;
+	gateway->nullkiller->castViewSpell();
+	EXPECT_EQ(seer->mana, 2 * cost - 1);
+	EXPECT_TRUE(gateway->nullkiller->memory->spottedUnderFog.empty()) << "last week's sightings are stale";
+
+	seer->mana = 2 * cost;
+	gateway->nullkiller->castViewSpell();
+	EXPECT_EQ(seer->mana, cost);
+}
+
+TEST_F(Nullkiller2_Helpers_ViewSpell, explorationHeadsTowardsAnObjectDeepInTheFog)
+{
+	startWithSeer({18, 18, 0});
+	preparePlanning(*gateway);
+
+	// the fog is the same on every side, so only the sighting tells the sides apart
+	for(const int x : {34, 2})
+	{
+		SCOPED_TRACE(x);
+		gateway->nullkiller->memory->spottedUnderFog.clear();
+		ObjectPosInfo artifact;
+		artifact.pos = int3(x, 18, 0);
+		artifact.id = Obj::ARTIFACT;
+		gateway->showWorldViewEx({artifact}, false);
+
+		NK2AI::ExplorationHelper helper(seer, gateway->nullkiller.get());
+		ASSERT_TRUE(helper.scanSector(1));
+		EXPECT_EQ(helper.getBestTile().x, seer->visitablePos().x + (x > 18 ? 1 : -1));
+	}
+}
+
+TEST_F(Nullkiller2_Helpers_ViewSpell, dimensionDoorJumpsTowardsAnObjectDeepInTheFog)
+{
+	startWithSeer({18, 18, 0}, {SpellID(SpellID::decode("dimensionDoor"))});
+	seer->setMovementPoints(2000);
+	preparePlanning(*gateway);
+
+	for(const int x : {34, 2})
+	{
+		SCOPED_TRACE(x);
+		gateway->nullkiller->memory->spottedUnderFog.clear();
+		ObjectPosInfo artifact;
+		artifact.pos = int3(x, 18, 0);
+		artifact.id = Obj::ARTIFACT;
+		gateway->showWorldViewEx({artifact}, false);
+
+		NK2AI::ExplorationHelper helper(seer, gateway->nullkiller.get());
+		ASSERT_TRUE(helper.considerDimensionDoorExplorationTargets());
+		if(x > 18)
+			EXPECT_GT(helper.getBestTile().x, seer->visitablePos().x);
+		else
+			EXPECT_LT(helper.getBestTile().x, seer->visitablePos().x);
+	}
 }

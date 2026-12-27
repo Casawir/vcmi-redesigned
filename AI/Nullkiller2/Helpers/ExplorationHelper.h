@@ -77,6 +77,8 @@ private:
 	};
 	WaterScanStats waterScan;
 
+	std::optional<int3> nearestSpotted; ///< nearest object a view spell showed on a tile still unexplored
+
 public:
 	ExplorationHelper(const CGHeroInstance * hero, const Nullkiller * aiNk, bool useCPathfinderAccessibility = false);
 	~ExplorationHelper();
@@ -86,9 +88,11 @@ public:
 	bool scanMap();
 	bool considerDimensionDoorExplorationTargets();
 	int howManyTilesWillBeDiscovered(const int3 & pos) const;
+	int3 getBestTile() const { return bestTile; }
 
 private:
 	void scanTile(const int3 & tile);
+	float pullTowardsSpotted(const int3 & tile) const;
 	void scanDimensionDoorTile(const CSpell * spell, const DimensionDoorEffect * effect, const int3 & tile);
 	float getDimensionDoorStrategicScore(const int3 & tile) const;
 	bool hasNormalSameDayPath(const int3 & tile) const;
