@@ -490,6 +490,31 @@ TEST_F(BattleEvaluatorOrdersTest, HeroStrikesWhileAllMagicIsBlocked)
 	expectStrike();
 }
 
+TEST_F(BattleEvaluatorOrdersTest, HeroLoadsTheArrowsOfAHypnotizedShooter)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	// the only shooter under control of the defender belongs to the army of the attacker
+	auto * elves = addStack(BattleSide::ATTACKER, creatureByName("core:woodElf"), BattleHex(14, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(15, 3), 5);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	hypnotize(elves);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	evaluator.selectStackAction(elves);
+
+	ASSERT_TRUE(evaluator.attemptCastingSpell(elves));
+	ASSERT_EQ(client.actions.size(), 1);
+	EXPECT_EQ(client.actions[0].spell, spellByName("core:imbueArrows"));
+}
+
 TEST_F(BattleEvaluatorTest, HypnotizedUnitGoesForItsFormerAllies)
 {
 	auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);

@@ -117,6 +117,20 @@ TEST_F(HeroOrderTest, strikeCanBeGivenFiveTimesInABattle)
 	EXPECT_FALSE(canGive(strikeName));
 }
 
+TEST_F(HeroOrderTest, anAttackOfAHypnotizedUnitGivesZealToTheSideThatControlsIt)
+{
+	startOrderBattle();
+	CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 1);
+	hypnotize(shooter);
+	const auto zealBefore = zeal();
+	const auto enemyZealBefore = battle()->getZeal(BattleSide::DEFENDER);
+
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, ally)));
+
+	EXPECT_EQ(zeal(), zealBefore);
+	EXPECT_EQ(battle()->getZeal(BattleSide::DEFENDER), enemyZealBefore + 1);
+}
+
 TEST_F(HeroOrderTest, orderIsPaidWithZealGainedFromAttacks)
 {
 	startOrderBattle();

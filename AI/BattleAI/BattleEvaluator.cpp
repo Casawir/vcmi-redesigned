@@ -1476,7 +1476,8 @@ void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, cons
 
 	int64_t shooterHealth = 0;
 	int64_t armyHealth = 0;
-	for(const auto * unit : battle->battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side; }))
+	// a hypnotized unit shoots for the side that controls it
+	for(const auto * unit : battle->battleGetUnitsIf([this, &battle](const battle::Unit * unit){ return unit->alive() && battle->battleGetOwner(unit) == playerID; }))
 	{
 		armyHealth += unit->getAvailableHealth();
 		if(unit->canShoot() && !unit->isCatapult())
@@ -1498,11 +1499,11 @@ void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, cons
 
 void BattleEvaluator::evaluateArrows(HypotheticBattle & state, const CGHeroInstance * hero, SpellID imbuedSpell) const
 {
-	const auto shooters = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->alive() && unit->unitSide() == side && unit->canShoot() && !unit->isCatapult(); });
+	const auto shooters = state.battleGetUnitsIf([this, &state](const battle::Unit * unit){ return unit->alive() && state.battleGetOwner(unit) == playerID && unit->canShoot() && !unit->isCatapult(); });
 	if(shooters.empty())
 		return;
 
-	auto victims = state.battleGetUnitsIf([this](const battle::Unit * unit){ return unit->isValidTarget() && unit->unitSide() != side; });
+	auto victims = state.battleGetUnitsIf([this, &state](const battle::Unit * unit){ return unit->isValidTarget() && state.battleGetOwner(unit) != playerID; });
 	std::ranges::sort(victims, std::greater<>(), [](const battle::Unit * unit)
 		{
 			return static_cast<int64_t>(unit->getCount()) * unit->unitType()->getAIValue();

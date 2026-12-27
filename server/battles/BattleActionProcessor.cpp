@@ -1103,11 +1103,13 @@ void BattleActionProcessor::handleAfterAttackCasting(const CBattleInfoCallback &
 
 void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle, const CStack * attacker, const CStack * defender)
 {
-	const CGHeroInstance * hero = battle.battleGetFightingHero(attacker->unitSide());
+	// the arrows of a hypnotized unit fly for the side that controls it
+	const BattleSide side = battle.playerToSide(battle.battleGetOwner(attacker));
+	const CGHeroInstance * hero = battle.battleGetFightingHero(side);
 	if(!hero || !hero->hasBonusOfType(BonusType::IMBUED_ARROWS))
 		return;
 
-	const SpellID loaded = battle.battleGetMageState(attacker->unitSide()).imbuedSpell;
+	const SpellID loaded = battle.battleGetMageState(side).imbuedSpell;
 	if(!loaded.hasValue() || !hero->hasBonusOfType(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded)))
 		return;
 
@@ -1122,7 +1124,7 @@ void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle,
 
 	const int chance = hero->valOfBonuses(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded));
 	if(spell->battleMechanics(&parameters)->canBeCastAt(target)
-		&& gameHandler->randomizer->rollCombatAbility(battle.getBattle()->getSideArmy(attacker->unitSide())->id, std::min(chance, 100)))
+		&& gameHandler->randomizer->rollCombatAbility(battle.getBattle()->getSideArmy(side)->id, std::min(chance, 100)))
 		parameters.cast(gameHandler->spellcastEnvironment(), target);
 }
 

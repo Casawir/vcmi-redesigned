@@ -1543,6 +1543,8 @@ void GameStatePackVisitor::visitBattleAttack(BattleAttack & pack)
 {
 	CStack * attacker = gs.getBattle(pack.battleID)->getStack(pack.stackAttacking);
 	assert(attacker);
+	// zeal goes to the side that controls the unit, which differs from its own side while it is hypnotized
+	const BattleSide controllingSide = gs.getBattle(pack.battleID)->playerToSide(gs.getBattle(pack.battleID)->battleGetOwner(attacker));
 
 	pack.attackerChanges.visit(*this);
 
@@ -1554,7 +1556,7 @@ void GameStatePackVisitor::visitBattleAttack(BattleAttack & pack)
 	if(!pack.counter())
 		attacker->removeBonusesRecursive(Bonus::UntilOwnAttack);
 
-	auto & attackingSide = gs.getBattle(pack.battleID)->getSide(attacker->unitSide());
+	auto & attackingSide = gs.getBattle(pack.battleID)->getSide(controllingSide);
 	attackingSide.zeal = std::min<int32_t>(attackingSide.zeal + 1, gs.getSettings().getInteger(EGameSettings::COMBAT_HERO_ORDERS_MAX_ZEAL));
 }
 

@@ -338,6 +338,19 @@ TEST_F(MageSpecializationTest, specializationsDoNotRaiseDamageAboveTheCapOfTheTa
 	EXPECT_EQ(damageOf(SpellID::LIGHTNING_BOLT, enemy), 10);
 }
 
+TEST_F(MageSpecializationTest, aHypnotizedShooterDoesNotUseTheArrowsOfItsOwnSide)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(SpellID(SpellID::CURSE)));
+	CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 10);
+	ASSERT_TRUE(loadArrows(SpellID::CURSE));
+	hypnotize(shooter);
+
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, ally)));
+
+	EXPECT_FALSE(isCursed(ally));
+}
+
 TEST_F(MageSpecializationTest, anOrdinaryCastPutsNothingOnTheArrows)
 {
 	startMageBattle();
