@@ -15,6 +15,9 @@
 #include "AI/BattleAI/BattleEvaluator.h"
 #include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
+#include "lib/bonuses/BonusParameters.h"
+#include "lib/modding/IdentifierStorage.h"
+#include "lib/modding/ModScope.h"
 #include "lib/CPlayerState.h"
 #include "lib/ObstacleHandler.h"
 #include "lib/StartInfo.h"
@@ -157,13 +160,13 @@ class BattleEvaluatorCollateralTest : public BattleEvaluatorTest
 {
 public:
 	/// whether a much weaker hero casts Armageddon, which also hits his two stacks of elves
-	bool castsArmageddon(int pikemanStacks)
+	bool castsArmageddon(int pikemanStacks, int elvesPerStack = 100)
 	{
 		const SpellID spell(SpellID::ARMAGEDDON);
 		teachSpell(defenderSideHero, spell);
 		defenderSideHero->mana = 1000;
-		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 100);
-		addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 7), 100);
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), elvesPerStack);
+		addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 7), elvesPerStack);
 		for(int i = 0; i < pikemanStacks; ++i)
 			addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 2 + i), 500);
 		battle()->activeStack = elves->unitId();
@@ -189,6 +192,98 @@ TEST_F(BattleEvaluatorCollateralTest, AWeakerHeroDoesNotCastWhatCostsHimMoreThan
 TEST_F(BattleEvaluatorCollateralTest, AWeakerHeroCastsWhatCostsTheEnemyMore)
 {
 	EXPECT_TRUE(castsArmageddon(7));
+}
+
+TEST_F(BattleEvaluatorCollateralTest, AHeroDoesNotCastWhatKillsHisWholeArmyWhileTheEnemySurvives)
+{
+	// seven stacks of pikemen lose more than ten elves are worth, but the elves are all he has
+	EXPECT_FALSE(castsArmageddon(7, 5));
+}
+
+class BattleEvaluatorRebirthTest : public BattleEvaluatorTest
+{
+public:
+	static void giveRebirth(CStack * stack, int percentage, bool guaranteed)
+	{
+		const auto script = LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "script", std::string("rebirth"));
+		auto rebirth = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BATTLE_EVENT_TRIGGER, BonusSource::OTHER,
+			percentage, BonusSourceID(), BonusSubtypeID(ScriptID(script.value())));
+		JsonNode parameters;
+		parameters["guaranteed"].Bool() = guaranteed;
+		rebirth->parameters = std::make_shared<BonusParameters>(parameters);
+		stack->addNewBonus(rebirth);
+	}
+
+	/// whether a hero casts Death Ripple, which kills the living of both sides, while his unit is active
+	bool castsDeathRipple(const CStack * own, int spellPower)
+	{
+		const SpellID spell(SpellID::DEATH_RIPPLE);
+		teachSpell(defenderSideHero, spell);
+		defenderSideHero->mana = 1000;
+		defenderSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, spellPower, ChangeValueMode::ABSOLUTE);
+		battle()->activeStack = own->unitId();
+
+		ActionRecordingClient client;
+		evaluateAsDefender();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, own,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 0.1f, 2);
+		evaluator.selectStackAction(own);
+
+		const bool cast = evaluator.attemptCastingSpell(own);
+		return cast && client.actions.size() == 1 && client.actions[0].spell == spell;
+	}
+};
+
+TEST_F(BattleEvaluatorRebirthTest, AHeroDoesNotTradeHisLastUnitsForPhoenixesWhichMayBeReborn)
+{
+	const auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 5), 5);
+	// a fifth of two phoenixes is reborn now and then
+	addStack(BattleSide::ATTACKER, creatureByName("core:phoenix"), BattleHex(2, 5), 2);
+	EXPECT_FALSE(castsDeathRipple(elves, 99));
+}
+
+TEST_F(BattleEvaluatorRebirthTest, AHeroDoesNotCountOnASummonedPhoenixBeingReborn)
+{
+	auto * phoenixes = addStack(BattleSide::DEFENDER, creatureByName("core:phoenix"), BattleHex(14, 5), 5);
+	phoenixes->summoned = true;
+	injure(phoenixes, 600);
+	const auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 1);
+	for(int i = 0; i < 5; ++i)
+		addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(2, 1 + 2 * i), 100);
+	EXPECT_FALSE(castsDeathRipple(elf, 99));
+}
+
+TEST_F(BattleEvaluatorRebirthTest, AHeroCountsOnAStackOfHisWhichIsGuaranteedToBeReborn)
+{
+	auto * griffin = addStack(BattleSide::DEFENDER, creatureByName("core:griffin"), BattleHex(14, 5), 1);
+	// a fifth of one griffin, but at least one creature returns
+	giveRebirth(griffin, 20, true);
+	for(int i = 0; i < 5; ++i)
+		addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(2, 1 + 2 * i), 100);
+	EXPECT_TRUE(castsDeathRipple(griffin, 99));
+}
+
+TEST_F(BattleEvaluatorRebirthTest, AHeroDoesNotAddUpTwoWeakRebirthsIntoACertainOne)
+{
+	// a tenth of five griffins twice over: each roll alone may raise none
+	auto * griffins = addStack(BattleSide::DEFENDER, creatureByName("core:griffin"), BattleHex(14, 5), 5);
+	giveRebirth(griffins, 10, false);
+	giveRebirth(griffins, 10, false);
+	for(int i = 0; i < 5; ++i)
+		addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(2, 1 + 2 * i), 100);
+	EXPECT_FALSE(castsDeathRipple(griffins, 99));
+}
+
+TEST_F(BattleEvaluatorRebirthTest, AHeroCountsOnHisOwnPhoenixBeingReborn)
+{
+	// one of five phoenixes is certain to be reborn
+	const auto * phoenixes = addStack(BattleSide::DEFENDER, creatureByName("core:phoenix"), BattleHex(14, 5), 5);
+	injure(phoenixes, 600);
+	for(int i = 0; i < 5; ++i)
+		addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(2, 1 + 2 * i), 100);
+	EXPECT_TRUE(castsDeathRipple(phoenixes, 99));
 }
 
 class BattleEvaluatorOrdersTest : public BattleEvaluatorTest
