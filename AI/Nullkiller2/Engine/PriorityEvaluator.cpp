@@ -49,6 +49,11 @@ namespace NK2AI
 constexpr float MAX_CRITICAL_VALUE = 2.0f;
 /// Value of a full mana pool of a hero with combat spells, as a share of the hero's army strength
 constexpr float combatManaArmyShare = 0.1f;
+/// Spells matter in fights against armies of a comparable size: beyond the strongest enemy in sight, and at
+/// least this much for neutral guards, a bigger army does not make a mana refill worth more
+constexpr uint64_t combatManaArmyFloor = 100000;
+/// A main hero with more army than this and no enemy in sight is worth more exploring than collecting
+constexpr uint64_t searchForEnemiesArmy = 200000;
 
 float evaluateEnemyTownConquestValue(float baseValue, int visibleEnemyTownCount)
 {
@@ -93,6 +98,7 @@ EvaluationContext::EvaluationContext(const Nullkiller* aiNk)
 	threat(0),
 	armyGrowth(0),
 	armyInvolvement(0),
+	heroArmyStrength(0),
 	defenseValue(0),
 	isDefend(false),
 	threatTurns(INT_MAX),
@@ -530,9 +536,33 @@ float RewardEvaluator::getManaRecoveryArmyReward(const CGHeroInstance * hero) co
 		return spell.toSpell()->isCombat();
 	});
 	if(castsInBattle)
-		fullPoolValue = std::max(fullPoolValue, hero->getArmyStrength() * combatManaArmyShare);
+	{
+		const uint64_t opposition = std::max(getStrongestKnownEnemyArmy().value_or(0), combatManaArmyFloor);
+		fullPoolValue = std::max(fullPoolValue, std::min<uint64_t>(hero->getArmyStrength(), opposition) * combatManaArmyShare);
+	}
 
 	return fullPoolValue * (1.0f - std::sqrt(static_cast<float>(hero->mana) / hero->manaLimit()));
+}
+
+std::optional<uint64_t> RewardEvaluator::getStrongestKnownEnemyArmy() const
+{
+	std::optional<uint64_t> result;
+	for(const auto * obj : aiNk->cc->getAllVisitableObjs())
+	{
+		// an unowned town counts as hostile to everyone, yet is no opponent
+		if((obj->ID != Obj::HERO && obj->ID != Obj::TOWN)
+			|| !obj->getOwner().isValidPlayer()
+			|| aiNk->cc->getPlayerRelations(aiNk->playerID, obj->getOwner()) != PlayerRelations::ENEMIES)
+			continue;
+
+		// a town is defended by the hero in its garrison when there is one
+		const auto * town = dynamic_cast<const CGTownInstance *>(obj);
+		const auto * defender = town ? town->getUpperArmy() : dynamic_cast<const CArmedInstance *>(obj);
+		const auto army = defender->getArmyStrength();
+		result = std::max(result.value_or(0), army);
+	}
+
+	return result;
 }
 
 /// @return between 0-1.0f
@@ -1198,7 +1228,10 @@ public:
 		auto heroRole = evaluationContext.evaluator.aiNk->heroManager->getHeroRoleOrDefaultInefficient(hero);
 
 		if(heroRole == HeroRole::MAIN)
+		{
 			evaluationContext.heroRole = heroRole;
+			vstd::amax(evaluationContext.heroArmyStrength, hero->getArmyStrength());
+		}
 
 		const float armyPower = army->estimateCombatValue();
 		float totalPower = 0;
@@ -1522,6 +1555,12 @@ EvaluationContext PriorityEvaluator::buildEvaluationContext(const Goals::TSubgoa
 		context.goldCost += subgoal->goldCost;
 		context.buildingCost += subgoal->buildingCost;
 
+		// a search may also cast a spell or take a single step; a hero chain sets this itself,
+		// only when it is not a relay that is dropped before its losses are counted
+		if(subgoal->goalType != Goals::EXECUTE_HERO_CHAIN && subgoal->hero
+			&& aiNk->heroManager->getHeroRoleOrDefaultInefficient(subgoal->hero) == HeroRole::MAIN)
+			vstd::amax(context.heroArmyStrength, subgoal->hero->getArmyStrength());
+
 		for(auto builder : evaluationContextBuilders)
 		{
 			builder->buildEvaluationContext(context, subgoal);
@@ -1797,6 +1836,11 @@ float PriorityEvaluator::evaluate(
 					// Encourage exploration for MAIN that requires battles, so SCOUTs can continue exploring
 					if(evaluationContext.heroRole == MAIN && requiresBattle)
 						score *= 2;
+
+					// with no enemy in sight nothing else brings the game to an end
+					if(evaluationContext.heroArmyStrength > searchForEnemiesArmy
+						&& !evaluationContext.evaluator.getStrongestKnownEnemyArmy())
+						score *= 1000;
 				}
 
 				if(evaluationContext.goldReward > 0)
