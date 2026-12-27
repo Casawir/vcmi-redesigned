@@ -1538,7 +1538,15 @@ CCastleInterface::CCastleInterface(const CGTownInstance * Town, const CGTownInst
 	garr->setRedrawParent(true);
 
 	heroes = std::make_shared<HeroSlots>(town, Point(241, 387), Point(241, 483), garr, true);
-	title = std::make_shared<CTextInputWithConfirm>(Rect(83, 386, 140, 20), FONT_MEDIUM, ETextAlignment::TOPLEFT, GAME->translator().translate(town->getNameTextID()), true, [this](){ 
+	const Rect titleArea(83, 386, 140, 20);
+	const std::string townName = GAME->translator().translate(town->getNameTextID());
+	// the input drops the first letters of a name wider than its area, so a long name gets a smaller font
+	auto titleFont = FONT_MEDIUM;
+	for(const auto smaller : {FONT_SMALL, FONT_TINY})
+		if(ENGINE->renderHandler().loadFont(titleFont)->getStringWidth(townName) > titleArea.w)
+			titleFont = smaller;
+
+	title = std::make_shared<CTextInputWithConfirm>(titleArea, titleFont, ETextAlignment::TOPLEFT, townName, true, [this](){
 		std::string name = title->getText();
 		std::string originalName = LIBRARY->generaltexth->translate(town->getNameTextID());
 		if(name == originalName)

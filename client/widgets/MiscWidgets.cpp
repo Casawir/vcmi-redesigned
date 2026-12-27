@@ -29,6 +29,8 @@
 #include "../windows/wiki/WikiWindow.h"
 #include "../windows/InfoWindows.h"
 #include "render/Canvas.h"
+#include "render/IFont.h"
+#include "render/IRenderHandler.h"
 
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/IGameSettings.h"
@@ -301,11 +303,29 @@ void BuildArmyStacksUI(const InfoAboutArmy& army, const std::vector<Point>& slot
 	}
 }
 
+/// Name beside the picture of a town or an army, on one line inside the box drawn in the background.
+/// A name too wide for FONT_SMALL gets FONT_TINY. If still too wide, it starts up to 3 px further left and the rest is cut off.
+static std::shared_ptr<CLabel> makeTooltipTitle(int y, const std::string & name)
+{
+	constexpr int usualLeft = 66;
+	constexpr int boxLeft = 63;
+	constexpr int boxRight = 173;
+
+	const auto width = [&name](EFonts font)
+	{
+		return static_cast<int>(ENGINE->renderHandler().loadFont(font)->getStringWidth(name));
+	};
+	const auto font = width(FONT_SMALL) <= boxRight - usualLeft ? FONT_SMALL : FONT_TINY;
+	const int x = std::clamp(boxRight - width(font), boxLeft, usualLeft);
+
+	return std::make_shared<CLabel>(x, y, font, ETextAlignment::TOPLEFT, Colors::WHITE, name, boxRight - x);
+}
+
 void CArmyTooltip::init(const InfoAboutArmy &army)
 {
 	OBJECT_CONSTRUCTION;
 
-	title = std::make_shared<CLabel>(66, 3, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, army.name.toString(&GAME->translator()));
+	title = makeTooltipTitle(3, army.name.toString(&GAME->translator()));
 
 	std::vector<Point> slotsPos;
 	slotsPos.push_back(Point(36, 73));
@@ -530,7 +550,7 @@ void CInteractableTownTooltip::init(const CGTownInstance * town)
 	size_t iconIndex = townInfo.tType->clientInfo.icons[townInfo.fortLevel > 0][townInfo.built >= GAME->interface()->cb->getSettings().getInteger(EGameSettings::TOWNS_BUILDINGS_PER_TURN_CAP)];
 
 	build = std::make_shared<CAnimImage>(AnimationPath::builtin("itpt"), iconIndex, 0, 3, 2);
-	title = std::make_shared<CLabel>(66, 2, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE, townInfo.name.toString(&GAME->translator()));
+	title = makeTooltipTitle(2, townInfo.name.toString(&GAME->translator()));
 
 	if(townInfo.details)
 	{
