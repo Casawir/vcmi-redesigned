@@ -59,6 +59,12 @@ private:
 	Goals::TSubgoal bestGoal;
 	int3 bestTile;
 	int bestTilesDiscovered;
+	bool bestCostsNoArmy = false;
+	/// best target whose route costs no army, the alternative for a hero who may not pay for the best one
+	float freeValue;
+	Goals::TSubgoal freeGoal;
+	int3 freeTile;
+	int freeTilesDiscovered;
 	const Nullkiller * aiNk;
 	CCallback * cc;
 	const TeamState * ts;
@@ -82,7 +88,9 @@ private:
 public:
 	ExplorationHelper(const CGHeroInstance * hero, const Nullkiller * aiNk, bool useCPathfinderAccessibility = false);
 	~ExplorationHelper();
-	Goals::TSubgoal makeComposition() const;
+	/// The best target and, if getting there costs army, also the best one without such a price
+	Goals::TGoalVec makeCompositions() const;
+	bool hasFreeTarget() const { return bestCostsNoArmy || freeValue > 0; }
 	bool canUseDimensionDoor() const;
 	bool scanSector(int scanRadius);
 	bool scanMap();

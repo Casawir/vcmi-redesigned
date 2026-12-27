@@ -24,11 +24,12 @@ public:
 		return ai.executeTask(task);
 	}
 
-	static void prepareState(Nullkiller & ai)
+	static void prepareState(Nullkiller & ai, ScanDepth scanDepth = ScanDepth::MAIN_FULL)
 	{
 		// held as in makeTurn: waiting for open questions releases it
 		std::shared_lock gameStateLock(CGameState::mutex);
 		ai.resetState();
+		ai.scanDepth = scanDepth;
 		ai.updateState();
 	}
 

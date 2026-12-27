@@ -104,9 +104,36 @@ TEST_F(TinyH3MDimensionDoorExplorationTest, GeneratedDimensionDoorHeroCastsForHi
 
 	EXPECT_TRUE(helper.canUseDimensionDoor());
 	ASSERT_TRUE(helper.considerDimensionDoorExplorationTargets());
-	const auto goals = helper.makeComposition()->decompose(gateway->nullkiller.get());
+	const auto goals = helper.makeCompositions().front()->decompose(gateway->nullkiller.get());
 
 	EXPECT_TRUE(containsDimensionDoorCast(goals));
+}
+
+TEST_F(TinyH3MDimensionDoorExplorationTest, OffersNoWalkBesideALandingWhichCostsNoArmy)
+{
+	overrideSettingBeforeInit(EGameSettings::SPELLS_DIMENSION_DOOR_TRIGGERS_GUARDS, false);
+	startWithMap(makeDimensionDoorExplorationMap(true));
+
+	auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	ASSERT_TRUE(prepareForAdventureSpellPlanning(*hero));
+
+	setMapVisibility(PLAYER, false);
+	for(int y = 0; y < 12; ++y)
+		for(int x = 0; x < 12; ++x)
+			setTileVisible(PLAYER, {x, y, 0}, true);
+
+	const auto gateway = makeGateway(PLAYER);
+	NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller);
+	NK2AI::ExplorationHelper helper(hero, gateway->nullkiller.get());
+
+	// a short walk is found first, the landing which reveals more replaces it
+	ASSERT_TRUE(helper.scanSector(30));
+	ASSERT_TRUE(helper.considerDimensionDoorExplorationTargets());
+	const auto goals = helper.makeCompositions();
+
+	ASSERT_EQ(goals.size(), 1);
+	EXPECT_TRUE(containsDimensionDoorCast(goals.front()->decompose(gateway->nullkiller.get())));
 }
 
 TEST_F(TinyH3MDimensionDoorExplorationTest, GeneratedHeroWithoutDimensionDoorDoesNotCast)

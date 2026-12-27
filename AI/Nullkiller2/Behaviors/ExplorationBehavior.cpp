@@ -923,34 +923,35 @@ Goals::TGoalVec ExplorationBehavior::decompose(const Nullkiller * aiNk) const
 
 		const bool foundNearbyTarget = scanResult.scanSector(1);
 
-		if(foundNearbyTarget)
+		// a nearby tile which has to be fought for must not hide the free ones farther away
+		if(foundNearbyTarget && scanResult.hasFreeTarget())
 		{
 			// Let DD compete with local walking exploration; otherwise any nearby fog
 			// tile would hide a much stronger spell landing from the task selector.
 			improveWithDimensionDoor();
 
-			tasks.push_back(scanResult.makeComposition());
+			vstd::concatenate(tasks, scanResult.makeCompositions());
 			continue;
 		}
 
-		const bool foundSectorTarget = scanResult.scanSector(30);
-		const bool foundDimensionDoorTarget = improveWithDimensionDoor();
+		bool foundTarget = scanResult.scanSector(30);
+		foundTarget |= improveWithDimensionDoor();
 
-		if(foundSectorTarget || foundDimensionDoorTarget)
+		// the rest of the map is searched when there is nothing to take without paying army for it
+		if(aiNk->getScanDepth() == ScanDepth::ALL_FULL && !scanResult.hasFreeTarget())
+			foundTarget |= scanResult.scanMap();
+
+		if(foundTarget)
 		{
-			tasks.push_back(scanResult.makeComposition());
+			vstd::concatenate(tasks, scanResult.makeCompositions());
 			continue;
 		}
 
+		// Last-resort scout movement: if no full-map exploration target survived,
+		// spend remaining MP on safe adjacent fog instead of ending the turn idle.
 		if(aiNk->getScanDepth() == ScanDepth::ALL_FULL)
 		{
-			if(scanResult.scanMap())
-			{
-				tasks.push_back(scanResult.makeComposition());
-			}
-			// Last-resort scout movement: if no full-map exploration target survived,
-			// spend remaining MP on safe adjacent fog instead of ending the turn idle.
-			else if(const auto neighbourTarget = ExploreNeighbourTile::findTarget(hero, aiNk))
+			if(const auto neighbourTarget = ExploreNeighbourTile::findTarget(hero, aiNk))
 			{
 				tasks.push_back(sptr(Composition()
 					.addNext(ExplorationPoint(neighbourTarget->tile, neighbourTarget->tilesDiscovered))
