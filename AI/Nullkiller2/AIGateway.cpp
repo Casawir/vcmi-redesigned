@@ -2072,9 +2072,10 @@ void AIGateway::invalidatePaths()
 
 std::string AIGateway::heroRoleDebugText(const CGHeroInstance * hero) const
 {
-	// Reuse GatherArmyBehavior's baseline: 500 minimum strength and 10% of the receiving army.
+	// GatherArmyBehavior's baseline: 2% of the receiving army, at least 500 and never more than 4000 strength
 	static constexpr uint64_t MIN_REINFORCEMENT_ARMY_STRENGTH = 500;
-	static constexpr uint64_t REINFORCEMENT_ARMY_STRENGTH_DIVISOR = 10;
+	static constexpr uint64_t MAX_REINFORCEMENT_ARMY_STRENGTH = 4000;
+	static constexpr uint64_t REINFORCEMENT_ARMY_STRENGTH_DIVISOR = 50;
 	std::unique_lock lockGuard(nullkiller->aiStateMutex, std::try_to_lock);
 	if(!lockGuard.owns_lock())
 		return {};
@@ -2094,9 +2095,10 @@ std::string AIGateway::heroRoleDebugText(const CGHeroInstance * hero) const
 			|| (otherArmyStrength == armyStrength && otherHero->id.getNum() < hero->id.getNum()))
 			isMainArmy = false;
 	}
-	const auto reinforcementArmyStrength = std::max(
+	const auto reinforcementArmyStrength = std::clamp(
+		mainArmyStrength / REINFORCEMENT_ARMY_STRENGTH_DIVISOR,
 		MIN_REINFORCEMENT_ARMY_STRENGTH,
-		mainArmyStrength / REINFORCEMENT_ARMY_STRENGTH_DIVISOR);
+		MAX_REINFORCEMENT_ARMY_STRENGTH);
 
 	if(role == HeroRole::MAIN && isMainArmy)
 		return "MAIN/ARMY";
