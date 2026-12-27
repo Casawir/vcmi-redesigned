@@ -1232,11 +1232,16 @@ void CMapLoaderJson::MapObjectLoader::configure()
 		if(art->ID == Obj::SPELL_SCROLL)
 		{
 			auto spellIdentifier = configuration["options"]["spell"].String();
-			auto rawId = LIBRARY->identifiers()->getIdentifier(ModScope::scopeBuiltin(), "spell", spellIdentifier);
+			auto rawId = LIBRARY->identifiers()->getIdentifier(ModScope::scopeMap(), "spell", spellIdentifier);
 			if(rawId)
+			{
 				spellID = rawId.value();
+			}
 			else
+			{
+				logGlobal->error("Map object %s: unknown spell '%s' on a spell scroll", instance->instanceName, spellIdentifier);
 				spellID = 0;
+			}
 			artID = ArtifactID::SPELL_SCROLL;
 		}
 		else if (art->ID == Obj::ARTIFACT)
