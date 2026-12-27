@@ -105,6 +105,7 @@ EvaluationContext::EvaluationContext(const Nullkiller* aiNk)
 	fightsPlayerOnTheWay(false),
 	isOneWayPortalProbe(false),
 	knownToFail(false),
+	recruitsAtDwelling(false),
 	explorePriority(0),
 	powerRatio(0)
 {
@@ -1221,6 +1222,10 @@ public:
 			evaluationContext.skillReward += evaluationContext.evaluator.getSkillReward(target, hero, heroRole);
 			evaluationContext.addNonCriticalStrategicalValue(evaluationContext.evaluator.getStrategicalValue(target));
 			evaluationContext.conquestValue += evaluationContext.evaluator.getConquestValue(target);
+			// towns are dwellings by class too, so the object types are listed
+			const bool isDwelling = target->ID == Obj::CREATURE_GENERATOR1 || target->ID == Obj::CREATURE_GENERATOR2
+				|| target->ID == Obj::CREATURE_GENERATOR3 || target->ID == Obj::CREATURE_GENERATOR4;
+			evaluationContext.recruitsAtDwelling = isDwelling && target->getOwner() == hero->getOwner();
 			if (target->ID == Obj::HERO)
 				evaluationContext.isHero = true;
 			if (target->getOwner().isValidPlayer() && aiNk->cc->getPlayerRelations(aiNk->playerID, target->getOwner()) == PlayerRelations::ENEMIES)
@@ -1828,7 +1833,7 @@ float PriorityEvaluator::evaluate(
 						score = std::max(1.0f, score / 1000.0f);
 				}
 
-				score += evaluationContext.heroRole == MAIN ? evaluationContext.armyReward : evaluationContext.armyReward / 10.0f;
+				score += evaluationContext.heroRole == MAIN || evaluationContext.recruitsAtDwelling ? evaluationContext.armyReward : evaluationContext.armyReward / 10.0f;
 				// workshop (free lvl 1 units for Tower) and similar dwellings receive both armyReward and armyGrowth in evaluationContext
 				// For that reason only getDwellingArmyGrowth gets amplified towards day 7 if units are lost after
 				// Hero exchange and army upgrade are using this too

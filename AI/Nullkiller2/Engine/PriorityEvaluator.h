@@ -91,6 +91,7 @@ struct DLL_EXPORT EvaluationContext
 	bool fightsPlayerOnTheWay; ///< the path goes through a hero or a garrison of an enemy player
 	bool isOneWayPortalProbe;
 	bool knownToFail; ///< hero chain of the task already failed to reach its destination during this turn
+	bool recruitsAtDwelling; ///< the path ends in an own dwelling, whose creatures join any hero the same
 	int explorePriority; // 1 important, 2 medium, 3 lowest importance
 	float powerRatio; // Ratio of the committed army's strength to the total power of matching creatures available to the AI
 
