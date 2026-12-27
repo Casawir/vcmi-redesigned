@@ -88,6 +88,7 @@ struct DLL_EXPORT EvaluationContext
 	bool involvesSailing;
 	bool isTradeBuilding;
 	bool isExchange;
+	const CGHeroInstance * deliveryReceiver = nullptr; ///< gets a large delivery this turn without moving
 	bool isArmyUpgrade;
 	bool isHero;
 	bool isEnemy;

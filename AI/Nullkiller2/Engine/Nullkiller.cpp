@@ -212,6 +212,30 @@ void TaskPlan::mergeAndFilter(const TSubgoal & task)
 	tasks.emplace_back(task);
 }
 
+void waitForDeliveries(const Goals::TGoalVec & tasks, const std::map<const Goals::AbstractGoal *, EvaluationContext> & contexts)
+{
+	std::set<ObjectInstanceID> receivers;
+
+	for(const auto & task : tasks)
+	{
+		const auto * receiver = contexts.at(task.get()).deliveryReceiver;
+
+		if(receiver && task->asTask()->priority > 0)
+			receivers.insert(receiver->id);
+	}
+
+	// the large deliveries themselves stay: a receiver may carry an army on to a stronger hero
+	for(const auto & task : tasks)
+	{
+		if(contexts.at(task.get()).deliveryReceiver)
+			continue;
+
+		// composed tasks report no hero of their own, so ask which tasks claim a receiver
+		if(std::ranges::any_of(receivers, [&task](ObjectInstanceID receiver) { return task->asTask()->isObjectAffected(receiver); }))
+			task->asTask()->priority = 0;
+	}
+}
+
 TaskFailureAction chooseTaskFailureAction(bool hasAnySuccess, bool hasRemainingTasks, bool canReplan)
 {
 	if(hasAnySuccess)
@@ -291,6 +315,10 @@ Goals::TTaskVec Nullkiller::buildPlanAndFilter(
 			}
 		}
 	);
+
+	// a threatened receiver has to run
+	if(priorityTier != PriorityEvaluator::PriorityTier::ESCAPE)
+		waitForDeliveries(tasks, evaluationContexts);
 
 	std::ranges::sort(
 		tasks,
@@ -724,6 +752,7 @@ void Nullkiller::makeTurn()
 		});
 
 		bool hasAnySuccess = false;
+		bool hasAnyFailure = false;
 		if(selectedTasks.empty())
 		{
 			if(hasUnlockedHeroWithMovement() && scanDepth != ScanDepth::ALL_FULL)
@@ -811,6 +840,7 @@ void Nullkiller::makeTurn()
 			{
 				if(!executeTask(selectedTask))
 				{
+					hasAnyFailure = true;
 					if(!lastTaskFailureHadPath && !lastTaskFailureStalePlan)
 						lockTaskHeroes(selectedTask, HeroLockedReason::HERO_CHAIN);
 
@@ -841,6 +871,10 @@ void Nullkiller::makeTurn()
 			resourcesTradedThisTurn = ResourceTrader::trade(*buildAnalyzer, *cc, getFreeResources());
 			hasAnySuccess |= resourcesTradedThisTurn;
 		}
+
+		// the tasks after a failed one may all have been skipped, while the ones left out of this pass still wait
+		if(!hasAnySuccess && hasAnyFailure)
+			hasAnySuccess = chooseTaskFailureAction(false, false, hasUnlockedHeroWithMovement()) == TaskFailureAction::REPLAN;
 
 		if(!hasAnySuccess)
 		{

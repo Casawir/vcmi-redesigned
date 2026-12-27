@@ -88,6 +88,12 @@ public:
 		failing = true;
 	}
 
+	/// Ends the effect of failMovement
+	void acceptMovement()
+	{
+		failing = false;
+	}
+
 	bool requested(const int3 & tile) const
 	{
 		return vstd::contains(requestedTiles, tile);

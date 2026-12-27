@@ -99,6 +99,9 @@ ExecuteHeroChain::ExecuteHeroChain(const AIPath & path, const CGObjectInstance *
 	{
 		objid = obj->id.getNum();
 
+		const auto * receiver = dynamic_cast<const CGHeroInstance *>(obj);
+		receiverNotReached = receiver && path.turn() > 0 && receiver->getOwner() == path.targetHero->getOwner();
+
 #if NK2AI_TRACE_LEVEL >= 1
 		targetName = obj->getObjectNameTextID() + tile.toString();
 #else
@@ -123,7 +126,8 @@ std::vector<ObjectInstanceID> ExecuteHeroChain::getAffectedObjects() const
 {
 	std::vector<ObjectInstanceID> affectedObjects = { chainPath.targetHero->id };
 
-	if(objid != -1)
+	// the receiver keeps his own task while the other hero is still on the way
+	if(objid != -1 && !receiverNotReached)
 		affectedObjects.push_back(ObjectInstanceID(objid));
 
 	for(auto & node : chainPath.nodes)
@@ -139,7 +143,7 @@ std::vector<ObjectInstanceID> ExecuteHeroChain::getAffectedObjects() const
 
 bool ExecuteHeroChain::isObjectAffected(ObjectInstanceID id) const
 {
-	if(chainPath.targetHero->id == id || objid == id.getNum())
+	if(chainPath.targetHero->id == id || (objid == id.getNum() && !receiverNotReached))
 		return true;
 
 	for(auto & node : chainPath.nodes)
@@ -174,6 +178,10 @@ void ExecuteHeroChain::accept(AIGateway * aiGw)
 	aiGw->nullkiller->objectClusterizer->reset();
 
 	auto targetObject = aiGw->cc->tryGetObj(static_cast<ObjectInstanceID>(objid));
+
+	// a delivery on its way does not claim the receiver, so an earlier task of the pass may have lost him
+	if(receiverNotReached && !targetObject)
+		throw stalePlanException("The receiver of the delivery is gone.");
 
 	// heroes of one town trade without moving: leaving the garrison would swap them and move the army the wrong way
 	const auto * receiver = dynamic_cast<const CGHeroInstance *>(targetObject);

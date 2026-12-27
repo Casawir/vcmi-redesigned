@@ -23,6 +23,7 @@ namespace Goals
 	private:
 		AIPath chainPath;
 		std::string targetName;
+		bool receiverNotReached = false; ///< a delivery to an own hero who is not met this turn
 
 	public:
 		float closestWayRatio;

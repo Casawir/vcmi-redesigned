@@ -31,6 +31,12 @@ public:
 		ai.resetState();
 		ai.updateState();
 	}
+
+	/// the tasks a pass would perform, taken in the tier that keeps the priorities the caller set
+	static Goals::TTaskVec planTasks(Nullkiller & ai, Goals::TGoalVec & tasks)
+	{
+		return ai.buildPlanAndFilter(tasks, ai.buildEvaluationContexts(tasks), PriorityEvaluator::PriorityTier::BUILDINGS);
+	}
 };
 }
 
