@@ -219,7 +219,7 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 		facing = parent->facing;
 	else
 		for(auto known : {BattleSide::ATTACKER, BattleSide::DEFENDER})
-			facing.at(known) = CombatValueContext::against(*hb, known);
+			facing.at(known) = CombatValueContext::against(*hb, known, !fightsForHuman);
 
 	auto stacks = hb->battleGetUnitsIf([=](const battle::Unit * u) -> bool
 		{

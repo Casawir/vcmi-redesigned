@@ -25,7 +25,9 @@
 #include "lib/StartInfo.h"
 #include "lib/gameState/CGameState.h"
 #include "lib/battle/BattleAction.h"
+#include "lib/battle/BattleStateInfoForRetreat.h"
 #include "lib/battle/CObstacleInstance.h"
+#include "lib/battle/CombatValue.h"
 #include "lib/battle/CPlayerBattleCallback.h"
 #include "lib/battle/UnitTurnStatus.h"
 #include "lib/callback/CBattleCallback.h"
@@ -2873,5 +2875,99 @@ TEST_F(BattleEvaluatorSpellTest, DoesNotRefreshASpellPartOfWhichALimiterHides)
 	}
 
 	EXPECT_FALSE(decideSpell(ours).has_value());
+}
+
+TEST_F(BattleEvaluatorSpellTest, AComputerCastsAMassBloodlustOverItsOwnShooters)
+{
+	const auto bloodlust = spellByName("core:bloodlust");
+	auto * caster = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 1), 1);
+	grantSpell(caster, BonusType::SPELLCASTER, bloodlust, 3);
+	// ends before the battle does, so the valuation discounts the melee attack it adds
+	caster->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_ENCHANT_POWER,
+		BonusSource::OTHER, 3, BonusSourceID()));
+	addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 3), 50);
+	addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(14, 5), 100);
+	// too far to be attacked this turn
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 50);
+	battle()->activeStack = caster->unitId();
+
+	const auto decide = [&]()
+	{
+		auto callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, caster, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return evaluator.selectStackAction(caster);
+	};
+
+	const auto action = decide();
+	ASSERT_EQ(action.actionType, BattleActionID::UNIT_SPELL);
+	EXPECT_EQ(action.spell, bloodlust);
+
+	playedByHuman(defenderSideHero);
+	EXPECT_NE(decide().actionType, BattleActionID::UNIT_SPELL);
+}
+
+// the value behind a computer player's retreat: the bonus adds to melee only, so it takes nothing from shooting
+TEST_F(BattleEvaluatorSpellTest, ABloodlustDoesNotLowerTheStrengthOfOwnShooters)
+{
+	auto * archers = addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(14, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 50);
+
+	BattleStateInfoForRetreat retreat;
+	retreat.ourStacks = {archers};
+	const auto before = retreat.getOurStrength();
+
+	auto bloodlust = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::PRIMARY_SKILL, BonusSource::SPELL_EFFECT, 6,
+		BonusSourceID(SpellID(SpellID::BLOODLUST)), BonusSubtypeID(PrimarySkill::ATTACK));
+	bloodlust->effectRange = BonusLimitEffect::ONLY_MELEE_FIGHT;
+	bloodlust->turnsRemain = 1;
+	archers->addNewBonus(bloodlust);
+
+	EXPECT_GE(retreat.getOurStrength(), before);
+}
+
+// the enemy's archers are as large a part of its army with a melee bonus as without one
+TEST_F(BattleEvaluatorSpellTest, ABloodlustDoesNotShrinkTheShareOfEnemyShooters)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 50);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 3), 20);
+	auto * archers = addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(1, 7), 20);
+
+	const auto meleeShare = [&]()
+	{
+		return CombatValueContext::against(*battle(), BattleSide::DEFENDER, true).meleeShare;
+	};
+	const auto before = meleeShare();
+
+	auto bloodlust = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::PRIMARY_SKILL, BonusSource::SPELL_EFFECT, 6,
+		BonusSourceID(SpellID(SpellID::BLOODLUST)), BonusSubtypeID(PrimarySkill::ATTACK));
+	bloodlust->effectRange = BonusLimitEffect::ONLY_MELEE_FIGHT;
+	bloodlust->turnsRemain = 1;
+	archers->addNewBonus(bloodlust);
+
+	EXPECT_NEAR(meleeShare(), before, 1e-9);
+}
+
+// the ratio by which a computer player weighs its own losses against those of the enemy
+TEST_F(BattleEvaluatorSpellTest, ABloodlustDoesNotLowerTheStrengthRatioOfOwnShooters)
+{
+	auto * archers = addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(14, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 50);
+	auto callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+
+	const auto ratio = [&]()
+	{
+		return CBattleAI::getStrengthRatio(callback->getBattle(BattleID(0)), BattleSide::DEFENDER, true);
+	};
+	const auto before = ratio();
+
+	auto bloodlust = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::PRIMARY_SKILL, BonusSource::SPELL_EFFECT, 6,
+		BonusSourceID(SpellID(SpellID::BLOODLUST)), BonusSubtypeID(PrimarySkill::ATTACK));
+	bloodlust->effectRange = BonusLimitEffect::ONLY_MELEE_FIGHT;
+	bloodlust->turnsRemain = 1;
+	archers->addNewBonus(bloodlust);
+
+	EXPECT_GE(ratio(), before);
 }
 }

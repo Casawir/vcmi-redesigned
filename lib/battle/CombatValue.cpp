@@ -81,6 +81,7 @@ int32_t CombatValueContext::id() const
 	vstd::hash_combine(hash, meleeShare);
 	vstd::hash_combine(hash, magicPower);
 	vstd::hash_combine(hash, allyCrowding);
+	vstd::hash_combine(hash, expiringByAttack);
 
 	for(double share : kingShare)
 		vstd::hash_combine(hash, share);
@@ -100,8 +101,12 @@ static void countKing(const IBonusBearer * creature, double value, CombatValueCo
 		kings[mastery] += value;
 }
 
-CombatValueContext CombatValueContext::against(const CBattleInfoCallback & battle, BattleSide side)
+CombatValueContext CombatValueContext::against(const CBattleInfoCallback & battle, BattleSide side, bool expiringByAttack)
 {
+	// the enemy units are weighted with the values of the average battle, read the same way as the result
+	auto unweighted = LIBRARY->creh->getCombatValue().averageBattle();
+	unweighted.expiringByAttack = expiringByAttack;
+
 	double total = 0;
 	double melee = 0;
 	double casters = 0;
@@ -118,7 +123,7 @@ CombatValueContext CombatValueContext::against(const CBattleInfoCallback & battl
 			continue;
 		}
 
-		const double value = unit->estimateCombatValue();
+		const double value = unit->estimateCombatValue(unweighted);
 		const auto * bearer = unit->getBonusBearer();
 
 		total += value;
@@ -138,7 +143,7 @@ CombatValueContext CombatValueContext::against(const CBattleInfoCallback & battl
 	// no enemies left to describe, but the number of allies is still valid
 	if(total <= 0)
 	{
-		CombatValueContext result = LIBRARY->creh->getCombatValue().averageBattle();
+		CombatValueContext result = unweighted;
 
 		result.allyCrowding = crowding;
 
@@ -146,6 +151,7 @@ CombatValueContext CombatValueContext::against(const CBattleInfoCallback & battl
 	}
 
 	CombatValueContext result;
+	result.expiringByAttack = expiringByAttack;
 	result.meleeShare = melee / total;
 	result.magicPower = magicOf(battle.battleGetHeroInfo(CBattleInfoEssentials::otherSide(side)))
 		+ creatureMagicWeight * casters / total;
@@ -252,14 +258,18 @@ static double lastingValue(const IBonusBearer * unit, BonusType type, const Bonu
 }
 
 /// Part of a primary skill that comes from bonuses due to expire, discounted by how soon they do.
-/// Skills are read as a single total, so what a spell added has to be subtracted back out of it
-static double expiringSkill(const IBonusBearer * unit, PrimarySkill skill)
+/// Skills are read as a single total, so what a spell added has to be subtracted back out of it.
+/// The total does not include a bonus of the skipped range, so that one is not subtracted
+static double expiringSkill(const IBonusBearer * unit, PrimarySkill skill, BonusLimitEffect skipped = BonusLimitEffect::NO_LIMIT)
 {
 	double total = 0;
 
 	for(const auto matchingBonuses = unit->getBonusesOfType(BonusType::PRIMARY_SKILL, BonusSubtypeID(skill));
 		const auto & bonus : *matchingBonuses)
-		total += bonus->val * (1.0 - durationWeight(*bonus));
+	{
+		if(skipped == BonusLimitEffect::NO_LIMIT || bonus->effectRange != skipped)
+			total += bonus->val * (1.0 - durationWeight(*bonus));
+	}
 
 	return total;
 }
@@ -436,7 +446,9 @@ double CombatValue::valueOf(const ACreature & creature, double uptime, int count
 		// damage is only fixed while the spell lasts, and opposed spells cancel out
 		const double damage = mean + (high - mean) * blessed - (mean - low) * cursed;
 
-		const double attack = creature.getAttack(shooting) - expiringSkill(bonuses, PrimarySkill::ATTACK) + attackBonus;
+		const auto otherRange = shooting ? BonusLimitEffect::ONLY_MELEE_FIGHT : BonusLimitEffect::ONLY_DISTANCE_FIGHT;
+		const auto skipped = context.expiringByAttack ? otherRange : BonusLimitEffect::NO_LIMIT;
+		const double attack = creature.getAttack(shooting) - expiringSkill(bonuses, PrimarySkill::ATTACK, skipped) + attackBonus;
 
 		return damage * offenseAt(static_cast<int>(std::lround(attack)));
 	};
