@@ -2521,4 +2521,70 @@ TEST_F(BattleEvaluatorSiegeTest, AreaShooterWhichHoldsItsShotStaysWhereItIs)
 
 	EXPECT_EQ(evaluator.selectStackAction(lichs).actionType, BattleActionID::DEFEND);
 }
+
+// what such an ability gives may come from a script, which the simulation does not run
+TEST_F(BattleEvaluatorSpellTest, AWarMachineUsesItsFreeAbilityBeforeItShoots)
+{
+	const SpellID ability = spellByName("vcmi-test:testFreeSelfAbility");
+	auto * ballista = addStack(BattleSide::DEFENDER, creatureByName("core:ballista"), BattleHex(14, 5), 1);
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(ability)));
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS,
+		BonusSource::CREATURE_ABILITY, 1, BonusSourceID()));
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(3, 5), 100);
+	// a unit which has waited does not wait for a better shot
+	ballista->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = ballista->unitId();
+
+	const auto decide = [&]()
+	{
+		auto callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, ballista, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return evaluator.selectStackAction(ballista);
+	};
+
+	const auto first = decide();
+	ASSERT_EQ(first.actionType, BattleActionID::UNIT_SPELL);
+	EXPECT_EQ(first.spell, ability);
+	// the server leaves the machine active after the cast, with one cast less
+	ballista->casts.use();
+	EXPECT_EQ(decide().actionType, BattleActionID::RANGED_ATTACK);
+}
+
+TEST_F(BattleEvaluatorSpellTest, AHumanPlayersWarMachineKeepsItsFreeAbility)
+{
+	auto * ballista = addStack(BattleSide::DEFENDER, creatureByName("core:ballista"), BattleHex(14, 5), 1);
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(SpellID(spellByName("vcmi-test:testFreeSelfAbility")))));
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS,
+		BonusSource::CREATURE_ABILITY, 1, BonusSourceID()));
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(3, 5), 100);
+	// a unit which has waited does not wait for a better shot
+	ballista->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = ballista->unitId();
+	playedByHuman(defenderSideHero);
+
+	auto callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, ballista, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	EXPECT_EQ(evaluator.selectStackAction(ballista).actionType, BattleActionID::RANGED_ATTACK);
+}
+
+// the hero's spells are still judged against the shot which follows the ability
+TEST_F(BattleEvaluatorSpellTest, TheFreeAbilityDoesNotMakeAUselessSpellWorthCasting)
+{
+	teachDefender(SpellID(spellByName("core:protectAir")));
+	auto * ballista = addStack(BattleSide::DEFENDER, creatureByName("core:ballista"), BattleHex(14, 5), 1);
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(SpellID(spellByName("vcmi-test:testFreeSelfAbility")))));
+	ballista->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS,
+		BonusSource::CREATURE_ABILITY, 1, BonusSourceID()));
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 8), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(3, 5), 100);
+	ballista->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = ballista->unitId();
+
+	EXPECT_FALSE(decideSpell(ballista).has_value());
+}
 }

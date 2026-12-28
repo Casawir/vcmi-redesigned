@@ -222,6 +222,42 @@
 			"positive" : true
 		}
 	},
+	// Stands for an ability of a war machine which costs some Defense and takes no turn
+	"testFreeSelfAbility" :
+	{
+		"type" : "ability",
+		"targetType" : "NO_TARGET",
+		"name" : "Test Free Self Ability",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"canCastWithoutSkip" : true,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"power" : 0,
+				"range" : "X",
+				"targetModifier" : { "smart" : true },
+				"effects" : {
+					"exposed" : {
+						"type" : "PRIMARY_SKILL",
+						"subtype" : "defence",
+						"val" : -2,
+						"duration" : "N_TURNS"
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
 	"testRestoreWarMachine" :
 	{
 		"type" : "combat",
