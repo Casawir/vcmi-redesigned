@@ -48,7 +48,9 @@ void CRmgTemplateStorage::loadObject(LibraryLoadContext & context, const std::st
 		auto loadedTemplate = std::make_shared<CRmgTemplate>();
 		loadedTemplate->setId(fullKey);
 		loadedTemplate->serializeJson(handler, *context.lib.objtypeh);
-		loadedTemplate->setName(displayName);
+		// an inline member of a pack is named after the pack, any other template keeps the name its data gives
+		if(displayName != name || loadedTemplate->getName().empty())
+			loadedTemplate->setName(displayName);
 		loadedTemplate->validate();
 
 		if (!loadedTemplate->getDescription().empty())

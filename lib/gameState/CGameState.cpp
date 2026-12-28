@@ -28,6 +28,7 @@
 #include "../TerrainHandler.h"
 #include "../BattleFieldHandler.h"
 #include "../VCMIDirs.h"
+#include "../filesystem/SavegamePath.h"
 #include "../GameLibrary.h"
 #include "../bonuses/BonusParameters.h"
 #include "../bonuses/Limiters.h"
@@ -422,7 +423,7 @@ void CGameState::initNewGame(const IMapService * mapService, vstd::RNG & randomG
 
 				std::shared_ptr<CMapGenOptions> options = scenarioOps->mapGenOptions;
 
-				const std::string templateName = options->getMapTemplate()->getName();
+				const std::string templateName = SavegamePath::sanitizeName(options->getMapTemplate()->getName());
 				const std::string dt = vstd::getDateTimeISO8601Basic(std::time(nullptr));
 
 				const std::string fileName = boost::str(boost::format("%s_%s.vmap") % templateName % dt);

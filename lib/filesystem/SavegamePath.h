@@ -23,6 +23,8 @@ public:
 		const CMapHeader & mapHeader,
 		const Calendar & calendar);
 	static bool isAutosaveName(const std::string & filename);
+	/// the name without characters a file name cannot hold, cut to a length that fits
+	static std::string sanitizeName(const std::string & name);
 	static std::string getPath(const StartInfo & startInfo,
 		const CMapHeader & mapHeader,
 		const std::string & filename);

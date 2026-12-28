@@ -112,6 +112,11 @@ int getNextDirectoryIndex(const std::string & directoryBase)
 }
 }
 
+std::string SavegamePath::sanitizeName(const std::string & name)
+{
+	return sanitizeMapName(name);
+}
+
 std::string SavegamePath::generateGameDirectoryName(const StartInfo & startInfo, const CMapHeader & mapHeader)
 {
 	const std::string storedDirectory = getStoredDirectory(startInfo);
