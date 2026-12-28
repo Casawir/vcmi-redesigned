@@ -473,9 +473,10 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 		{
 			return u->unitSide() == BattleSide::ATTACKER && !hb->battleCanShoot(u);
 		});
+	const bool behindWalls = hasWorkingTowers() || mustStayInsideWalls(*hb, *stack, fightsForHuman());
 	bool siegeDefense = stack->unitSide() == BattleSide::DEFENDER
 		&& !stack->canShoot()
-		&& hasWorkingTowers()
+		&& behindWalls
 		&& !enemyMellee.empty();
 
 	if(targets->possibleAttacks.empty() && bestSpellcast.has_value() && bestSpellcast->value > moveTarget.score)
@@ -556,7 +557,7 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 					bool isTargetOutsideFort = !hb->battleIsInsideWalls(bestAttack.from);
 					bool siegeDefense = stack->unitSide() == BattleSide::DEFENDER
 						&& !bestAttack.attack.shooting
-						&& hasWorkingTowers()
+						&& behindWalls
 						&& !enemyMellee.empty()
 						&& isTargetOutsideFort;
 
@@ -707,7 +708,7 @@ BattleAction BattleEvaluator::strikeInsteadOfBeingStruck(const CStack * stack, c
 		return move;
 
 	// the move deals no damage this turn, so an allowed attack that costs less than the free strike is better
-	const bool insideOnly = !stack->canShoot() && mustStayInsideWalls(*hb, *stack); // as findBestTarget does
+	const bool insideOnly = !stack->canShoot() && mustStayInsideWalls(*hb, *stack, false); // as findBestTarget does
 	const auto attack = std::ranges::find_if(targets->possibleAttacks, [&](const AttackPossibility & ap)
 		{
 			return !ap.attack.shooting
@@ -781,7 +782,7 @@ BattleAction BattleEvaluator::goTowardsNearest(
 	auto reachability = cb->getBattle(battleID)->getReachability(stack);
 	auto avHexes = cb->getBattle(battleID)->battleGetAvailableHexes(reachability, stack, false);
 
-	if (mustStayInsideWalls(*hb, *stack))
+	if (mustStayInsideWalls(*hb, *stack, fightsForHuman()))
 	{
 		avHexes.eraseIf([&](const BattleHex & hex)
 		{
