@@ -59,7 +59,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Charge}\n\nAll your units gain +2 speed and deal 15% more damage hand to hand, this round and the next. Costs 6 zeal.",
+				"description" : "{Charge}\n\nAll your units gain +2 speed and deal 15% more damage hand to hand, this round and the next. Costs 6 zeal. It takes the place of a spell this turn.",
 				"cost" : 6,
 				"power" : 0,
 				"range" : "X",
@@ -119,7 +119,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Hold the Line}\n\nAll your units take 20% less damage from melee attacks and shots, this round and the next. It does not protect against spells or the Hero's Strike. Costs 6 zeal.",
+				"description" : "{Hold the Line}\n\nAll your units take 20% less damage from melee attacks and shots, this round and the next. It does not protect against spells or the Hero's Strike. Costs 6 zeal. It takes the place of a spell this turn.",
 				"cost" : 6,
 				"power" : 0,
 				"range" : "X",
@@ -175,7 +175,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Volley}\n\nAll your shooters deal 25% more damage with shots, this round and the next. Costs 3 zeal.",
+				"description" : "{Volley}\n\nAll your shooters deal 25% more damage with shots, this round and the next. Costs 3 zeal. It takes the place of a spell this turn.",
 				"cost" : 3,
 				"power" : 0,
 				"range" : "X",
@@ -230,7 +230,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage from melee attacks and shots, this round and the next. It does not strengthen spells or the Hero's Strike. Costs 3 zeal.",
+				"description" : "{Finish Off the Wounded}\n\nThe chosen enemy unit, which has lost health or a creature in this battle, takes 35% more damage from melee attacks and shots, this round and the next. It does not strengthen spells or the Hero's Strike. Costs 3 zeal. It takes the place of a spell this turn.",
 				"cost" : 3,
 				"power" : 0,
 				"range" : "0",
