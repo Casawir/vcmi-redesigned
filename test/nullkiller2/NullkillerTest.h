@@ -24,6 +24,19 @@ public:
 		return ai.executeTask(task);
 	}
 
+	/// the state update of a further pass of the same turn, which keeps the locks
+	static void updateState(Nullkiller & ai)
+	{
+		std::shared_lock gameStateLock(CGameState::mutex);
+		ai.updateState();
+	}
+
+	static void reserveTownDefenders(Nullkiller & ai)
+	{
+		std::shared_lock gameStateLock(CGameState::mutex);
+		ai.reserveRequiredTownDefenders();
+	}
+
 	static void prepareState(Nullkiller & ai, ScanDepth scanDepth = ScanDepth::MAIN_FULL)
 	{
 		// held as in makeTurn: waiting for open questions releases it

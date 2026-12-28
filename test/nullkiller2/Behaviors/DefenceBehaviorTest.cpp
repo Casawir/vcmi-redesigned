@@ -366,6 +366,86 @@ protected:
 		gameState()->players.at(second).team = firstTeam.id;
 	}
 
+	struct DefenderDay
+	{
+		NK2AI::HeroLockedReason lockInFirstPass;
+		NK2AI::HeroLockedReason lock;
+		bool sentToDefend;
+		bool takenOutOfGarrison;
+	};
+
+	/// The bot's hero in its town on each of the first `days` days, with an enemy of about its strength at `enemyPos`.
+	/// From the fourth day on the enemy stands at `enemyPosLater`, when given. With `enemyPosInSecondPass`
+	/// every day has a second planning pass with the enemy there
+	std::vector<DefenderDay> watchDefender(const int3 & enemyPos, int days, bool inGarrison, std::optional<int3> enemyPosLater = {}, std::optional<int3> enemyPosInSecondPass = {})
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder
+			.size(72, false)
+			.playerActive(PLAYER)
+			.playerActive(ENEMY)
+			.town({9, 5, 0}, FactionID::CASTLE, PLAYER)
+			.hero({11, 8, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 200}})
+			.hero(enemyPos, HeroTypeID(2), ENEMY)
+			.heroGarrison({{CreatureID::ARCHER, 180}});
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+
+		auto * town = findFirst<CGTownInstance>();
+		auto * hero = findHeroByOwner(PLAYER);
+		putHeroInTown(*hero, *town);
+		if(inGarrison)
+		{
+			town->setVisitingHero(nullptr);
+			town->setGarrisonedHero(hero);
+		}
+
+		auto gateway = makeGateway(PLAYER);
+		auto & ai = *gateway->nullkiller;
+		std::vector<DefenderDay> result;
+
+		for(int day = 0; day < days; ++day)
+		{
+			const auto moveEnemy = [&](const int3 & pos)
+			{
+				ChangeObjPos move;
+				move.objid = findHeroByOwner(ENEMY)->id;
+				move.nPos = pos;
+				move.initiator = ENEMY;
+				gameState()->apply(move);
+				ai.dangerHitMap->resetHitmap();
+			};
+
+			if(day == 3 && enemyPosLater)
+				moveEnemy(*enemyPosLater);
+
+			NK2AI::NullkillerTestAccess::prepareState(ai);
+			NK2AI::NullkillerTestAccess::reserveTownDefenders(ai);
+			const auto lockInFirstPass = ai.getHeroLockedReason(hero);
+
+			if(enemyPosInSecondPass)
+			{
+				moveEnemy(*enemyPosInSecondPass);
+				NK2AI::NullkillerTestAccess::updateState(ai);
+				NK2AI::NullkillerTestAccess::reserveTownDefenders(ai);
+				moveEnemy(enemyPos);
+			}
+
+			DefenderDay watched{lockInFirstPass, ai.getHeroLockedReason(hero), false, false};
+			for(const auto & task : NK2AI::Goals::DefenceBehavior().decompose(&ai))
+			{
+				const auto text = task->toString();
+				watched.sentToDefend |= text.find("Defend town") != std::string::npos;
+				watched.takenOutOfGarrison |= text.starts_with("Exchange and swap heroes");
+			}
+			result.push_back(watched);
+			++gameState()->day;
+		}
+
+		return result;
+	}
+
 	void putHeroInTown(CGHeroInstance & hero, CGTownInstance & town)
 	{
 		ChangeObjPos moveHero;
@@ -426,4 +506,53 @@ TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, visitingHeroIsNotSentToTownTile
 
 	for(const auto & task : tasks)
 		EXPECT_EQ(task->toString().find(chainOfVisitingHero), std::string::npos) << task->toString();
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, aThreatWaitingATurnAwayStopsHoldingTheVisitingDefender)
+{
+	const auto days = watchDefender({34, 5, 0}, 5, false);
+
+	for(int day = 0; day < 5; ++day)
+	{
+		EXPECT_EQ(days[day].lock == NK2AI::HeroLockedReason::DEFENCE, day < 3) << "day " << day;
+		EXPECT_EQ(days[day].sentToDefend, day < 3) << "day " << day;
+	}
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, aThreatWaitingATurnAwayLetsTheDefenderOutOfTheGarrison)
+{
+	const auto days = watchDefender({34, 5, 0}, 5, true);
+
+	for(int day = 0; day < 5; ++day)
+	{
+		EXPECT_EQ(days[day].lock == NK2AI::HeroLockedReason::DEFENCE, day < 3) << "day " << day;
+		EXPECT_EQ(days[day].takenOutOfGarrison, day >= 3) << "day " << day;
+		EXPECT_FALSE(day >= 3 && days[day].sentToDefend) << "day " << day;
+	}
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, aThreatWhichCanAttackThisTurnKeepsHoldingTheDefender)
+{
+	const auto days = watchDefender({14, 5, 0}, 5, false);
+
+	for(int day = 0; day < 5; ++day)
+		EXPECT_EQ(days[day].lock, NK2AI::HeroLockedReason::DEFENCE) << "day " << day;
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, daysUnderAttackThreatDoNotCountAsWaiting)
+{
+	// three days within attack reach, then the enemy steps back to a turn away
+	const auto days = watchDefender({14, 5, 0}, 7, false, int3(34, 5, 0));
+
+	for(int day = 0; day < 7; ++day)
+		EXPECT_EQ(days[day].lock == NK2AI::HeroLockedReason::DEFENCE, day < 6) << "day " << day;
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceBehaviorMap, anAttackThreatSeenLaterInTheDayEndsTheWaiting)
+{
+	const auto days = watchDefender({34, 5, 0}, 5, false, {}, int3(14, 5, 0));
+
+	// every morning the enemy is a turn away again, so only the first pass can let the hero go
+	for(int day = 0; day < 5; ++day)
+		EXPECT_EQ(days[day].lockInFirstPass, NK2AI::HeroLockedReason::DEFENCE) << "day " << day;
 }

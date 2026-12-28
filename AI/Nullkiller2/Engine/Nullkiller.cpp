@@ -62,6 +62,7 @@ const char * heroLockReasonName(HeroLockedReason reason)
 }
 
 constexpr size_t MAX_FAILED_PATHS_PER_HERO = 2;
+constexpr int DAYS_HELD_BY_A_WAITING_ENEMY = 3;
 }
 
 // while we play vcmieagles graph can be shared
@@ -515,12 +516,51 @@ void Nullkiller::reserveRequiredTownDefenders()
 	{
 		const auto * defender = findRequiredTownDefender(town);
 
-		if(!defender || getHeroLockedReason(defender) != HeroLockedReason::NOT_LOCKED)
+		if(!defender)
+			continue;
+
+		const auto threats = getTownThreatsForDefenderReservation(town, this);
+		const bool canBeAttackedNow = std::ranges::any_of(threats, [](const HitMapInfo & threat)
+			{
+				return threat.danger > 0 && threat.turn == 0;
+			});
+
+		// only days on which every enemy stays a turn away count: after some of them in a row
+		// the waiting enemy does not hold the defender in the town anymore. An enemy seen later
+		// in the day resets the count of a hero who is locked already
+		if(canBeAttackedNow)
+			defenderDays.erase(defender->id);
+
+		if(getHeroLockedReason(defender) != HeroLockedReason::NOT_LOCKED)
+			continue;
+
+		if(!canBeAttackedNow)
+		{
+			auto & days = defenderDays[defender->id];
+			const int today = cc->getCalendar().getCurrentDay();
+
+			if(days.lastDay != today)
+			{
+				days.inRow = days.lastDay == today - 1 ? days.inRow + 1 : 1;
+				days.lastDay = today;
+			}
+		}
+
+		if(isDefenderInStandoff(defender))
 			continue;
 
 		logAi->debug("Reserving %s as defender of %s", defender->getNameTextID(), town->getNameTextID());
 		lockHero(defender, HeroLockedReason::DEFENCE);
 	}
+}
+
+bool Nullkiller::isDefenderInStandoff(const CGHeroInstance * hero) const
+{
+	const auto found = defenderDays.find(hero->id);
+
+	return found != defenderDays.end()
+		&& found->second.lastDay == cc->getCalendar().getCurrentDay()
+		&& found->second.inRow > DAYS_HELD_BY_A_WAITING_ENEMY;
 }
 
 bool Nullkiller::isHeroLocked(const CGHeroInstance * hero) const

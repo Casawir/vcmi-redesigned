@@ -102,6 +102,13 @@ private:
 	int3 activePathDestination;
 	ObjectInstanceID targetObject;
 	HeroMap<HeroLockedReason> lockedHeroes;
+	/// Days in a row on which a hero was needed against an enemy which could not attack that turn, kept across turns
+	struct DefenderDays
+	{
+		int lastDay = -1;
+		int inRow = 0;
+	};
+	std::map<ObjectInstanceID, DefenderDays> defenderDays;
 	std::vector<FailedHeroPath> failedHeroPaths;
 	std::vector<FailedHeroPath> idleInteractions;
 	std::unique_ptr<PathfinderCache> pathfinderCache;
@@ -149,6 +156,9 @@ public:
 	bool updateStateAndExecutePriorityPass(Goals::TGoalVec& tempResults, int passIndex);
 	bool isActive(const CGHeroInstance * hero) const { return activeHero == hero; }
 	bool isHeroLocked(const CGHeroInstance * hero) const;
+	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row
+	/// that such an enemy no longer keeps the hero there
+	bool isDefenderInStandoff(const CGHeroInstance * hero) const;
 	HeroPtr getActiveHero() { return HeroPtr(activeHero, cc.get()); }
 	HeroLockedReason getHeroLockedReason(const CGHeroInstance * hero) const;
 	int3 getTargetTile() const { return targetTile; }

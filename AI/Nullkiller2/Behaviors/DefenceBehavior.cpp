@@ -386,7 +386,8 @@ bool handleGarrisonHeroFromPreviousTurn(const CGTownInstance * town, Goals::TGoa
 	if(!garrisonHero)
 		return false;
 
-	if(aiNk->isHeroLocked(garrisonHero) || shouldReserveTownDefender(*town, *garrisonHero, threats, aiNk->settings->getSafeAttackRatio()))
+	if(aiNk->isHeroLocked(garrisonHero)
+		|| (shouldReserveTownDefender(*town, *garrisonHero, threats, aiNk->settings->getSafeAttackRatio()) && !aiNk->isDefenderInStandoff(garrisonHero)))
 	{
 		logAi->trace("Hero %s in garrison of town %s is supposed to defend the town", garrisonHero->getNameTextID(), town->getNameTextID());
 		return true;
@@ -492,6 +493,10 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 		{
 			auto & path = paths[i];
 			if(!path.targetHero)
+				continue;
+
+			// a defender released from a waiting enemy is not sent back against a threat which cannot attack this turn
+			if(threat.turn > 0 && aiNk->isDefenderInStandoff(path.targetHero))
 				continue;
 
 #if NK2AI_TRACE_LEVEL >= 1
