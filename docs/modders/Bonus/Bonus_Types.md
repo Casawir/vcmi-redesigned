@@ -1078,6 +1078,7 @@ Affected unit has chance to freeze in fear and entirely skip its turn (Azure Dra
 Affected unit acts as healing tent and can heal allied units on each turn
 
 - subtype: identifier of spell that will be used for healing action
+- val: level at which the spell is cast, from 0 (no skill) to 3 (expert). The values of all such bonuses of the unit add up
 
 ### FIRE_SHIELD
 

@@ -431,6 +431,12 @@ const CGHeroInstance * CUnitState::getHeroCaster() const
 
 int32_t CUnitState::getSpellSchoolLevel(const spells::Spell * spell, SpellSchool * outSelectedSchool) const
 {
+	// A healing unit casts its healing spell at the value of its HEALER bonus, which First Aid raises. The
+	// heal action checks targets, previews and casts with this level, so all three must read it from here.
+	const auto healer = Selector::typeSubtype(BonusType::HEALER, BonusSubtypeID(spell->getId()));
+	if(hasBonus(healer))
+		return std::clamp(valOfBonuses(healer), 0, 3);
+
 	int32_t skill = getAbilitySpellLevel(valOfBonuses(Selector::typeSubtype(BonusType::SPELLCASTER, BonusSubtypeID(spell->getId()))), spell);
 
 	vstd::abetween(skill, 0, 3);

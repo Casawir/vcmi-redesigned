@@ -158,7 +158,8 @@ public:
 	/// damage estimation for spell-like-attack case, eg. Death Cloud
 	DamageEstimation estimateSpellLikeAttackDamage(const battle::Unit * shooter, const CSpell * spell,const BattleHex & aimHex) const;
 
-	int64_t getFirstAidHealValue(const CGHeroInstance * owner, const battle::Unit * target) const;
+	/// health that the healing spell of the unit restores to the target at most
+	int64_t getFirstAidHealValue(const battle::Unit * healer, const battle::Unit * target) const;
 
 	bool battleIsInsideWalls(const BattleHex & from) const;
 	bool battleHasPenaltyOnLine(const BattleHex & from, const BattleHex & dest, bool checkWall, bool checkMoat) const;

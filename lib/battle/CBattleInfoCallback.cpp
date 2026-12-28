@@ -1012,20 +1012,18 @@ DamageEstimation CBattleInfoCallback::battleEstimateDamage(const battle::Unit * 
 	return battleEstimateDamage(bai, retaliationDmg);
 }
 
-int64_t CBattleInfoCallback::getFirstAidHealValue(const CGHeroInstance * owner, const battle::Unit * target) const
+int64_t CBattleInfoCallback::getFirstAidHealValue(const battle::Unit * healer, const battle::Unit * target) const
 {
 	THROW_IF_NOT_BATTLE();
-	if(!owner || !target)
+	if(!healer || !target)
 		return 0;
 
-	int64_t base = owner->valOfBonuses(BonusType::MANUAL_CONTROL, BonusSubtypeID(CreatureID(CreatureID::FIRST_AID_TENT)));
-
-	if(base <= 0)
+	const auto bonuses = healer->getBonusesOfType(BonusType::HEALER);
+	if(bonuses->empty())
 		return 0;
 
-	auto state = target->acquireState();
-
-	return state->heal(base, EHealLevel::HEAL, EHealPower::PERMANENT).healedHealthPoints;
+	const CSpell * spell = bonuses->front()->subtype.as<SpellID>().toSpell();
+	return getSpellEffectValue(spell, healer, spells::Mode::SPELL_LIKE_ATTACK, {battle::Destination(target)})->hpDelta;
 }
 
 SpellEffectValUptr CBattleInfoCallback::getSpellEffectValue(

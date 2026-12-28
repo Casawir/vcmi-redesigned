@@ -261,6 +261,41 @@
 			"rising" : true
 		}
 	},
+	// Healing of a unit that resurrects from the advanced level on, as First Aid of the mods does
+	"testResurrectingAid" :
+	{
+		"type" : "ability",
+		"targetType" : "CREATURE",
+		"name" : "Test Resurrecting Aid",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"power" : 100,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"heal" : {
+						"type" : "core:heal",
+						"healLevel" : "heal",
+						"healPower" : "permanent"
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : { "battleEffects" : { "heal" : { "healLevel" : "resurrect" } } },
+			"expert" : { "battleEffects" : { "heal" : { "healLevel" : "resurrect" } } }
+		},
+		"flags" : {
+			"nonMagical" : true,
+			"positive" : true
+		}
+	},
 	// Land mine whose trigger casts the mine itself, a mod error that would multiply the obstacles on every trigger
 	"testSelfTriggeringMine" :
 	{

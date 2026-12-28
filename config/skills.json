@@ -870,6 +870,13 @@
 					"type" : "SPECIFIC_SPELL_POWER",
 					"valueType" : "BASE_NUMBER"
 				},
+				// level at which the tent casts its first aid, which decides for example whether it resurrects
+				"level" : {
+					"subtype" : "firstAid",
+					"type" : "HEALER",
+					"valueType" : "BASE_NUMBER",
+					"limiters" : [ { "type" : "CREATURE_TYPE_LIMITER", "creature" : "firstAidTent" } ]
+				},
 				"ctrl" : {
 					"subtype" : "firstAidTent",
 					"type" : "MANUAL_CONTROL",
@@ -880,17 +887,20 @@
 		},
 		"basic" : {
 			"effects" : {
-				"main" : { "val" : 50 }
+				"main" : { "val" : 50 },
+				"level" : { "val" : 1 }
 			}
 		},
 		"advanced" : {
 			"effects" : {
-				"main" : { "val" : 75 }
+				"main" : { "val" : 75 },
+				"level" : { "val" : 2 }
 			}
 		},
 		"expert" : {
 			"effects" : {
-				"main" : { "val" : 100 }
+				"main" : { "val" : 100 },
+				"level" : { "val" : 3 }
 			}
 		}
 	}

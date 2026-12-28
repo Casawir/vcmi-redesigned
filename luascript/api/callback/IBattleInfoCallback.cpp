@@ -317,7 +317,7 @@ bool IBattleInfoCallbackProxy::hasHero(const IBattleInfoCallback & object, Battl
 int64_t IBattleInfoCallbackProxy::getFirstAidHealValue(const IBattleInfoCallback & object, const battle::Unit & healer, const battle::Unit & target)
 {
 	const auto & cb = dynamic_cast<const CBattleInfoCallback &>(object);
-	return cb.getFirstAidHealValue(cb.battleGetOwnerHero(&healer), &target);
+	return cb.getFirstAidHealValue(&healer, &target);
 }
 
 static std::unique_ptr<spells::Mechanics> getUnitSpellMechanics(const CBattleInfoCallback & battle, const battle::Unit & caster, const spells::Spell & spell, spells::Mode mode)

@@ -170,7 +170,7 @@ Applies the action through `env`, a [BattleActionEnvironment](../Lua_Reference/B
 
 ### heal
 
-`core:heal`, script `battleAction/heal`, trigger `HEALER`. Casts the spell named by the subtype of the bonus at a wounded unit of the own side, such as the first aid of the First Aid Tent. Without a target, heals the unit that has lost the most health.
+`core:heal`, script `battleAction/heal`, trigger `HEALER`. Casts the spell named by the subtype of the bonus at a wounded unit of the own side, such as the first aid of the First Aid Tent. The spell level is the value of the bonus. Without a target, heals the unit that would get the most health back.
 
 ### catapult
 

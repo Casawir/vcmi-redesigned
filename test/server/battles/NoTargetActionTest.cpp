@@ -22,6 +22,7 @@
 #include "../../../lib/json/JsonNode.h"
 #include "../../../lib/mapObjects/CGHeroInstance.h"
 #include "../../../lib/mapping/CMap.h"
+#include "../../../lib/spells/CSpell.h"
 #include "../../../server/CGameHandler.h"
 #include "../../../server/activities/ActivityProcessor.h"
 #include "../../../server/activities/BattleActivities.h"
@@ -441,4 +442,70 @@ TEST_F(NoTargetActionTest, surrenderIsRefusedWithoutEnoughGold)
 	EXPECT_FALSE(act(BattleAction::makeSurrender(BattleSide::ATTACKER)));
 	EXPECT_EQ(gameState()->getPlayerState(PlayerColor(0))->resources[EGameResID::GOLD], cost - 1);
 	EXPECT_EQ(gameState()->currentBattles.size(), 1u);
+}
+
+TEST_F(NoTargetActionTest, firstAidSkillSetsTheSpellLevelOfTheTentAndGivesNoOtherUnitTheHeal)
+{
+	startGame();
+	giveArtifact(attackerSideHero, ArtifactID(ArtifactID::FIRST_AID_TENT), ArtifactPosition::MACH3);
+	attackerSideHero->setSecSkillLevel(SecondarySkill::FIRST_AID, 3, ChangeValueMode::ABSOLUTE);
+	startBattle();
+
+	const auto tent = std::ranges::find_if(battle()->stacks, [](const auto & unit)
+	{
+		return unit->creatureId() == CreatureID::FIRST_AID_TENT;
+	});
+	ASSERT_NE(tent, battle()->stacks.end());
+	const CStack * other = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(leftHex), 10);
+	const CSpell * firstAid = spellByName("core:firstAid").toSpell();
+
+	EXPECT_EQ((*tent)->getSpellSchoolLevel(firstAid), 3);
+	EXPECT_FALSE(other->hasBonusOfType(BonusType::HEALER));
+
+	attackerSideHero->setSecSkillLevel(SecondarySkill::FIRST_AID, 1, ChangeValueMode::ABSOLUTE);
+	EXPECT_EQ((*tent)->getSpellSchoolLevel(firstAid), 1);
+}
+
+/// A healing unit, a stack whose top creature has 1 health left and a stack that lost 5 of its 10 creatures
+class HealLevelActionTest : public BattleTestFixture
+{
+public:
+	CStack * healer = nullptr;
+	CStack * hurt = nullptr;
+	CStack * fallen = nullptr;
+
+	void startHealing(int level)
+	{
+		startGame();
+		startBattle();
+		healer = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(2, 2), 1);
+		healer->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::HEALER, BonusSource::OTHER,
+			level, BonusSourceID(), BonusSubtypeID(spellByName("vcmi-test:testResurrectingAid"))));
+		hurt = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(2, 5), 10);
+		fallen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(2, 8), 10);
+		injure(hurt, 9);
+		injure(fallen, 50);
+	}
+};
+
+TEST_F(HealLevelActionTest, healOfAdvancedLevelGoesToTheStackWithFallenCreaturesAndBringsThemBack)
+{
+	startHealing(2);
+	EXPECT_EQ(battle()->getFirstAidHealValue(healer, fallen), 50);
+
+	ASSERT_TRUE(act(BattleAction::makeHeal(healer)));
+
+	EXPECT_EQ(fallen->getCount(), 10);
+	EXPECT_EQ(hurt->getAvailableHealth(), 91);
+}
+
+TEST_F(HealLevelActionTest, healOfBasicLevelRestoresOnlyTheTopCreature)
+{
+	startHealing(1);
+	EXPECT_EQ(battle()->getFirstAidHealValue(healer, fallen), 0);
+
+	ASSERT_TRUE(act(BattleAction::makeHeal(healer)));
+
+	EXPECT_EQ(fallen->getCount(), 5);
+	EXPECT_EQ(hurt->getAvailableHealth(), 100);
 }

@@ -1,5 +1,5 @@
 --- First aid: heals a unit of the own side with the spell of the HEALER bonus.
---- Without a target, heals the most wounded unit, as the first aid tent does on its own
+--- Without a target, heals the unit that would get the most health back, as the first aid tent does on its own
 local Base = require("battleAction/unitAction")
 local Texts = require("damageEstimationTexts")
 local Script = setmetatable({}, {__index = Base})
@@ -23,15 +23,15 @@ function Script:canHeal(battle, healer, spell, healed, problem)
 	return true
 end
 
---- Unit that has lost the most health and that the healer can heal, or nil
+--- Unit that would get the most health back and that the healer can heal, or nil
 function Script:findMostWounded(battle, healer, spell)
 	local result = nil
-	local mostLost = 0
+	local mostRestored = 0
 	local units = battle:getUnitsIf(function(unit) return unit:isAlive() end)
 	for _, unit in ipairs(units) do
-		local lost = unit:getMaxHealth() - unit:getFirstHPleft()
-		if lost > mostLost and self:canHeal(battle, healer, spell, unit, nil) then
-			mostLost = lost
+		local restored = battle:getFirstAidHealValue(healer, unit)
+		if restored > mostRestored and self:canHeal(battle, healer, spell, unit, nil) then
+			mostRestored = restored
 			result = unit
 		end
 	end
@@ -92,16 +92,19 @@ end
 function Script:apply(env, battle, action)
 	local unit = action.actor
 	local spell = self:getTriggerSpell(action.bonuses)
+	-- the level that the target check and the preview use, see CUnitState::getSpellSchoolLevel
+	local subtype = action.bonuses:getBonus(1):getSubtype()
+	local level = math.max(0, math.min(3, unit:getBonusesValue({ type = "HEALER", subtype = subtype })))
 
 	if #action.target > 0 then
 		local destination = action.target[1]
-		env:castSpell(unit, spell, SPELL_LIKE_ATTACK, 0, { { unit = self:getDestinationUnit(battle, destination), hex = destination.hex } })
+		env:castSpell(unit, spell, SPELL_LIKE_ATTACK, level, { { unit = self:getDestinationUnit(battle, destination), hex = destination.hex } })
 		return
 	end
 
 	local healed = self:findMostWounded(battle, unit, spell)
 	if healed then
-		env:castSpell(unit, spell, SPELL_LIKE_ATTACK, 0, { { unit = healed, hex = healed:getPosition() } })
+		env:castSpell(unit, spell, SPELL_LIKE_ATTACK, level, { { unit = healed, hex = healed:getPosition() } })
 	end
 end
 
