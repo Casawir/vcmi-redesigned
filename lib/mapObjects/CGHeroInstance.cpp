@@ -1100,7 +1100,7 @@ void CGHeroInstance::getCastDescription(const spells::Spell * spell, const battl
 	text.replaceTextID(getCasterNameTextID());
 	text.replaceName(spell->getId());
 	if(singleTarget)
-		attacked.at(0)->addNameReplacement(text, 2);
+		attacked.at(0)->addNameReplacement(text);
 }
 
 const CGHeroInstance * CGHeroInstance::getHeroCaster() const

@@ -60,7 +60,7 @@ void BonusCaster::getCastDescription(const Spell * spell, const battle::Units & 
 	text.replaceTextID(getCasterNameTextID());
 	text.replaceName(spell->getId());
 	if(singleTarget)
-		attacked.at(0)->addNameReplacement(text, 2);
+		attacked.at(0)->addNameReplacement(text);
 }
 
 void BonusCaster::spendMana(ServerCallback * server, const int spellCost) const

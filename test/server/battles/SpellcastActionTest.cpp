@@ -325,6 +325,40 @@ TEST_F(SpellcastActionTest, heroCastsSpellOnUnit)
 	EXPECT_EQ(battle()->getActiveStackID(), static_cast<int32_t>(ally->unitId()));
 }
 
+TEST_F(SpellcastActionTest, heroCastMessageNamesASingleCreatureInSingular)
+{
+	startGame();
+	startBattle();
+
+	const CStack * ally = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, 1);
+	teachSpell(attackerSideHero, SpellID::BLESS);
+	battle()->activeStack = ally->unitId();
+	server.battleLog.clear();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::BLESS, ally));
+
+	ASSERT_FALSE(server.battleLog.empty());
+	EXPECT_EQ(textIDsOf(server.battleLog.front()).back(), CreatureID(pikeman).toEntity(LIBRARY)->getNameSingularTextID());
+}
+
+TEST_F(SpellcastActionTest, heroCastMessageNamesADeadSingleCreatureInSingular)
+{
+	startGame();
+	startBattle();
+
+	const CStack * fallen = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, 1);
+	const CStack * other = addStack(BattleSide::ATTACKER, CreatureID(pikeman), casterHex, stackCount);
+	injure(fallen, fallen->getAvailableHealth());
+	teachSpell(attackerSideHero, SpellID::RESURRECTION);
+	battle()->activeStack = other->unitId();
+	server.battleLog.clear();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::RESURRECTION, fallen));
+
+	ASSERT_FALSE(server.battleLog.empty());
+	EXPECT_EQ(textIDsOf(server.battleLog.front()).back(), CreatureID(pikeman).toEntity(LIBRARY)->getNameSingularTextID());
+}
+
 TEST_F(SpellcastActionTest, heroSpellRemovesDisintegratedUnitAtOnce)
 {
 	startGame();

@@ -270,7 +270,8 @@ BattleHex Unit::occupiedHex(const BattleHex & assumedPos, bool twoHex, BattleSid
 
 void Unit::addNameReplacement(MetaString & text) const
 {
-	addNameReplacement(text, getCount());
+	// a dead unit, such as the target of a resurrection, is named by the number it started with
+	addNameReplacement(text, alive() ? getCount() : unitBaseAmount());
 }
 
 void Unit::addNameReplacement(MetaString & text, TQuantity count) const
