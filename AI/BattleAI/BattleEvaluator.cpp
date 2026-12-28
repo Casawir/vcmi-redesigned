@@ -179,9 +179,76 @@ bool BattleEvaluator::playedByHuman(const Environment & env, PlayerColor player)
 	return settings != players.end() && settings->second.isControlledByHuman();
 }
 
+/// Whether a damage spell the enemy hero has cast takes more from the army of the unit than its shooters take from the enemy
+static bool spellsOutweighShots(const HypotheticBattle & battle, const DamageCache & cache, const battle::Unit * stack, BattleSide enemySide)
+{
+	// getSideHero() and not battleGetFightingHero(), which throws for the other side
+	const auto * hero = battle.getSideHero(enemySide);
+	if(!hero)
+		return false;
+
+	std::vector<const CSpell *> spells;
+	for(const SpellID & id : battle.getUsedSpells(enemySide))
+	{
+		const CSpell * spell = id.toSpell();
+		if(spell->isDamage() && battle.battleGetSpellCost(spell, hero) <= hero->mana)
+			spells.push_back(spell);
+	}
+
+	if(spells.empty())
+		return false;
+
+	const auto owner = battle.battleGetOwner(stack);
+	const auto units = battle.battleGetUnitsIf([](const battle::Unit * unit)
+		{
+			return unit->alive() && !unit->isTurret() && !unit->hasBonusOfType(BonusType::SIEGE_WEAPON);
+		});
+	float lostToSpell = 0; // one cast, on the unit of ours that loses the most
+	float lostToShots = 0; // one volley of every shooter of ours
+
+	for(const auto * unit : units)
+	{
+		if(battle.battleGetOwner(unit) != owner)
+			continue;
+
+		for(const auto * spell : spells)
+		{
+			spells::BattleCast cast(&battle, hero, spells::Mode::HERO, spell);
+			const auto mechanics = spell->battleMechanics(&cast);
+			if(!mechanics->isReceptive(unit))
+				continue;
+
+			// not Mechanics::adjustEffectValue(), which halves a second cast of the round: the wait lasts into later rounds
+			const auto damage = spell->adjustRawDamage(hero, unit, mechanics->getEffectValue());
+			lostToSpell = std::max(lostToSpell, AttackPossibility::calculateDamageReduce(unit, damage, cache));
+		}
+
+		if(!unit->canMove() || !battle.battleCanShoot(unit))
+			continue;
+
+		float bestShot = 0;
+		for(const auto * enemy : units)
+		{
+			if(battle.battleGetOwner(enemy) == owner)
+				continue;
+
+			const auto damage = battle.battleEstimateDamage(BattleAttackInfo(unit, enemy, 0, true)).damage;
+			const auto volley = (damage.min + damage.max) / 2 * unit->getTotalAttacks(true);
+			bestShot = std::max(bestShot, AttackPossibility::calculateDamageReduce(enemy, volley, cache));
+		}
+		lostToShots += bestShot;
+	}
+
+	return lostToSpell > lostToShots;
+}
+
 bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
 {
 	if(fightsForHuman() || stack->canShoot() || cb->getBattle(battleID)->battleGetFortifications().wallsHealth > 0)
+		return false;
+
+	// waiting loses more to the spells of the enemy hero than it gains in shots
+	if(spellsOutweighShots(*hb, damageCache, stack, CBattleInfoEssentials::otherSide(side)))
 		return false;
 
 	const auto fighters = hb->getUnitsIf([](const battle::Unit * unit)

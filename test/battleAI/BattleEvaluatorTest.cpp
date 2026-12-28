@@ -1685,9 +1685,11 @@ TEST_F(BattleEvaluatorTest, QuickCombatOfAHumanScoresAnAttackWithoutStrikesAndTh
 class BattleEvaluatorApproachTest : public BattleEvaluatorTest
 {
 public:
-	BattleActionID actionOfWaitedBehemoth()
+	BattleActionID actionOfWaitedBehemoth(const std::shared_ptr<Bonus> & ability = nullptr)
 	{
 		auto * behemoth = addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(14, 5), 3);
+		if(ability)
+			behemoth->addNewBonus(std::make_shared<Bonus>(*ability));
 		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 20);
 		behemoth->setTurnStatus(battle::UnitTurnStatus::WAITING);
 		evaluateAsDefender();
@@ -1695,6 +1697,15 @@ public:
 			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
 
 		return evaluator.selectStackAction(behemoth).actionType;
+	}
+
+	/// The hero of the enemy can cast the spell again and has cast it once
+	void enemyHeroHasCast(SpellID spell, int spellPower)
+	{
+		attackerSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, spellPower, ChangeValueMode::ABSOLUTE);
+		attackerSideHero->mana = 100;
+		battle()->getSide(BattleSide::ATTACKER).usedSpellsHistory.push_back(spell);
+		battle()->getSide(BattleSide::ATTACKER).mage.damageCastThisRound = spell.toSpell()->isDamage();
 	}
 };
 
@@ -1731,6 +1742,62 @@ TEST_F(BattleEvaluatorApproachTest, AdvancesWhileItsShooterFiresForTheEnemy)
 	hypnotize(addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30));
 
 	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, AdvancesWhenTheEnemySpellTakesMoreThanItsShotsDo)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 1);
+	enemyHeroHasCast(SpellID::ICE_BOLT, 20);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, HoldsWhenItsShotsTakeMoreThanTheEnemySpell)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 30);
+	enemyHeroHasCast(SpellID::ICE_BOLT, 1);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::DEFEND);
+}
+
+TEST_F(BattleEvaluatorApproachTest, CountsTheSpellInFullRightAfterItsCast)
+{
+	// at half strength, as a second cast of this round would be, the shots of the elves take more
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 20);
+	enemyHeroHasCast(SpellID::ICE_BOLT, 1);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::MOVE);
+}
+
+TEST_F(BattleEvaluatorApproachTest, HoldsWhenItsArmyIsImmuneToTheEnemySpell)
+{
+	auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 1);
+	enemyHeroHasCast(SpellID::ICE_BOLT, 20);
+	const auto immunity = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_IMMUNITY,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::ICE_BOLT)));
+	elf->addNewBonus(immunity);
+
+	// the Behemoth can still be hit, so both have to be immune
+	EXPECT_EQ(actionOfWaitedBehemoth(immunity), BattleActionID::DEFEND);
+}
+
+TEST_F(BattleEvaluatorApproachTest, HoldsWhenItsArmyTakesNoDamageFromTheEnemySpell)
+{
+	auto * elf = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 1);
+	enemyHeroHasCast(SpellID::ICE_BOLT, 20);
+	const auto protection = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_DAMAGE_REDUCTION,
+		BonusSource::CREATURE_ABILITY, 100, BonusSourceID(), BonusSubtypeID(SpellSchool::ANY));
+	elf->addNewBonus(protection);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(protection), BattleActionID::DEFEND);
+}
+
+TEST_F(BattleEvaluatorApproachTest, HoldsWhileTheEnemyHeroHasCastNoDamageSpell)
+{
+	addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(14, 8), 1);
+	enemyHeroHasCast(SpellID::SLOW, 20);
+
+	EXPECT_EQ(actionOfWaitedBehemoth(), BattleActionID::DEFEND);
 }
 
 TEST_F(BattleEvaluatorTest, ShootingProvokesNoFreeStrike)
