@@ -131,6 +131,121 @@ TEST_F(BattleEvaluatorTest, ASweptNeighbourIsDamagedByItsOwnDefence)
 	EXPECT_EQ(golems->getAvailableHealth() - (*swept)->getAvailableHealth(), (expected.min + expected.max) / 2);
 }
 
+TEST_F(BattleEvaluatorTest, ASpellCastBeforeTheStrikeCountsForEveryUnitItHurts)
+{
+	// Death Ripple passes over the skeletons and hurts the living of both sides
+	auto * skeletons = addStack(BattleSide::DEFENDER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
+	const auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 9), 20);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	const auto * farAway = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 1), 100);
+
+	const auto plain = evaluateMelee(skeletons, target, skeletons->getPosition());
+
+	skeletons->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_BEFORE_ATTACK,
+		BonusSource::CREATURE_ABILITY, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::DEATH_RIPPLE))));
+	skeletons->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_SPELL_POWER,
+		BonusSource::CREATURE_ABILITY, 100, BonusSourceID()));
+	const auto attack = evaluateMelee(skeletons, target, skeletons->getPosition());
+
+	const auto healthAfter = [&](const CStack * stack) -> int64_t
+	{
+		const auto found = std::ranges::find_if(attack.affectedUnits, [stack](const auto & unit) { return unit->unitId() == stack->unitId(); });
+		return found == attack.affectedUnits.end() ? stack->getAvailableHealth() : (*found)->getAvailableHealth();
+	};
+
+	EXPECT_LT(healthAfter(farAway), farAway->getAvailableHealth());
+	EXPECT_LT(healthAfter(elves), elves->getAvailableHealth());
+	EXPECT_GT(attack.defenderDamageReduce, plain.defenderDamageReduce);
+	EXPECT_GT(attack.collateralDamageReduce, plain.collateralDamageReduce);
+	// fewer pikemen are left to retaliate
+	EXPECT_LT(attack.attackerDamageReduce, plain.attackerDamageReduce);
+}
+
+TEST_F(BattleEvaluatorTest, ASpellCastBeforeTheStrikeIsCountedOnlyForAComputerPlayer)
+{
+	// Lightning Bolt cannot hit the warded pikemen, the armoured ones take less damage from the strike itself
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	auto * warded = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	auto * armoured = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(9, 5), 200);
+	warded->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_SCHOOL_IMMUNITY,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(SpellSchool::AIR)));
+	armoured->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL,
+		BonusSource::CREATURE_ABILITY, 10, BonusSourceID(), BonusSubtypeID(PrimarySkill::DEFENSE)));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_BEFORE_ATTACK,
+		BonusSource::CREATURE_ABILITY, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::LIGHTNING_BOLT))));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_SPELL_POWER,
+		BonusSource::CREATURE_ABILITY, 100, BonusSourceID()));
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BLOCKS_RETALIATION,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID()));
+	battle()->activeStack = ours->unitId();
+
+	const auto attackedHex = [&]() -> BattleHex
+	{
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, ours, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+		const auto action = evaluator.selectStackAction(ours);
+
+		EXPECT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+		return action.target.at(1).hexValue;
+	};
+
+	EXPECT_EQ(attackedHex(), armoured->getPosition());
+
+	gameState()->getStartInfo()->playerInfos[defenderSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
+	EXPECT_EQ(attackedHex(), warded->getPosition());
+}
+
+class BattleEvaluatorSpellBeforeStrikeTest : public BattleEvaluatorTest
+{
+public:
+	static void castsBeforeStrike(CStack * stack, BonusSubtypeID spell)
+	{
+		stack->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_BEFORE_ATTACK,
+			BonusSource::CREATURE_ABILITY, 100, BonusSourceID(), spell));
+		stack->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_SPELL_POWER,
+			BonusSource::CREATURE_ABILITY, 100, BonusSourceID()));
+	}
+};
+
+TEST_F(BattleEvaluatorSpellBeforeStrikeTest, ABonusWithoutASpellIsSkipped)
+{
+	auto * skeletons = addStack(BattleSide::DEFENDER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	castsBeforeStrike(skeletons, BonusSubtypeID());
+
+	EXPECT_NO_THROW(evaluateMelee(skeletons, target, skeletons->getPosition()));
+}
+
+TEST_F(BattleEvaluatorSpellBeforeStrikeTest, AnAllyTheSpellKillsIsNotLostAgainToTheRetaliation)
+{
+	// the breath of the dragons also reaches the pikemen behind the skeletons
+	auto * skeletons = addStack(BattleSide::DEFENDER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
+	const auto * pikemen = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(9, 5), 10);
+	const auto * dragons = addStack(BattleSide::ATTACKER, creatureByName("core:greenDragon"), BattleHex(7, 5), 20);
+	castsBeforeStrike(skeletons, BonusSubtypeID(SpellID(SpellID::DEATH_RIPPLE)));
+
+	const auto attack = evaluateMelee(skeletons, dragons, skeletons->getPosition());
+
+	EXPECT_LE(attack.collateralDamageReduce, AttackPossibility::calculateDamageReduce(pikemen, pikemen->getAvailableHealth(), damageCache) * 1.001f);
+}
+
+TEST_F(BattleEvaluatorSpellBeforeStrikeTest, OnlyTheCreaturesTheOwnSpellLeavesStrike)
+{
+	auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * skeletons = addStack(BattleSide::ATTACKER, creatureByName("core:skeleton"), BattleHex(7, 5), 500);
+	swordsmen->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BLOCKS_RETALIATION,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID()));
+	castsBeforeStrike(swordsmen, BonusSubtypeID(SpellID(SpellID::DEATH_RIPPLE)));
+
+	const auto attack = evaluateMelee(swordsmen, skeletons, swordsmen->getPosition());
+
+	ASSERT_LT(attack.attackerState->getCount(), swordsmen->getCount());
+	const auto ofTheLeft = hypotheticalBattle->battleEstimateDamage(BattleAttackInfo(attack.attackerState.get(), skeletons, 0, false)).damage;
+	EXPECT_EQ(skeletons->getAvailableHealth() - attack.affectedUnits.at(0)->getAvailableHealth(), (ofTheLeft.min + ofTheLeft.max) / 2);
+}
+
 class BattleEvaluatorResourceSpellTest : public BattleEvaluatorTest
 {
 public:

@@ -101,6 +101,7 @@ BattleEvaluator::BattleEvaluator(
 	cb(cb), strengthRatio(strengthRatio), battleID(battleID), simulationTurnsCount(simulationTurnsCount)
 {
 	hb = std::make_shared<HypotheticBattle>(env.get(), cb->getBattle(battleID));
+	damageCache.fightsForHuman = fightsForHuman();
 	damageCache.buildDamageCache(hb, side);
 
 	targets = std::make_unique<PotentialTargets>(activeStack, damageCache, hb);
@@ -121,6 +122,8 @@ BattleEvaluator::BattleEvaluator(
 	cachedAttack(), playerID(playerID), side(side), env(env), cb(cb), hb(hb),
 	damageCache(damageCache), strengthRatio(strengthRatio), battleID(battleID), simulationTurnsCount(simulationTurnsCount)
 {
+	// the targets are evaluated with the cache of the caller, later turns with the copy kept here
+	this->damageCache.fightsForHuman = damageCache.fightsForHuman = fightsForHuman();
 	targets = std::make_unique<PotentialTargets>(activeStack, damageCache, hb);
 }
 

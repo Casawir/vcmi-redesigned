@@ -27,9 +27,12 @@ private:
 public:
 	/// Data of units opposing each side, computed once per cache so that all units use the same data
 	BattleSideArray<CombatValueContext> facing;
+	/// The AI fights for a human player (quick combat, auto-fight), so attacks are evaluated without
+	/// the abilities which only computer players and neutrals take into account
+	bool fightsForHuman = false;
 
 	DamageCache() : parent(nullptr) {}
-	DamageCache(DamageCache * parent) : parent(parent) {}
+	DamageCache(DamageCache * parent) : parent(parent), fightsForHuman(parent->fightsForHuman) {}
 
 	void cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb);
 	int64_t getDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb);
