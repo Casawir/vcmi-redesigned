@@ -19,10 +19,14 @@
 #include "../../../lib/spells/adventure/TownPortalEffect.h"
 #include "../../../lib/spells/CSpell.h"
 #include "../Engine/Nullkiller.h"
-#include "mapping/CMapHeader.h"
 
 namespace NK2AI
 {
+
+namespace
+{
+constexpr int LAST_DAY_WITH_A_MAIN_HERO_PER_TOWN = 21;
+}
 
 float evaluateMainHeroRoleScore(float heroProfileScore, uint64_t heroTotalStrength, uint64_t strongestHeroTotalStrength)
 {
@@ -208,11 +212,8 @@ void HeroManager::update()
 		return scores.at(h1) > scores.at(h2);
 	};
 
-	const int biggerMapFactor = cc->getCalendar().getCurrentDay() > 21 ? cc->getMapSize().x / CMapHeader::MAP_SIZE_LARGE : 0;
-	// One per town + static bonus on bigger maps after some weeks
-	int globalMainCount = std::max(static_cast<int>(cc->getTownsInfo().size()) + biggerMapFactor, 1);
-	// If 1 town but big map, limit a bit to don't spread the army too much
-	globalMainCount = std::min(globalMainCount, static_cast<int>(cc->getTownsInfo().size() * 2));
+	// one main hero per town in the first weeks; later a single one, so that the army is not spread over several
+	int globalMainCount = cc->getCalendar().getCurrentDay() > LAST_DAY_WITH_A_MAIN_HERO_PER_TOWN ? 1 : static_cast<int>(cc->getTownsInfo().size());
 
 	// TODO: Mircea: Should spread them on map min 1 per town, avoiding all within the same town and the other towns just with dummy scouts
 	logAi->trace("HeroManager::update Max number of main heroes (globalMainCount) is %d", globalMainCount);

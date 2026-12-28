@@ -204,6 +204,21 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSecondMainHeroSittingInATownTa
 	EXPECT_EQ(chosen(support, {}, {SecondarySkill::OFFENCE, SecondarySkill::ESTATES}), SecondarySkill::ESTATES);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, afterThreeWeeksOnlyOneHeroStaysAMainHero)
+{
+	startGame(2);
+	auto & heroManager = *gateway->nullkiller->heroManager;
+
+	gameState()->day = 21;
+	heroManager.update();
+	EXPECT_EQ(heroManager.getHeroRoleOrDefaultInefficient(support), NK2AI::HeroRole::MAIN);
+
+	gameState()->day = 22;
+	heroManager.update();
+	EXPECT_EQ(heroManager.getHeroRoleOrDefaultInefficient(fighter), NK2AI::HeroRole::MAIN);
+	EXPECT_EQ(heroManager.getHeroRoleOrDefaultInefficient(support), NK2AI::HeroRole::SCOUT);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroWithTheBiggestArmyFightsAlsoFromATown)
 {
 	startGame();
