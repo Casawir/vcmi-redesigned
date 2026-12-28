@@ -207,24 +207,25 @@ bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
 	return shootingSupport;
 }
 
-bool BattleEvaluator::walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack) const
+bool BattleEvaluator::walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack, const CBattleInfoCallback & state) const
 {
 	// a unit that returns after the strike ends the turn on the hex it would wait on
 	if(attack.attack.shooting || stack->hasBonusOfType(BonusType::RETURN_AFTER_STRIKE) || !enemyHasToApproach(stack))
 		return false;
 
-	const auto battle = cb->getBattle(battleID);
-	const auto owner = battle->battleGetOwner(stack);
+	// the unit and the enemies as they are in the state, which may follow a cast
+	const auto * ours = state.battleGetUnitByID(stack->unitId());
+	const auto owner = state.battleGetOwner(ours);
 	const auto isEnemy = [&](const battle::Unit * unit)
 	{
-		return battle->battleGetOwner(unit) != owner;
+		return state.battleGetOwner(unit) != owner;
 	};
 
 	// a unit already in melee gains nothing by waiting, and an enemy next to an own shooter has to be attacked
-	if(std::ranges::any_of(battle->battleAdjacentUnits(stack), isEnemy))
+	if(std::ranges::any_of(state.battleAdjacentUnits(ours), isEnemy))
 		return false;
 
-	for(const auto * unit : hb->battleAdjacentUnits(attack.attack.defender))
+	for(const auto * unit : state.battleAdjacentUnits(attack.attack.defender))
 		if(unit->canShoot() && !isEnemy(unit))
 			return false;
 
@@ -232,14 +233,14 @@ bool BattleEvaluator::walksIntoSeveralEnemies(const CStack * stack, const Attack
 	if(attack.defenderDead)
 		return false;
 
-	const auto & attackHexes = stack->getSurroundingHexes(attack.from);
-	const auto others = battle->battleGetStacksIf([&](const CStack * unit)
+	const auto & attackHexes = ours->getSurroundingHexes(attack.from);
+	const auto others = state.battleGetUnitsIf([&](const battle::Unit * unit)
 		{
 			if(!unit->alive() || !unit->canMove() || unit->hasBonusOfType(BonusType::SIEGE_WEAPON)
 				|| !isEnemy(unit) || unit->unitId() == attack.attack.defender->unitId())
 				return false;
 
-			const auto reachable = battle->battleGetAvailableHexes(unit, false);
+			const auto reachable = state.battleGetAvailableHexes(unit, false);
 			return std::ranges::any_of(attackHexes, [&](const BattleHex & hex)
 				{
 					return reachable.contains(hex);
@@ -274,6 +275,13 @@ float BattleEvaluator::scoreBonusEffects(const battle::Units & units, const Dama
 	}
 
 	return result;
+}
+
+/// Whether the unit has more speed or strikes after a cast than before it, and no more attack or defense
+static bool gainsOnlyForAdvancing(const battle::Unit & before, const battle::Unit & after)
+{
+	return (after.getMovementRange() > before.getMovementRange() || after.getTotalAttacks(false) > before.getTotalAttacks(false))
+		&& after.getAttack(false) <= before.getAttack(false) && after.getDefense(false) <= before.getDefense(false);
 }
 
 static constexpr int minTurnsToSkipRecast = 2;
@@ -555,9 +563,10 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 						return BattleAction::makeDefend(stack);
 					}
 
-					if(walksIntoSeveralEnemies(stack, bestAttack))
+					if(walksIntoSeveralEnemies(stack, bestAttack, *hb))
 					{
-						cachedAttack.waited = true;
+						cachedAttack = {};
+						cachedAttack.refused = true;
 						return stack->waited() ? BattleAction::makeDefend(stack) : BattleAction::makeWait(stack);
 					}
 
@@ -591,6 +600,13 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 	}
 
 	//ThreatMap threatsToUs(stack); // These lines may be useful but they are't used in the code.
+	// meeting the enemy half way would give up the shots it takes while walking
+	if(targets->possibleAttacks.empty() && enemyHasToApproach(stack))
+	{
+		cachedAttack.refused = true;
+		return stack->waited() ? BattleAction::makeDefend(stack) : BattleAction::makeWait(stack);
+	}
+
 	if(moveTarget.score > score)
 	{
 		score = moveTarget.score;
@@ -600,10 +616,6 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 
 		if(stack->waited())
 		{
-			// meeting it half way would give up the shots it takes while walking
-			if(targets->possibleAttacks.empty() && enemyHasToApproach(stack))
-				return BattleAction::makeDefend(stack);
-
 			logAi->debug(
 				"Moving %s towards hex %s[%d], score: %2f",
 				stack->getDescription(),
@@ -1244,6 +1256,25 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	if(possibleCasts.empty())
 		return false;
 
+	// whether the unit has no attack, or refuses its best one as chooseStackAction() does
+	const auto staysInPlace = [&](const CStack * unit, DamageCache & cache, const std::shared_ptr<HypotheticBattle> & state)
+	{
+		PotentialTargets unitTargets(unit, cache, state);
+
+		if(unitTargets.possibleAttacks.empty())
+			return true;
+
+		BattleExchangeEvaluator evaluator(state, env, strengthRatio, simulationTurnsCount);
+		return walksIntoSeveralEnemies(unit, evaluator.findBestTarget(unit, unitTargets, cache, state).bestAttack, *state);
+	};
+
+	// units of ours that stay in place and let the enemy come
+	std::set<uint32_t> standing;
+	for(const auto * unit : all)
+		if(unit->alive() && cb->getBattle(battleID)->battleGetOwner(unit) == playerID && enemyHasToApproach(unit)
+			&& staysInPlace(unit, damageCache, hb))
+			standing.insert(unit->unitId());
+
 	CStopWatch timer;
 
 	// the attack chosen for the unit, made in the state that a cast leaves behind
@@ -1324,9 +1355,35 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 				float stackActionScore = 0;
 				float damageToHostilesScore = 0;
 				float damageToFriendliesScore = 0;
-				float bonusEffectsScore = scoreBonusEffects(allUnits, innerCache);
+				// speed and strikes add nothing to a unit that stays in place, unless after the cast it attacks
+				auto bonusUnits = allUnits;
+				vstd::erase_if(bonusUnits, [&](const battle::Unit * unit)
+					{
+						if(!standing.contains(unit->unitId()))
+							return false;
 
-				if(needFullEval || !cachedAttack.ap)
+						const auto * before = cb->getBattle(battleID)->battleGetStackByID(unit->unitId());
+						return gainsOnlyForAdvancing(*before, *unit) && staysInPlace(before, innerCache, state);
+					});
+				float bonusEffectsScore = scoreBonusEffects(bonusUnits, innerCache);
+
+				if(cachedAttack.refused)
+				{
+					// the refused march or attack is no gain of the cast, an attack that the cast makes possible is
+					stackActionScore = EvaluationResult::INEFFECTIVE_SCORE;
+
+					PotentialTargets innerTargets(activeStack, innerCache, state);
+
+					if(!innerTargets.possibleAttacks.empty())
+					{
+						BattleExchangeEvaluator innerEvaluator(state, env, strengthRatio, simulationTurnsCount);
+						const auto best = innerEvaluator.findBestTarget(activeStack, innerTargets, innerCache, state);
+
+						if(!walksIntoSeveralEnemies(activeStack, best.bestAttack, *state))
+							stackActionScore = best.score;
+					}
+				}
+				else if(needFullEval || !cachedAttack.ap)
 				{
 #if BATTLE_TRACE_LEVEL >= 1
 					logAi->trace("Full evaluation is started due to stack speed affected.");

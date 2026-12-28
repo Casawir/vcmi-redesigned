@@ -1916,6 +1916,88 @@ TEST_F(BattleEvaluatorSpellTest, PrefersCheaperSpellForAnEquivalentFinishingKill
 	EXPECT_EQ(action->spell, SpellID(SpellID::FIREBALL));
 }
 
+/// A waited Behemoth of ours holds back for the pikemen, as our elves shoot them. Haste is all the hero knows
+class BattleEvaluatorHeldUnitTest : public BattleEvaluatorSpellTest
+{
+public:
+	std::optional<BattleAction> decideWithBehemothAt(BattleHex position)
+	{
+		teachDefender(SpellID::HASTE);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 20);
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 9), 30);
+		elves->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_IMMUNITY,
+			BonusSource::OTHER, 1, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::HASTE))));
+		behemoth = addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), position, 3);
+		behemoth->setTurnStatus(battle::UnitTurnStatus::WAITING);
+
+		return decideSpell(behemoth);
+	}
+
+	CStack * behemoth = nullptr;
+};
+
+TEST_F(BattleEvaluatorHeldUnitTest, IsNotHastened)
+{
+	EXPECT_FALSE(decideWithBehemothAt(BattleHex(14, 5)).has_value());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_TRUE(decideSpell(behemoth).has_value());
+}
+
+// speed 6 is one walk short of the pikemen, haste makes it an attack of this turn
+TEST_F(BattleEvaluatorHeldUnitTest, IsHastenedIntoReachOfTheEnemy)
+{
+	const auto action = decideWithBehemothAt(BattleHex(10, 5));
+
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(targetOf(*action), behemoth);
+}
+
+/// Two more walking enemies reach the hex of the strike, so our swordsmen wait. Haste is all the hero knows
+class BattleEvaluatorRefusedChargeTest : public BattleEvaluatorSpellTest
+{
+public:
+	std::optional<BattleAction> decide(int position, bool elvesActive, SpellID known = SpellID::HASTE)
+	{
+		teachDefender(known);
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 9), 30);
+		elves->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_IMMUNITY,
+			BonusSource::OTHER, 1, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::HASTE))));
+		const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(position, 5), 100);
+		for(BattleHex hex : {BattleHex(7, 5), BattleHex(6, 3), BattleHex(6, 7)})
+			addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), hex, 200);
+
+		return decideSpell(elvesActive ? elves : swordsmen);
+	}
+};
+
+TEST_F(BattleEvaluatorRefusedChargeTest, DoesNotHastenTheUnitWhichRefuses)
+{
+	EXPECT_FALSE(decide(12, false).has_value());
+}
+
+// from here the pikemen are out of reach until the unit is hastened, and then the charge is still refused
+TEST_F(BattleEvaluatorRefusedChargeTest, DoesNotHastenIntoAChargeWhichWouldBeRefused)
+{
+	EXPECT_FALSE(decide(14, false).has_value());
+}
+
+TEST_F(BattleEvaluatorRefusedChargeTest, DoesNotHastenItWhileAnotherUnitIsActive)
+{
+	EXPECT_FALSE(decide(12, true).has_value());
+}
+
+// with one of the two other stacks blinded the charge is made, blinding its target would leave the unit waiting
+TEST_F(BattleEvaluatorRefusedChargeTest, BlindsAnEnemyWhichKeepsTheUnitFromCharging)
+{
+	const auto action = decide(12, false, SpellID::BLIND);
+
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::BLIND));
+	const BattleHex blinded = action->target.at(0).hexValue;
+	EXPECT_TRUE(blinded == BattleHex(6, 3) || blinded == BattleHex(6, 7)) << blinded.toInt();
+}
+
 /// Attacker of a town whose catapult is already gone
 class BattleEvaluatorSiegeTest : public BattleEvaluatorSpellTest
 {
