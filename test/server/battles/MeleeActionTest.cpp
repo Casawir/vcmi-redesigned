@@ -332,6 +332,36 @@ TEST_F(MeleeOptionTest, returningUnitPrefersToReturn)
 	EXPECT_EQ(attacker->getPosition(), attackFrom);
 }
 
+TEST_F(MeleeOptionTest, adjacentLongWeaponUnitPrefersToStrikeInPlace)
+{
+	startGame();
+	startBattle();
+
+	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(pikeman), attackFrom, stackCount);
+	const CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), targetHex, stackCount);
+	attacker->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::LONG_WEAPON, BonusSource::OTHER, 0, BonusSourceID()));
+
+	const auto longWeapon = optionOf(attacker, BattleActionID::LONG_WEAPON_ATTACK);
+	const auto adjacent = optionOf(attacker, BattleActionID::MELEE_ATTACK);
+
+	EXPECT_LT(adjacent.type->getPriority(*battle(), adjacent, *attacker, target), longWeapon.type->getPriority(*battle(), longWeapon, *attacker, target));
+}
+
+TEST_F(MeleeOptionTest, distantLongWeaponUnitPrefersTheLongStrike)
+{
+	startGame();
+	startBattle();
+
+	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(pikeman), attackerStart, stackCount);
+	const CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), targetHex, stackCount);
+	attacker->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::LONG_WEAPON, BonusSource::OTHER, 0, BonusSourceID()));
+
+	const auto longWeapon = optionOf(attacker, BattleActionID::LONG_WEAPON_ATTACK);
+	const auto adjacent = optionOf(attacker, BattleActionID::MELEE_ATTACK);
+
+	EXPECT_LT(longWeapon.type->getPriority(*battle(), longWeapon, *attacker, target), adjacent.type->getPriority(*battle(), adjacent, *attacker, target));
+}
+
 TEST_F(MeleeOptionTest, longWeaponOptionStrikesFromTwoHexesAway)
 {
 	startGame();

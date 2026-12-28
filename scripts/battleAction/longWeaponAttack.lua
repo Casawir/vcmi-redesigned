@@ -3,6 +3,15 @@ local Base = require("battleAction/meleeAttack")
 local Script = setmetatable({}, {__index = Base})
 Script.__index = Script
 
+--- A unit already next to the target gets the plain melee attack by default: the step back can draw an attack of opportunity.
+--- The value is higher than that of the plain melee attack, so the long strike stays on the action button
+function Script:getPriority(battle, option, unit, target)
+	if target and battle:isMeleeAttackPossible(unit, target, unit:getPosition()) then
+		return 8
+	end
+	return nil
+end
+
 function Script:findApproaches(battle, unit, hex)
 	return battle:getLongWeaponApproaches(unit, hex)
 end

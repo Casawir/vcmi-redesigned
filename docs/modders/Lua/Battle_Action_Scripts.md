@@ -154,7 +154,7 @@ Applies the action through `env`, a [BattleActionEnvironment](../Lua_Reference/B
 
 ### longWeaponAttack
 
-`core:longWeaponAttack`, script `battleAction/longWeaponAttack`, trigger `LONG_WEAPON`. A melee attack over one free hex between the units, which is not retaliated and strikes no other unit. Overrides `findApproaches`, `canStrikeFrom` and `allowsRetaliation`.
+`core:longWeaponAttack`, script `battleAction/longWeaponAttack`, trigger `LONG_WEAPON`. A melee attack over one free hex between the units, which is not retaliated and strikes no other unit. Overrides `findApproaches`, `canStrikeFrom`, `allowsRetaliation` and `getPriority`: against a unit that the attacker could strike from where it stands, the priority value is higher than that of `meleeAttack`, so the plain melee attack is the default.
 
 ### rangedAttack
 
