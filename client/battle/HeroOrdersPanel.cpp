@@ -34,6 +34,7 @@
 #include "../../lib/mapObjects/CGHeroInstance.h"
 #include "../../lib/spells/CSpell.h"
 #include "../../lib/spells/CSpellHandler.h"
+#include "../../lib/spells/Problem.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 #include "../../lib/texts/MetaString.h"
 
@@ -166,7 +167,8 @@ void HeroOrdersPanel::create(bool column)
 		const bool imbues = spell->getHeroOrder()->imbueArrows;
 		const SpellID loaded = imbues ? owner.getBattle()->battleGetMageState(side).imbuedSpell : SpellID(SpellID::NONE);
 		const bool waiting = armed || loaded.hasValue();
-		const bool castable = spell->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		spells::detail::ProblemImpl problem;
+		const bool castable = spell->canBeCast(problem, owner.getBattle().get(), spells::Mode::HERO, hero);
 		// a waiting spell is not spent, so its order is not dimmed even when it can not be given again
 		const bool ready = waiting || castable;
 		// the spellbook picture, as the effect picture of an order is smaller
@@ -210,6 +212,12 @@ void HeroOrdersPanel::create(bool column)
 		}
 		if(armed)
 			hover->hoverText += " (" + LIBRARY->generaltexth->translate("vcmi.battleWindow.heroOrders.armed") + ")";
+		std::vector<std::string> refusal;
+		if(!ready)
+			problem.getAll(refusal);
+		const std::string reason = refusal.empty() ? std::string() : refusal.front();
+		if(!reason.empty())
+			hover->hoverText += " - " + reason;
 		hover->addUsedEvents(HOVER);
 		hovers.push_back(hover);
 
@@ -223,9 +231,10 @@ void HeroOrdersPanel::create(bool column)
 			else
 				owner.castThisSpell(id);
 		};
-		const auto onPopup = [spell]()
+		const auto onPopup = [spell, reason]()
 		{
-			CRClickPopup::createAndPush(spell->getDescriptionTranslated(0));
+			const std::string description = spell->getDescriptionTranslated(0);
+			CRClickPopup::createAndPush(reason.empty() ? description : description + "\n\n" + reason);
 		};
 		buttons.push_back(std::make_shared<LRClickableArea>(area, onClick, onPopup));
 	}

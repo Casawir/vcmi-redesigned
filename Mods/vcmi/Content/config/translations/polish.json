@@ -1464,6 +1464,11 @@
 	"vcmi.wiki.town.creatures": "Stworzenia",
 	"vcmi.wiki.town.heroes": "Bohaterowie",
 
+	"vcmi.battle.heroOrder.alreadyActed": "Bohater już działał w tej rundzie.",
+	"vcmi.battle.heroOrder.notEnoughZeal": "Za mało zapału.",
+	"vcmi.battle.heroOrder.usedUp": "Wykorzystane już w tej bitwie.",
+	"vcmi.battle.heroOrder.noSpellToLoad": "Nie ma teraz czaru, który można zakląć w strzałach.",
+	"vcmi.battle.heroOrder.tacticsPhase": "W fazie taktyki nie wydaje się rozkazów.",
 	"vcmi.battle.heroOrder.log": "%s: %s!",
 	"vcmi.battle.spellEcho.log": "Echo czaru: %s uderza jeszcze raz za połowę.",
 	"vcmi.battle.counterspell.log": "Przeciwzaklęcie gasi czar %s.",

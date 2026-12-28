@@ -1460,6 +1460,11 @@
 	"vcmi.wiki.rules.alliances.description": "The Alliances window opens from the adventure options. In your turn you can offer an alliance to another human player, who answers at the start of their turn. Allies share what they see, cannot fight each other and win together.\n\nAn alliance can be broken in the same window. There are no deals with the computer.",
 	"vcmi.wiki.glossary.vcmi.description": "VCMI is a complete open-source remake of Heroes of Might and Magic III, built from the ground up using modern C++. It uses the original game's graphics, sounds, and text assets, achieving near-perfect compatibility with classic Heroes 3 gameplay while offering the technical advantages of a modern engine.\n\nEverything in VCMI has been rewritten from scratch: game file loading, graphics rendering, pathfinding, AI, battle mechanics, and the modding framework. The project aims to overcome the limitations of the original Heroes 3 engine, support popular community mods such as HotA, WoG, and HD Mod, and open up entirely new modding possibilities.\n\nVCMI is cross-platform and runs on Windows, Linux, macOS, iOS, and Android.\n\n{VCMI} is an acronym of the Quenya phrase {Vinyar Callor Meletyo ar Ingoleo}, meaning {New Heroes of Might and Magic}.",
 
+	"vcmi.battle.heroOrder.alreadyActed": "The hero has already acted in this round.",
+	"vcmi.battle.heroOrder.notEnoughZeal": "Not enough zeal.",
+	"vcmi.battle.heroOrder.usedUp": "Already used up in this battle.",
+	"vcmi.battle.heroOrder.noSpellToLoad": "No spell can be loaded into the arrows now.",
+	"vcmi.battle.heroOrder.tacticsPhase": "Orders can not be given during the tactics phase.",
 	"vcmi.battle.heroOrder.log": "%s: %s!",
 	"vcmi.battle.spellEcho.log": "The spell echoes: %s hits again for half.",
 	"vcmi.battle.counterspell.log": "A counterspell stops %s.",

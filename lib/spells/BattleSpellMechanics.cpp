@@ -305,6 +305,15 @@ void BattleSpellMechanics::applyEffects(ServerCallback * server, const Target & 
 	effects->forEachEffect(getEffectLevel(), callback);
 }
 
+/// Records why a hero order can not be given. adaptProblem only has texts that speak of spells
+static bool refuseOrder(Problem & problem, const std::string & textID)
+{
+	MetaString text;
+	text.appendTextID(textID);
+	problem.add(std::move(text), Problem::NORMAL);
+	return false;
+}
+
 bool BattleSpellMechanics::canBeCast(Problem & problem) const
 {
 	auto genProblem = battle()->battleCanCastSpell(caster, mode);
@@ -314,6 +323,10 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 	// a counterspell takes no cast of the round
 	if(genProblem == ESpellCastProblem::CASTS_PER_TURN_LIMIT && owner->isHeroOrder() && owner->getHeroOrder()->counterspell)
 		genProblem = ESpellCastProblem::OK;
+	if(genProblem == ESpellCastProblem::CASTS_PER_TURN_LIMIT && owner->isHeroOrder())
+		return refuseOrder(problem, "vcmi.battle.heroOrder.alreadyActed");
+	if(genProblem == ESpellCastProblem::ONGOING_TACTIC_PHASE && owner->isHeroOrder())
+		return refuseOrder(problem, "vcmi.battle.heroOrder.tacticsPhase");
 	if(genProblem != ESpellCastProblem::OK)
 		return adaptProblem(genProblem, problem);
 
@@ -332,14 +345,14 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 			else if(owner->isHeroOrder())
 			{
 				if(battle()->battleGetZeal(casterSide) < owner->getCost(0))
-					genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
+					return refuseOrder(problem, "vcmi.battle.heroOrder.notEnoughZeal");
 				else if(owner->getHeroOrder()->counterspell && battle()->battleGetMageState(casterSide).counterspellUsed)
-					genProblem = ESpellCastProblem::CASTS_PER_TURN_LIMIT;
+					return refuseOrder(problem, "vcmi.battle.heroOrder.usedUp");
 				else if(const int limit = owner->getHeroOrder()->usesPerBattle;
 					limit && vstd::find_or(battle()->battleGetMageState(casterSide).orderUses, owner->getId(), 0) >= limit)
-					genProblem = ESpellCastProblem::CASTS_PER_TURN_LIMIT;
+					return refuseOrder(problem, "vcmi.battle.heroOrder.usedUp");
 				else if(owner->getHeroOrder()->imbueArrows && battle()->battleGetImbuableSpells(castingHero).empty())
-					genProblem = ESpellCastProblem::NO_APPROPRIATE_TARGET;
+					return refuseOrder(problem, "vcmi.battle.heroOrder.noSpellToLoad");
 			}
 			else if(!castingHero->canPaySpellResources(owner))
 				genProblem = ESpellCastProblem::NOT_ENOUGH_RESOURCES;
