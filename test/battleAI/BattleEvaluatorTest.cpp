@@ -117,6 +117,20 @@ public:
 	DamageCache damageCache;
 };
 
+TEST_F(BattleEvaluatorTest, ASweptNeighbourIsDamagedByItsOwnDefence)
+{
+	const auto * hydras = addStack(BattleSide::DEFENDER, creatureByName("core:hydra"), BattleHex(8, 5), 20);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 500);
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:diamondGolem"), BattleHex(10, 5), 200);
+
+	const auto attack = evaluateMelee(hydras, pikemen, hydras->getPosition());
+
+	const auto expected = hypotheticalBattle->battleEstimateDamage(BattleAttackInfo(hydras, golems, 0, false)).damage;
+	const auto swept = std::ranges::find_if(attack.affectedUnits, [golems](const auto & unit) { return unit->unitId() == golems->unitId(); });
+	ASSERT_NE(swept, attack.affectedUnits.end());
+	EXPECT_EQ(golems->getAvailableHealth() - (*swept)->getAvailableHealth(), (expected.min + expected.max) / 2);
+}
+
 class BattleEvaluatorResourceSpellTest : public BattleEvaluatorTest
 {
 public:

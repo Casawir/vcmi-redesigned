@@ -551,8 +551,17 @@ AttackPossibility AttackPossibility::evaluate(
 				float defenderDamageReduce;
 				float attackerDamageReduce;
 
+				// a unit hit besides the target takes damage by its own defence, and less from a partial sweep
+				BattleAttackInfo attack = mainAttack;
+				if(u->unitId() != defender->unitId())
+				{
+					attack.defender = u;
+					attack.defenderPos = u->getPosition();
+					attack.mainTarget = defender;
+				}
+
 				DamageEstimation retaliation;
-				auto attackDmg = state->battleEstimateDamage(mainAttack, &retaliation);
+				auto attackDmg = state->battleEstimateDamage(attack, &retaliation);
 
 				damageDealt = averageDmg(attackDmg.damage);
 				vstd::amin(damageDealt, defenderState->getAvailableHealth());
