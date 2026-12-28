@@ -459,8 +459,8 @@ int64_t HypotheticBattle::getActualDamage(const DamageRange & damage, int32_t at
 
 std::vector<SpellID> HypotheticBattle::getUsedSpells(BattleSide side) const
 {
-	// TODO
-	return {};
+	// simulated casts are not added
+	return subject->getBattle()->getUsedSpells(side);
 }
 
 int3 HypotheticBattle::getLocation() const

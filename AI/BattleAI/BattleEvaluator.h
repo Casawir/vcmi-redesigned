@@ -71,7 +71,8 @@ public:
 	/// Whether BattleAI of this player fights for a human, in quick combat or auto-fight
 	static bool playedByHuman(const Environment & env, PlayerColor player);
 	/// Whether the enemy has to walk up to shooters of this side, so a melee unit gains by waiting for it.
-	/// Always false for a human player, so that quick combat stays weaker than a computer player
+	/// False when a damage spell the enemy hero has cast takes more from this army than its shooters take
+	/// from the enemy. Always false for a human player, so that quick combat stays weaker than a computer player
 	bool enemyHasToApproach(const CStack * stack) const;
 	/// Whether a melee unit holds back its turn in the first round, so that neutrals walk up before it moves
 	bool waitsInFirstRound(const CStack * stack) const;
