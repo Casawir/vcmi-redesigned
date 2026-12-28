@@ -220,7 +220,8 @@ void CRClickPopup::createAndPush(const std::string & txt, const CInfoWindow::TCo
 #ifdef VCMI_MOBILE
 	temp->moveBy({0, -temp->pos.h / 2});
 #endif
-	temp->fitToScreen(10);
+	// the drawn frame reaches 15 pixels past the window
+	temp->fitToScreen(15);
 
 	ENGINE->windows().createAndPushWindow<CRClickPopupInt>(temp);
 }

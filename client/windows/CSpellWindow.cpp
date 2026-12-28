@@ -852,12 +852,16 @@ void CSpellWindow::SpellArea::showPopupWindow(const Point & cursorPosition)
 		}
 
 		const int firstRoundPercent = owner->myInt->cb->getSettings().getInteger(EGameSettings::COMBAT_HERO_SPELL_FIRST_ROUND_DAMAGE);
-		if(firstRoundPercent != 100 && mySpell->isDamage() && mySpell->isMagical())
+		const auto * battleInt = owner->myInt->battleInt.get();
+		// past the first round nothing is left to say; round 0 holds the spells cast before it
+		const bool firstRoundAhead = !battleInt || battleInt->getBattle()->battleGetRound() <= 1;
+		if(firstRoundPercent != 100 && firstRoundAhead && mySpell->isDamage() && mySpell->isMagical())
 		{
-			// ahead of the estimate, which already includes it in the first round
-			MetaString firstRound = MetaString::createFromTextID("vcmi.spellBook.firstRoundDamage");
+			// an estimate made in a battle has the share applied already; the numbers in a description do not
+			const bool included = battleInt && !dmgInfo.empty();
+			MetaString firstRound = MetaString::createFromTextID(included ? "vcmi.spellBook.firstRoundIncluded" : "vcmi.spellBook.firstRoundDamage");
 			firstRound.replaceNumber(firstRoundPercent);
-			dmgInfo = "\n" + firstRound.toString(&GAME->translator()) + dmgInfo;
+			dmgInfo += "\n" + firstRound.toString(&GAME->translator());
 		}
 
 		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
