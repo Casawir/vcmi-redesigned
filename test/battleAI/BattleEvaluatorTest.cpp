@@ -15,6 +15,7 @@
 #include "AI/BattleAI/BattleEvaluator.h"
 #include "AI/BattleAI/BattleExchangeVariant.h"
 #include "lib/GameLibrary.h"
+#include "lib/GameSettings.h"
 #include "lib/bonuses/BonusParameters.h"
 #include "lib/modding/IdentifierStorage.h"
 #include "lib/modding/ModScope.h"
@@ -25,9 +26,12 @@
 #include "lib/battle/BattleAction.h"
 #include "lib/battle/CObstacleInstance.h"
 #include "lib/battle/CPlayerBattleCallback.h"
+#include "lib/battle/UnitTurnStatus.h"
 #include "lib/callback/CBattleCallback.h"
 #include "lib/callback/IClient.h"
+#include "lib/entities/building/TownFortifications.h"
 #include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/mapObjects/CGTownInstance.h"
 #include "lib/spells/CSpellHandler.h"
 #include "lib/networkPacks/PacksForServer.h"
 #include "server/CGameHandler.h"
@@ -2284,5 +2288,237 @@ TEST_F(BattleEvaluatorTest, RetaliationOfOneTargetDoesNotWeakenTheHitOnTheNext)
 	const auto withRetaliation = healthLeftBeside();
 	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NO_RETALIATION, BonusSource::OTHER, 0, BonusSourceID()));
 	EXPECT_EQ(healthLeftBeside(), withRetaliation);
+}
+
+/// Area shooters of the defender, with the HotA rule which lets them aim at empty hexes
+class BattleEvaluatorAreaShotTest : public BattleEvaluatorSpellTest
+{
+public:
+	static void allowEmptyHexShots(bool allowed)
+	{
+		// the rule reads the settings of the library, which a map can not override
+		auto & settings = const_cast<GameSettings &>(*LIBRARY->settingsHandler);
+		settings.addOverride(EGameSettings::COMBAT_AREA_SHOT_CAN_TARGET_EMPTY_HEX, JsonNode(allowed));
+	}
+
+	void SetUp() override
+	{
+		BattleEvaluatorSpellTest::SetUp();
+		allowedBefore = LIBRARY->engineSettings()->getBoolean(EGameSettings::COMBAT_AREA_SHOT_CAN_TARGET_EMPTY_HEX);
+		allowEmptyHexShots(true);
+	}
+
+	void TearDown() override
+	{
+		allowEmptyHexShots(allowedBefore);
+		BattleEvaluatorSpellTest::TearDown();
+	}
+
+	BattleAction actionOf(CStack * shooter)
+	{
+		// a unit which has waited does not wait for a better shot
+		shooter->setTurnStatus(battle::UnitTurnStatus::WAITING);
+		battle()->activeStack = shooter->unitId();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, shooter, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return evaluator.selectStackAction(shooter);
+	}
+
+	/// The stack takes no turns, so the exchange gets no attacks from it
+	static void petrify(CStack * stack)
+	{
+		stack->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NOT_ACTIVE,
+			BonusSource::CREATURE_ABILITY, 0, BonusSourceID()));
+	}
+
+	/// Hex which the shooter is told to shoot at
+	BattleHex aimOf(CStack * shooter)
+	{
+		const auto action = actionOf(shooter);
+		EXPECT_EQ(action.actionType, BattleActionID::RANGED_ATTACK);
+		return action.target.empty() ? BattleHex() : action.target.front().hexValue;
+	}
+
+	bool allowedBefore = false;
+};
+
+TEST_F(BattleEvaluatorAreaShotTest, CountsTheUnitsOfItsOwnWhichTheCloudHurts)
+{
+	allowEmptyHexShots(false);
+	auto * lichs = addStack(BattleSide::DEFENDER, creatureByName("core:lich"), BattleHex(14, 5), 10);
+	// if the own pikemen were not counted, the exchange would rate the stack next to them higher
+	const auto * clear = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 3), 100);
+	const auto * besideOurs = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 7), 100);
+	petrify(addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(8, 7), 100));
+	// the cloud passes over the undead
+	auto * undead = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(8, 3), 100);
+	petrify(undead);
+	undead->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::UNDEAD,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID()));
+
+	EXPECT_EQ(aimOf(lichs), clear->getPosition());
+
+	evaluateAsDefender();
+	const auto shot = AttackPossibility::evaluate(BattleAttackInfo(lichs, clear, 0, true), BattleHex(), damageCache, hypotheticalBattle);
+	EXPECT_EQ(shot.collateralDamageReduce, 0);
+	EXPECT_FALSE(vstd::contains_if(shot.affectedUnits, [undead](const auto & unit) { return unit->unitId() == undead->unitId(); }));
+
+	playedByHuman(defenderSideHero);
+	EXPECT_EQ(aimOf(lichs), besideOurs->getPosition());
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, AimsAtAnEmptyHexWhichReachesTwoEnemies)
+{
+	auto * lichs = addStack(BattleSide::DEFENDER, creatureByName("core:lich"), BattleHex(14, 5), 10);
+	const auto * left = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 5), 100);
+	const auto * right = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(8, 5), 100);
+
+	playedByHuman(defenderSideHero);
+	EXPECT_NE(battle()->battleGetUnitByPos(aimOf(lichs), true), nullptr);
+
+	useComputerPlayers();
+	const auto action = actionOf(lichs);
+	ASSERT_EQ(action.actionType, BattleActionID::RANGED_ATTACK);
+	EXPECT_EQ(battle()->battleGetUnitByPos(action.target.at(0).hexValue, true), nullptr);
+
+	const auto leftHealth = left->getAvailableHealth();
+	const auto rightHealth = right->getAvailableHealth();
+	ASSERT_TRUE(act(action));
+	EXPECT_LT(left->getAvailableHealth(), leftHealth);
+	EXPECT_LT(right->getAvailableHealth(), rightHealth);
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, AimsBesideTheEnemyToSpareItsOwnUnit)
+{
+	auto * lichs = addStack(BattleSide::DEFENDER, creatureByName("core:lich"), BattleHex(14, 5), 10);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:crusader"), BattleHex(8, 5), 100);
+
+	const auto action = actionOf(lichs);
+	ASSERT_EQ(action.actionType, BattleActionID::RANGED_ATTACK);
+
+	const auto enemyHealth = enemy->getAvailableHealth();
+	const auto ourHealth = ours->getAvailableHealth();
+	ASSERT_TRUE(act(action));
+	EXPECT_LT(enemy->getAvailableHealth(), enemyHealth);
+	EXPECT_EQ(ours->getAvailableHealth(), ourHealth);
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, DoesNotFireACloudWhichHurtsItsOwnArmyMore)
+{
+	allowEmptyHexShots(false);
+	auto * lichs = addStack(BattleSide::DEFENDER, creatureByName("core:lich"), BattleHex(14, 5), 10);
+	addStack(BattleSide::ATTACKER, creatureByName("core:peasant"), BattleHex(7, 5), 1000);
+	petrify(addStack(BattleSide::DEFENDER, creatureByName("core:archangel"), BattleHex(8, 5), 20));
+	for(const BattleHex hex : {BattleHex(6, 5), BattleHex(7, 4), BattleHex(7, 6)})
+		petrify(addStack(BattleSide::DEFENDER, creatureByName("core:crusader"), hex, 100));
+
+	EXPECT_EQ(actionOf(lichs).actionType, BattleActionID::DEFEND);
+
+	playedByHuman(defenderSideHero);
+	EXPECT_EQ(actionOf(lichs).actionType, BattleActionID::RANGED_ATTACK);
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, CountsTheShooterWhichStandsInItsOwnFireball)
+{
+	auto * magogs = addStack(BattleSide::DEFENDER, creatureByName("core:magog"), BattleHex(9, 5), 10);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+
+	evaluateAsDefender();
+	BattleAttackInfo betweenBoth(magogs, enemy, 0, true);
+	betweenBoth.defenderPos = BattleHex(8, 5);
+	const auto shot = AttackPossibility::evaluate(betweenBoth, BattleHex(), damageCache, hypotheticalBattle);
+
+	EXPECT_GT(shot.defenderDamageReduce, 0);
+	EXPECT_GT(shot.collateralDamageReduce, 0);
+	EXPECT_LT(shot.attackerState->getAvailableHealth(), magogs->getAvailableHealth());
+
+	const auto health = magogs->getAvailableHealth();
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(magogs, betweenBoth.defenderPos)));
+	EXPECT_LT(magogs->getAvailableHealth(), health);
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, HeroSpellIsScoredAgainstTheSameShotAtAnEmptyHex)
+{
+	teachDefender(SpellID::MAGIC_ARROW, 1);
+	auto * lichs = addStack(BattleSide::DEFENDER, creatureByName("core:lich"), BattleHex(14, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(6, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(8, 5), 100);
+	// without a planned wait the casts are compared with the score of the chosen shot, not with a recomputed one
+	lichs->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = lichs->unitId();
+
+	EXPECT_TRUE(decideSpell(lichs).has_value());
+}
+
+// the computer predicts the turns of the other side, whose units its callback may not ask about casting
+TEST_F(BattleEvaluatorAreaShotTest, ACloudOfTheOtherSideIsEvaluated)
+{
+	auto * lichs = addStack(BattleSide::ATTACKER, creatureByName("core:lich"), BattleHex(2, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(6, 5), 100);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(8, 5), 100);
+	evaluateAsDefender();
+
+	std::optional<PotentialTargets> targets;
+	ASSERT_NO_THROW(targets.emplace(lichs, damageCache, hypotheticalBattle));
+	EXPECT_TRUE(vstd::contains_if(targets->possibleAttacks, [](const AttackPossibility & ap) { return ap.aimsAtEmptyHex(); }));
+}
+
+// a hypnotized shooter casts as a unit of the other side, about which its owner may not ask
+TEST_F(BattleEvaluatorAreaShotTest, AHypnotizedShooterOfItsOwnIsEvaluated)
+{
+	auto * magogs = addStack(BattleSide::DEFENDER, creatureByName("core:magog"), BattleHex(14, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(6, 5), 100);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(8, 5), 100);
+	hypnotize(magogs);
+	evaluateAsDefender();
+
+	std::optional<PotentialTargets> targets;
+	ASSERT_NO_THROW(targets.emplace(magogs, damageCache, hypotheticalBattle));
+}
+
+TEST_F(BattleEvaluatorAreaShotTest, TheSecondShotComesFromThoseLeftByTheFirst)
+{
+	auto * magogs = addStack(BattleSide::DEFENDER, creatureByName("core:magog"), BattleHex(9, 5), 100);
+	const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 1000);
+	evaluateAsDefender();
+	BattleAttackInfo betweenBoth(magogs, enemy, 0, true);
+	betweenBoth.defenderPos = BattleHex(8, 5);
+	const auto enemyLoss = [&]()
+	{
+		const auto shot = AttackPossibility::evaluate(betweenBoth, BattleHex(), damageCache, hypotheticalBattle);
+		for(const auto & unit : shot.affectedUnits)
+			if(unit->unitId() == enemy->unitId())
+				return enemy->getAvailableHealth() - unit->getAvailableHealth();
+		return int64_t(0);
+	};
+
+	const auto oneShot = enemyLoss();
+	magogs->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::ADDITIONAL_ATTACK, BonusSource::OTHER, 1, BonusSourceID()));
+	const auto twoShots = enemyLoss();
+
+	EXPECT_GT(twoShots, oneShot);
+	EXPECT_LT(twoShots, 2 * oneShot);
+}
+
+// without a shot it wants to fire, a shooter does not set out for the breach as a unit on foot would
+TEST_F(BattleEvaluatorSiegeTest, AreaShooterWhichHoldsItsShotStaysWhereItIs)
+{
+	const_cast<CGTownInstance *>(battle()->getDefendedTown())->addBuilding(BuildingID::CITADEL);
+	battle()->setWallState(EWallPart::BOTTOM_WALL, EWallState::DESTROYED);
+	auto * lichs = addStack(BattleSide::ATTACKER, creatureByName("core:lich"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(6, 5), 1000);
+	for(const BattleHex hex : {BattleHex(5, 5), BattleHex(6, 4), BattleHex(6, 6)})
+		BattleEvaluatorAreaShotTest::petrify(addStack(BattleSide::ATTACKER, creatureByName("core:crusader"), hex, 300));
+	lichs->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = lichs->unitId();
+	ASSERT_TRUE(battle()->battleGetFortifications().hasMoat);
+
+	auto callback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), nullptr);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, lichs, attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(lichs).actionType, BattleActionID::DEFEND);
 }
 }

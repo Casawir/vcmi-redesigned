@@ -12,6 +12,7 @@
 #include "../../lib/CStack.h"//todo: remove
 #include "../../lib/battle/actions/AutomaticActions.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
+#include "../../lib/spells/ISpellMechanics.h"
 
 bool hasWorkingTowers(const CBattleInfoCallback & battle)
 {
@@ -33,6 +34,90 @@ bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit 
 		{
 			return other->unitSide() == BattleSide::ATTACKER && !battle.battleCanShoot(other);
 		}).empty();
+}
+
+/// The shot of an area shooter at the hex without a unit where it gains the most, if it gains anything
+static std::optional<AttackPossibility> bestShotAtEmptyHex(
+	const battle::Unit * attacker,
+	DamageCache & damageCache,
+	const std::shared_ptr<HypotheticBattle> & state)
+{
+	const auto mechanics = areaShotMechanics(attacker, *state);
+
+	// Damage and immunity of a unit do not depend on the hex shot at, so each unit is computed once
+	// and the hexes are ranked by sums. Only the best one gets a full evaluation.
+	std::map<BattleHex, std::vector<std::pair<const battle::Unit *, float>>> reached;
+	std::set<uint32_t> affectable;
+
+	for(const auto * unit : state->battleGetUnitsIf([](const battle::Unit * u) { return u->isValidTarget(); }))
+	{
+		float gain = 0;
+		bool checked = false;
+
+		for(const auto & unitHex : unit->getHexes())
+		{
+			// distance is the same both ways, so these are also the hexes from which a shot reaches the unit
+			const auto aims = mechanics->rangeInHexes(unitHex);
+			if(aims.empty())
+				continue;
+
+			if(!checked)
+			{
+				if(!affectable.contains(unit->unitId()))
+					for(const auto * hit : unitsInAreaShot(*mechanics, aims.front(), *state))
+						affectable.insert(hit->unitId());
+				if(!affectable.contains(unit->unitId()))
+					break; // immune
+
+				const auto damage = averageDmg(state->battleEstimateDamage(BattleAttackInfo(attacker, unit, 0, true)).damage);
+				gain = AttackPossibility::calculateDamageReduce(unit, damage, damageCache);
+				if(!state->battleMatchOwner(attacker, unit))
+					gain = -gain;
+				checked = true;
+			}
+
+			for(const auto & aim : aims)
+			{
+				auto & hits = reached[aim];
+				if(hits.empty() || hits.back().first != unit) // both hexes of a wide unit may be in range
+					hits.emplace_back(unit, gain);
+			}
+		}
+	}
+
+	float bestGain = 0;
+	BattleHex bestAim;
+	const battle::Unit * target = nullptr;
+
+	for(const auto & [aim, hits] : reached)
+	{
+		float gain = 0;
+		const battle::Unit * enemy = nullptr;
+		for(const auto & [unit, unitGain] : hits)
+		{
+			gain += unitGain;
+			if(!enemy && unitGain > 0)
+				enemy = unit;
+		}
+
+		if(!enemy || gain <= bestGain || state->battleGetUnitByPos(aim, true) || !state->battleCanShoot(attacker, aim))
+			continue;
+
+		bestGain = gain;
+		bestAim = aim;
+		target = enemy;
+	}
+
+	if(!target)
+		return std::nullopt;
+
+	// the server refuses a shot at an empty hex at which the spell can not be cast
+	if(mayAskAboutCasts(*state, attacker->getCasterOwner()) && !mechanics->canBeCastAt({battle::Destination(bestAim)}))
+		return std::nullopt;
+
+	BattleAttackInfo info(attacker, target, 0, true);
+	info.defenderPos = bestAim;
+	return AttackPossibility::evaluate(info, BattleHex::INVALID, damageCache, state);
 }
 
 PotentialTargets::PotentialTargets(
@@ -118,6 +203,31 @@ PotentialTargets::PotentialTargets(
 
 			if(!vstd::contains_if(possibleAttacks, [=](const AttackPossibility & pa) { return pa.attack.defender->unitId() == defender->unitId(); }))
 				unreachableEnemies.push_back(defender);
+		}
+	}
+
+	// only for computer players. A berserk unit gets a forced action
+	if(!damageCache.fightsForHuman && !isBerserk && attackerInfo->hasBonusOfType(BonusType::SPELL_LIKE_ATTACK))
+	{
+		// shots which damage the own side more than the enemy are not made
+		std::erase_if(possibleAttacks, [](const AttackPossibility & ap)
+		{
+			return ap.attack.shooting && ap.collateralDamageReduce > ap.defenderDamageReduce;
+		});
+
+		if(state->battleCanTargetEmptyHex(attackerInfo) && state->battleCanShoot(attackerInfo))
+		{
+			// added only if better than every attack on a unit, so the exchange has at most one more to evaluate
+			if(auto shot = bestShotAtEmptyHex(attackerInfo, damageCache, state))
+			{
+				const auto beats = [&shot](const AttackPossibility & other)
+				{
+					return shot->damageDiff() > other.damageDiff() && !vstd::isAlmostEqual(shot->damageDiff(), other.damageDiff());
+				};
+
+				if(std::ranges::all_of(possibleAttacks, beats))
+					possibleAttacks.push_back(std::move(*shot));
+			}
 		}
 	}
 

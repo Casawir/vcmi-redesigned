@@ -291,7 +291,8 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 		&& !result.bestAttack.defenderDead
 		&& !activeStack->waited()
 		&& !shootsUnderFire
-		&& hb->battleHasShootingPenalty(activeStack, result.bestAttack.dest))
+		// not dest: the penalty of an area shot at an empty hex depends on where the units it hits stand
+		&& hb->battleHasShootingPenalty(activeStack, result.bestAttack.attack.defender->getPosition()))
 	{
 		if(!canBeHitThisTurn(result.bestAttack))
 			return result; // lets wait

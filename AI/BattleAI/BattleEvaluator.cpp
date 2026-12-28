@@ -445,6 +445,8 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 				else if(bestAttack.attack.shooting)
 				{
 					activeActionMade = true;
+					if(bestAttack.aimsAtEmptyHex())
+						return BattleAction::makeRangedAttack(stack, bestAttack.dest);
 					return BattleAction::makeRangedAttack(stack, bestAttack.attack.defender);
 				}
 				else
@@ -524,7 +526,12 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 		}
 	}
 
+	// an area shooter of a computer player holds a shot which would hurt its own side more
+	const bool holdsItsShot = !damageCache.fightsForHuman && stack->hasBonusOfType(BonusType::SPELL_LIKE_ATTACK)
+		&& cb->getBattle(battleID)->battleCanShoot(stack);
+
 	if(score <= EvaluationResult::INEFFECTIVE_SCORE
+		&& !holdsItsShot
 		&& !stack->hasBonusOfType(BonusType::FLYING)
 		&& stack->getMovementRange(0) != 0
 		&& stack->unitSide() == BattleSide::ATTACKER
@@ -1145,6 +1152,8 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 			updatedDefender.get(),
 			cachedAttack.ap->attack.chargeDistance,
 			cachedAttack.ap->attack.shooting);
+		if(cachedAttack.ap->aimsAtEmptyHex())
+			updatedBai.defenderPos = cachedAttack.ap->dest;
 
 		auto updatedAttack = AttackPossibility::evaluate(updatedBai, cachedAttack.ap->from, cache, state);
 

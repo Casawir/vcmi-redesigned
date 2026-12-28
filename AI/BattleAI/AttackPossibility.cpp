@@ -32,6 +32,12 @@ uint64_t averageDmg(const DamageRange & range)
 	return (range.min + range.max) / 2;
 }
 
+bool mayAskAboutCasts(const CBattleInfoCallback & state, const PlayerColor & owner)
+{
+	const auto mySide = state.battleGetMySide();
+	return mySide == BattleSide::ALL_KNOWING || mySide == state.playerToSide(owner);
+}
+
 /// Damage which the spells an attacker casts before his strike deal to each unit, weighted by the chance of the cast
 static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 	const BattleAttackInfo & attackInfo,
@@ -79,11 +85,8 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 		const auto mechanics = spell->battleMechanics(&cast);
 		const spells::Target target = {spells::Destination(attackInfo.defender)};
 
-		// The callback of a player throws when asked whether a unit of the other side may cast. The units the
-		// spell passes over are still left out of getAffectedStacks.
-		const auto mySide = state.battleGetMySide();
-		const bool mayAsk = mySide == BattleSide::ALL_KNOWING || mySide == state.playerToSide(caster.getCasterOwner());
-		if(mayAsk && !mechanics->canBeCastAt(target))
+		// for the other side the units the spell passes over are still left out of getAffectedStacks
+		if(mayAskAboutCasts(state, caster.getCasterOwner()) && !mechanics->canBeCastAt(target))
 			continue;
 
 		const int chance = std::min(100, attacker->valOfBonuses(Selector::typeSubtype(BonusType::SPELL_BEFORE_ATTACK, BonusSubtypeID(spellID))));
@@ -95,6 +98,39 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 	}
 
 	return damage;
+}
+
+std::unique_ptr<spells::Mechanics> areaShotMechanics(const battle::Unit * shooter, const CBattleInfoCallback & state)
+{
+	if(!shooter->hasBonusOfType(BonusType::SPELL_LIKE_ATTACK))
+		return nullptr;
+
+	// bonus and spell level as BattleActionProcessor::collectSecondaryTargets reads them
+	const auto bonus = shooter->getBonus(Selector::type()(BonusType::SPELL_LIKE_ATTACK));
+	if(!bonus->subtype.hasValue())
+		return nullptr;
+
+	const auto * spell = bonus->subtype.as<SpellID>().toSpell();
+	spells::BattleCast cast(&state, shooter, spells::Mode::SPELL_LIKE_ATTACK, spell);
+	cast.setSpellLevel(bonus->val);
+	return spell->battleMechanics(&cast);
+}
+
+battle::Units unitsInAreaShot(const spells::Mechanics & mechanics, const BattleHex & aim, const CBattleInfoCallback & state)
+{
+	battle::Units units;
+
+	for(const auto * stack : mechanics.getAffectedStacks({battle::Destination(aim)}))
+	{
+		// a unit summoned within the hypothetical battle is missing from this list
+		const auto * unit = stack ? state.battleGetUnitByID(stack->unitId()) : nullptr;
+		if(unit && unit->alive())
+			units.push_back(unit);
+	}
+
+	// the list comes ordered by address
+	std::ranges::sort(units, {}, [](const battle::Unit * unit) { return unit->unitId(); });
+	return units;
 }
 
 void DamageCache::cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
@@ -497,9 +533,13 @@ AttackPossibility AttackPossibility::evaluate(
 
 	AttackPossibility bestAp(hex, BattleHex::INVALID, attackInfo);
 
+	const auto areaShot = attackInfo.shooting && !damageCache.fightsForHuman ? areaShotMechanics(attacker, *state) : nullptr;
+	// defenderPos of such a shot may name an empty hex, where no unit is aimed at
+	const bool atEmptyHex = areaShot && attackInfo.defenderPos.isValid() && !defender->coversPos(attackInfo.defenderPos);
+
 	BattleHexArray defenderHex;
 	if(attackInfo.shooting)
-		defenderHex.insert(defender->getPosition());
+		defenderHex.insert(atEmptyHex ? attackInfo.defenderPos : defender->getPosition());
 	else
 		defenderHex = state->meleeAttackHexes(attacker, defender, hex);
 
@@ -513,7 +553,8 @@ AttackPossibility AttackPossibility::evaluate(
 	const bool stopped = strikes.stopsMover || (!strikes.strikers.empty() && strikeDamage >= attacker->getAvailableHealth());
 
 	std::map<uint32_t, int64_t> spellDamage;
-	if(!stopped && !damageCache.fightsForHuman)
+	// the server casts only at a unit aimed at
+	if(!stopped && !damageCache.fightsForHuman && !atEmptyHex)
 	{
 		// the cast follows the free strikes, so only the creatures they leave take part in it
 		const auto caster = attacker->acquireState();
@@ -578,14 +619,29 @@ AttackPossibility AttackPossibility::evaluate(
 			}
 		}
 
+		const auto contains = [](const battle::Units & units, const battle::Unit * unit)
+		{
+			return vstd::contains_if(units, [unit](const battle::Unit * u) -> bool { return u->unitId() == unit->unitId(); });
+		};
+
 		// ensure the defender is also affected
-		if(!vstd::contains_if(defenderUnits, [defender](const battle::Unit * u) -> bool { return u->unitId() == defender->unitId(); }))
+		if(!atEmptyHex && !contains(defenderUnits, defender))
 		{
 			defenderUnits.push_back(defender);
 		}
 
+		if(areaShot)
+		{
+			for(const auto * unit : unitsInAreaShot(*areaShot, defHex, *state))
+				if(!contains(defenderUnits, unit))
+					defenderUnits.push_back(unit);
+		}
+
 		affectedUnits = defenderUnits;
 		vstd::concatenate(affectedUnits, retaliatedUnits);
+		// its state is read below even when a simulated spell has killed it, which leaves it out of the area
+		if(atEmptyHex && !contains(affectedUnits, defender))
+			affectedUnits.push_back(defender);
 		for(const auto & hit : spellDamage)
 		{
 			if(!vstd::contains_if(affectedUnits, [&hit](const battle::Unit * u) -> bool { return u->unitId() == hit.first; }))
@@ -632,7 +688,8 @@ AttackPossibility AttackPossibility::evaluate(
 
 		for(int i = 0; i < totalAttacks; i++)
 		{
-			if(stopped || !ap.attackerState->alive() || !defenderStates[defender->unitId()]->alive())
+			// shots at an empty hex go on although attack.defender has died
+			if(stopped || !ap.attackerState->alive() || (!atEmptyHex && !defenderStates[defender->unitId()]->alive()))
 				break;
 
 			// as on the server, each shot of a multi-shot attack needs its own ammo
@@ -641,7 +698,7 @@ AttackPossibility AttackPossibility::evaluate(
 
 			// one attack hits all of its targets before the retaliation, which only weakens the next attack
 			std::shared_ptr<battle::CUnitState> hitting;
-			if(!strikes.strikers.empty() || spellDamage.contains(attacker->unitId()))
+			if(areaShot || !strikes.strikers.empty() || spellDamage.contains(attacker->unitId()))
 			{
 				hitting = ap.attackerState->acquireState();
 				mainAttack.attacker = hitting.get();
@@ -649,7 +706,8 @@ AttackPossibility AttackPossibility::evaluate(
 
 			for(auto u : defenderUnits)
 			{
-				auto defenderState = defenderStates.at(u->unitId());
+				// an area shot may hit the shooter itself
+				auto defenderState = u->unitId() == attacker->unitId() ? ap.attackerState : defenderStates.at(u->unitId());
 
 				int64_t damageDealt;
 				float defenderDamageReduce;
@@ -657,7 +715,7 @@ AttackPossibility AttackPossibility::evaluate(
 
 				// a unit hit besides the target takes damage by its own defence, and less from a partial sweep
 				BattleAttackInfo attack = mainAttack;
-				if(u->unitId() != defender->unitId())
+				if(atEmptyHex || u->unitId() != defender->unitId())
 				{
 					attack.defender = u;
 					attack.defenderPos = u->getPosition();

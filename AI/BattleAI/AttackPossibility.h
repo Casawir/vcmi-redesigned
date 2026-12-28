@@ -14,6 +14,21 @@
 
 #define BATTLE_TRACE_LEVEL 0
 
+namespace spells
+{
+class Mechanics;
+}
+
+uint64_t averageDmg(const DamageRange & range);
+
+/// False for a unit of the other side: the callback of a player throws when asked whether it may cast
+bool mayAskAboutCasts(const CBattleInfoCallback & state, const PlayerColor & owner);
+
+/// Mechanics of the area shots of a unit with SPELL_LIKE_ATTACK, nullptr for any other unit
+std::unique_ptr<spells::Mechanics> areaShotMechanics(const battle::Unit * shooter, const CBattleInfoCallback & state);
+/// Units of both sides which a shot at the hex damages besides the unit aimed at, the shooter included
+battle::Units unitsInAreaShot(const spells::Mechanics & mechanics, const BattleHex & aim, const CBattleInfoCallback & state);
+
 class DamageCache
 {
 private:
@@ -70,6 +85,9 @@ public:
 	std::vector<uint32_t> opportunityStrikers; // each spends a retaliation on its free strike
 
 	AttackPossibility(const BattleHex & from, const BattleHex & dest, const BattleAttackInfo & attack_);
+
+	/// An area shot at a hex next to attack.defender, which is one of the units it hits
+	bool aimsAtEmptyHex() const { return attack.shooting && !attack.defender->coversPos(dest); }
 
 	float damageDiff() const;
 	float attackValue() const;
