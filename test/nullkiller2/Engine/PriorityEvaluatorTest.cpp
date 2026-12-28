@@ -239,6 +239,49 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, championWithNoEnemyInSightSearch
 	EXPECT_EQ(gateway->nullkiller->priorityEvaluator->buildEvaluationContext(NK2AI::Goals::sptr(longRelay)).heroArmyStrength, 0u);
 }
 
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, championSearchesPastAFarWeakerEnemy)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2Dominating")
+		.playerActive(PLAYER)
+		.playerActive(PlayerColor(1))
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID(CreatureID::decode("angel")), 100}})
+		.town({30, 30, 0}, FactionID::CASTLE, PLAYER)
+		// in sight of the own town
+		.hero({26, 26, 0}, HeroTypeID(1), PlayerColor(1))
+		.heroGarrison({{CreatureID(CreatureID::decode("pikeman")), 10}});
+	startWithMap(std::move(builder));
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroAt({5, 5, 0});
+	auto * enemy = findHeroAt({26, 26, 0});
+	ASSERT_NE(hero, nullptr);
+	ASSERT_NE(enemy, nullptr);
+	hero->setMovementPoints(2000);
+
+	preparePlanning(*gateway);
+	gateway->nullkiller->dangerHitMap->updateHitMap();
+	gateway->nullkiller->objectClusterizer->clusterize();
+	ASSERT_TRUE(gateway->nullkiller->cc->isVisible(int3(26, 26, 0)));
+
+	const auto searchPriority = [&]()
+	{
+		NK2AI::Goals::Composition step;
+		step.addNext(NK2AI::Goals::ExplorationPoint({9, 9, 0}, 20)).addNext(NK2AI::Goals::ExploreNeighbourTile(hero, 5));
+		return gateway->nullkiller->priorityEvaluator->evaluate(NK2AI::Goals::sptr(step), NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER);
+	};
+
+	const float pastAWeakOne = searchPriority();
+	enemy->setStackCount(SlotID(0), 100000);
+	const float besideAStrongOne = searchPriority();
+
+	EXPECT_GT(besideAStrongOne, 0.0f);
+	EXPECT_GT(pastAWeakOne, besideAStrongOne * 100);
+}
+
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, heroWithoutSpellsDoesNotValueMana)
 {
 	startWithMap(makeSpellCasterMap({}));

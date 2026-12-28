@@ -52,8 +52,10 @@ constexpr float combatManaArmyShare = 0.1f;
 /// Spells matter in fights against armies of a comparable size: beyond the strongest enemy in sight, and at
 /// least this much for neutral guards, a bigger army does not make a mana refill worth more
 constexpr uint64_t combatManaArmyFloor = 100000;
-/// A main hero with more army than this and no enemy in sight is worth more exploring than collecting
+/// A main hero with more army than this, and several times more than any enemy in sight, is worth more
+/// exploring than collecting
 constexpr uint64_t searchForEnemiesArmy = 200000;
+constexpr uint64_t dominatingArmyRatio = 4;
 // the share of his army a main hero with nothing else to do may lose to explore past a neutral guard
 constexpr float breakthroughArmyLossRatio = 0.25f;
 // a delivery that adds this share of the receiver's strength goes ahead of the receiver's own tasks
@@ -1852,9 +1854,11 @@ float PriorityEvaluator::evaluate(
 					if(evaluationContext.heroRole == MAIN && requiresBattle)
 						score *= 2;
 
-					// with no enemy in sight nothing else brings the game to an end
+					// the search goes on while every enemy army in sight is under a quarter of this hero's; the tiers
+					// which attack a hero reachable this turn or a town reachable this week come before this one
 					if(evaluationContext.heroArmyStrength > searchForEnemiesArmy
-						&& !evaluationContext.evaluator.getStrongestKnownEnemyArmy())
+						&& evaluationContext.heroArmyStrength / dominatingArmyRatio
+							> evaluationContext.evaluator.getStrongestKnownEnemyArmy().value_or(0))
 						score *= 1000;
 				}
 
