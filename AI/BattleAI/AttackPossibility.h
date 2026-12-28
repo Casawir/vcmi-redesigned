@@ -28,7 +28,7 @@ public:
 	/// Data of units opposing each side, computed once per cache so that all units use the same data
 	BattleSideArray<CombatValueContext> facing;
 	/// The AI fights for a human player (quick combat, auto-fight), so attacks are evaluated without
-	/// the abilities which only computer players and neutrals take into account
+	/// what only computer players and neutrals take into account
 	bool fightsForHuman = false;
 
 	DamageCache() : parent(nullptr) {}

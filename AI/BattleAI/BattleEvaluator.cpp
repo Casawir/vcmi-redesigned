@@ -601,7 +601,7 @@ BattleAction BattleEvaluator::moveOrAttack(
 
 BattleAction BattleEvaluator::strikeInsteadOfBeingStruck(const CStack * stack, const BattleAction & move)
 {
-	if(move.actionType != BattleActionID::MOVE)
+	if(fightsForHuman() || move.actionType != BattleActionID::MOVE)
 		return move;
 
 	const auto battle = cb->getBattle(battleID);
@@ -944,9 +944,12 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 	LOGFL("I can cast %d spells.", possibleSpells.size());
 
-	vstd::erase_if(possibleSpells, [](const CSpell *s)
+	// quick combat and auto-fight of a human player give no orders, the hero strike included, and counter no spell
+	const bool forHuman = fightsForHuman();
+
+	vstd::erase_if(possibleSpells, [forHuman](const CSpell *s)
 	{
-		return spellType(s) != SpellTypes::BATTLE;
+		return spellType(s) != SpellTypes::BATTLE || (forHuman && s->isHeroOrder());
 	});
 
 	LOGFL("I know how %d of them works.", possibleSpells.size());
@@ -1125,7 +1128,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	}
 
 	// an order uses up mana, zeal or its one use, so it too waits for the check above
-	if(tryCounterspell(hero))
+	if(!forHuman && tryCounterspell(hero))
 		return true;
 	if(possibleCasts.empty())
 		return false;
@@ -1277,9 +1280,11 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 						else
 						{
 							// discourage AI making collateral damage with spells. The weaker side values its own losses
-							// less to trade more, but a cast must still not count them for less than the enemy's
-							damageToFriendliesScore -= dpsReduce * std::max(
-								4 * scoreEvaluator.getNegativeEffectMultiplier(), scoreEvaluator.getPositiveEffectMultiplier());
+							// less to trade more, but for a computer player not for less than the enemy's
+							float lossWeight = 4 * scoreEvaluator.getNegativeEffectMultiplier();
+							if(!forHuman)
+								vstd::amax(lossWeight, scoreEvaluator.getPositiveEffectMultiplier());
+							damageToFriendliesScore -= dpsReduce * lossWeight;
 						}
 
 #if BATTLE_TRACE_LEVEL >= 1
@@ -1347,7 +1352,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 					reborn->heal(health, EHealLevel::RESURRECT, EHealPower::PERMANENT);
 				}
 
-				if(state->battleIsFinished() == CBattleInfoEssentials::otherSide(side))
+				if(!forHuman && state->battleIsFinished() == CBattleInfoEssentials::otherSide(side))
 					ps.value = std::numeric_limits<float>::lowest();
 
 #if BATTLE_TRACE_LEVEL >= 1
@@ -1410,7 +1415,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 	// Throwing the cheapest spell into it costs the order of this round and frees the spells for later ones,
 	// so that is done when there is no order worth casting or the best spell is worth over twice as much
 	const auto battle = cb->getBattle(battleID);
-	if(battle->battleGetMageState(battle->otherSide(side)).counterspellReady)
+	if(!forHuman && battle->battleGetMageState(battle->otherSide(side)).counterspellReady)
 	{
 		const PossibleSpellcast * bait = nullptr;
 		const PossibleSpellcast * order = nullptr;
