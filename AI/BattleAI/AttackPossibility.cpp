@@ -68,12 +68,20 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 		if(!castByThisAttack.contains(spellID) || !spell->isDamage())
 			continue;
 
+		// Cursed Ground: canBeCastAt tests this too, but it is not called for a unit of the other side
+		if(spell->isMagical() && attacker->hasBonusOfType(BonusType::BLOCK_CREATURE_MAGIC))
+			continue;
+
 		spells::AbilityCaster caster(attacker, level);
 		spells::BattleCast cast(&state, &caster, spells::Mode::PASSIVE, spell);
 		const auto mechanics = spell->battleMechanics(&cast);
 		const spells::Target target = {spells::Destination(attackInfo.defender)};
 
-		if(!mechanics->canBeCastAt(target))
+		// The callback of a player throws when asked whether a unit of the other side may cast. The units the
+		// spell passes over are still left out of getAffectedStacks.
+		const auto mySide = state.battleGetMySide();
+		const bool mayAsk = mySide == BattleSide::ALL_KNOWING || mySide == state.playerToSide(caster.getCasterOwner());
+		if(mayAsk && !mechanics->canBeCastAt(target))
 			continue;
 
 		const int chance = std::min(100, attacker->valOfBonuses(Selector::typeSubtype(BonusType::SPELL_BEFORE_ATTACK, BonusSubtypeID(spellID))));

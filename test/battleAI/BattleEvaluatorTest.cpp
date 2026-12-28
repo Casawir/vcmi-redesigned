@@ -257,6 +257,29 @@ TEST_F(BattleEvaluatorSpellBeforeStrikeTest, OnlyTheCreaturesTheOwnSpellLeavesSt
 	EXPECT_EQ(skeletons->getAvailableHealth() - attack.affectedUnits.at(0)->getAvailableHealth(), (ofTheLeft.min + ofTheLeft.max) / 2);
 }
 
+TEST_F(BattleEvaluatorSpellBeforeStrikeTest, AnEnemyWhichCastsBeforeItsStrikeIsEvaluated)
+{
+	// in the callback of the defending player battleCanCastSpell throws for a unit of the attacker
+	auto * skeletons = addStack(BattleSide::ATTACKER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
+	const auto * pikemen = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	castsBeforeStrike(skeletons, BonusSubtypeID(SpellID(SpellID::DEATH_RIPPLE)));
+
+	AttackPossibility attack(BattleHex(), BattleHex(), BattleAttackInfo(skeletons, pikemen, 0, false));
+	ASSERT_NO_THROW(attack = evaluateMelee(skeletons, pikemen, skeletons->getPosition()));
+
+	const auto found = std::ranges::find_if(attack.affectedUnits, [pikemen](const auto & unit) { return unit->unitId() == pikemen->unitId(); });
+	ASSERT_NE(found, attack.affectedUnits.end());
+	const auto strike = hypotheticalBattle->battleEstimateDamage(BattleAttackInfo(skeletons, pikemen, 0, false)).damage;
+	// the spell takes its share besides the strike
+	EXPECT_GT(pikemen->getAvailableHealth() - (*found)->getAvailableHealth(), (strike.min + strike.max) / 2);
+
+	// as on Cursed Ground
+	skeletons->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BLOCK_CREATURE_MAGIC,
+		BonusSource::TERRAIN_OVERLAY, 0, BonusSourceID()));
+	ASSERT_NO_THROW(attack = evaluateMelee(skeletons, pikemen, skeletons->getPosition()));
+	EXPECT_EQ(pikemen->getAvailableHealth() - attack.affectedUnits.at(0)->getAvailableHealth(), (strike.min + strike.max) / 2);
+}
+
 class BattleEvaluatorResourceSpellTest : public BattleEvaluatorTest
 {
 public:
