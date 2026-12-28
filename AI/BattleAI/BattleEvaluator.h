@@ -23,6 +23,7 @@ struct CachedAttack
 	float score = EvaluationResult::INEFFECTIVE_SCORE;
 	uint8_t turn = 255;
 	bool waited = false;
+	bool refused = false; ///< the unit stays in place instead of making the attack or march found for it
 };
 
 class DLL_EXPORT BattleEvaluator
@@ -75,7 +76,7 @@ public:
 	/// Whether a melee unit holds back its turn in the first round, so that neutrals walk up before it moves
 	bool waitsInFirstRound(const CStack * stack) const;
 	/// Whether an attack leaves the hex of a waiting melee unit for one that several walking enemies can reach
-	bool walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack) const;
+	bool walksIntoSeveralEnemies(const CStack * stack, const AttackPossibility & attack, const CBattleInfoCallback & state) const;
 	/// Whether town walls or gate already have a passage for attacking units
 	static bool wallsBreached(const CBattleInfoCallback & battle);
 	/// Value of the first damage to unbreached walls, as share of enemy army that our walking units could reach
