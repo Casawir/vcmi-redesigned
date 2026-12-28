@@ -317,7 +317,8 @@ void BattleActionsController::onHexHovered(const BattleHex & hoveredHex)
 	cachedSelection.reset();
 	ActionPreview preview = getSelection(hoveredHex).preview;
 
-	if (owner.siegeController && owner.siegeController->isTowerHex(hoveredHex))
+	// a tower is also a wall part, and the catapult aiming at it keeps its own cursor
+	if (preview.cursor != "combatShootCatapult" && owner.siegeController && owner.siegeController->isTowerHex(hoveredHex))
 	{
 		preview.cursor = "combatQuery"; // question cursor over a siege tower
 		preview.statusText = MetaString::createFromTextID("core.genrltxt.156"); // "View arrow tower info."
