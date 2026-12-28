@@ -363,7 +363,8 @@
 		},
 		"flags" : {
 			"damage": true,
-			"negative": true
+			"negative": true,
+			"noEcho": true
 		},
 		"targetCondition" : {
 		}

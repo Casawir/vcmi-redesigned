@@ -51,6 +51,7 @@ const std::vector<GameSettings::SettingOption> GameSettings::settingProperties =
 		{EGameSettings::COMBAT_HERO_ORDERS,                               "combat",    "heroOrders"                           },
 		{EGameSettings::COMBAT_HERO_ORDERS_MAX_ZEAL,                      "combat",    "heroOrderMaxZeal"                     },
 		{EGameSettings::COMBAT_HERO_ORDERS_STARTING_ZEAL,                 "combat",    "heroOrderStartingZeal"                },
+		{EGameSettings::COMBAT_HERO_SPELL_FIRST_ROUND_DAMAGE,             "combat",    "heroSpellFirstRoundDamage"            },
 		{EGameSettings::COMBAT_ATTACK_POINT_DAMAGE_FACTOR,                "combat",    "attackPointDamageFactor"              },
 		{EGameSettings::COMBAT_ATTACK_POINT_DAMAGE_FACTOR_CAP,            "combat",    "attackPointDamageFactorCap"           },
 		{EGameSettings::COMBAT_DEFENSE_POINT_DAMAGE_FACTOR,               "combat",    "defensePointDamageFactor"             },

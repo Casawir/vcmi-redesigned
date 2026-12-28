@@ -116,6 +116,7 @@
 				"heroOrders" :                    { "type" : "boolean" },
 				"heroOrderStartingZeal" :         { "type" : "number" },
 				"heroOrderMaxZeal" :              { "type" : "number" },
+				"heroSpellFirstRoundDamage" :     { "type" : "number" },
 				"goodMoraleChance" :              { "type" : "array" },
 				"badMoraleChance" :               { "type" : "array" },
 				"moraleDiceSize" :                { "type" : "number" },

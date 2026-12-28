@@ -954,6 +954,14 @@ bool CBattleInfoCallback::battleCanShoot(const battle::Unit * attacker, const Ba
 	return false;
 }
 
+static int getSweepReductionPercent(const BattleAttackInfo & info);
+
+/// A retaliation and an opportunity attack are counter attacks
+static bool sweepsIn(const Bonus & bonus, bool counter)
+{
+	return !counter || !Bonus::untilAfterOwnAttackSequence(&bonus);
+}
+
 DamageEstimation CBattleInfoCallback::calculateDmgRange(const BattleAttackInfo & info) const
 {
 
@@ -973,6 +981,7 @@ DamageEstimation CBattleInfoCallback::calculateDmgRange(const BattleAttackInfo &
 	payload.defenderHex = info.defenderPos.isValid() ? info.defenderPos : info.defender->getPosition();
 	payload.chargeDistance = info.chargeDistance;
 	payload.positionBonusPercent = battleGetPositionBonus(info).totalPercent();
+	payload.sweepReductionPercent = getSweepReductionPercent(info);
 	payload.shooting = info.shooting;
 	payload.luckyStrike = info.luckyStrike;
 	payload.unluckyStrike = info.unluckyStrike;
@@ -1597,7 +1606,8 @@ ReachabilityInfo CBattleInfoCallback::getFlyingReachability(const ReachabilityIn
 AttackableTiles CBattleInfoCallback::getPotentiallyAttackableHexes(
 	const battle::Unit * attacker,
 	BattleHex destinationTile,
-	BattleHex attackerPos) const
+	BattleHex attackerPos,
+	bool counter) const
 {
 	const auto * defender = battleGetUnitByPos(destinationTile, true);
 
@@ -1609,27 +1619,17 @@ AttackableTiles CBattleInfoCallback::getPotentiallyAttackableHexes(
 		defender,
 		destinationTile,
 		attackerPos,
-		defender->getPosition());
+		defender->getPosition(),
+		counter);
 }
 
-AttackableTiles CBattleInfoCallback::getPotentiallyAttackableHexes(
-	const battle::Unit* attacker,
-	const battle::Unit * defender,
-	BattleHex destinationTile,
-	BattleHex attackerPos,
-	BattleHex defenderPos) const
+/// Adds the hexes that breath and other attacks in the direction of the defender reach
+static void addDirectionalAttackHexes(AttackableTiles & at, const battle::Unit * attacker, const battle::Unit * defender, BattleHex attackerPos, BattleHex defenderPos)
 {
-	//does not return hex attacked directly
-	AttackableTiles at;
-	THROW_IF_NOT_BATTLE();
-
 	BattleHex attackOriginHex = (attackerPos.toInt() != BattleHex::INVALID) ? attackerPos : attacker->getPosition(); //real or hypothetical (cursor) position
 	
 	defenderPos = (defenderPos.toInt() != BattleHex::INVALID) ? defenderPos : defender->getPosition(); //real or hypothetical (cursor) position
 	
-	if(attacker->hasBonusOfType(BonusType::ATTACKS_ALL_ADJACENT))
-		at.hostileCreaturePositions.insert(attacker->getSurroundingHexes(attackerPos));
-
 	// If attacker is double-wide and its head is not adjacent to enemy we need to turn around
 	if(attacker->doubleWide() && !vstd::contains(defender->getSurroundingHexes(defenderPos), attackOriginHex))
 		attackOriginHex = attacker->occupiedHex(attackOriginHex);
@@ -1699,7 +1699,50 @@ AttackableTiles CBattleInfoCallback::getPotentiallyAttackableHexes(
 
 	if (attacker->hasBonusOfType(BonusType::PRISM_HEX_ATTACK_BREATH))
 		at.friendlyCreaturePositions.insert(processTargets({ 11, 12, 16 }));
+}
 
+/// Percent of damage that the defender loses because the attack at another unit reaches it only through ATTACKS_ALL_ADJACENT
+static int getSweepReductionPercent(const BattleAttackInfo & info)
+{
+	if(!info.mainTarget || info.mainTarget == info.defender || info.shooting)
+		return 0;
+
+	// the smallest reduction wins: a Hydra with a weaker sweep from a spell keeps its full damage
+	std::optional<int> reduction;
+	const auto sweeps = info.attacker->getBonusesOfType(BonusType::ATTACKS_ALL_ADJACENT);
+	for(const auto & bonus : *sweeps)
+		if(sweepsIn(*bonus, info.retaliation))
+			reduction = std::min(reduction.value_or(bonus->val), bonus->val);
+
+	if(reduction.value_or(0) <= 0)
+		return 0;
+
+	AttackableTiles directional;
+	addDirectionalAttackHexes(directional, info.attacker, info.mainTarget, info.attackerPos, BattleHex::INVALID);
+	const bool alsoHitDirectly = std::ranges::any_of(info.defender->getHexes(), [&directional](const BattleHex & hex)
+	{
+		return directional.hostileCreaturePositions.contains(hex) || directional.friendlyCreaturePositions.contains(hex);
+	});
+	return alsoHitDirectly ? 0 : std::min(*reduction, 100);
+}
+
+AttackableTiles CBattleInfoCallback::getPotentiallyAttackableHexes(
+	const battle::Unit* attacker,
+	const battle::Unit * defender,
+	BattleHex destinationTile,
+	BattleHex attackerPos,
+	BattleHex defenderPos,
+	bool counter) const
+{
+	//does not return hex attacked directly
+	AttackableTiles at;
+	THROW_IF_NOT_BATTLE();
+
+	const auto sweeps = attacker->getBonusesOfType(BonusType::ATTACKS_ALL_ADJACENT);
+	if(std::ranges::any_of(*sweeps, [counter](const auto & bonus) { return sweepsIn(*bonus, counter); }))
+		at.hostileCreaturePositions.insert(attacker->getSurroundingHexes(attackerPos));
+
+	addDirectionalAttackHexes(at, attacker, defender, attackerPos, defenderPos);
 	return at;
 }
 
@@ -1761,7 +1804,7 @@ battle::Units CBattleInfoCallback::getAttackedBattleUnits(
 	return units;
 }
 
-std::pair<battle::Units, bool> CBattleInfoCallback::getAttackedCreatures(const CStack* attacker, const BattleHex & destinationTile, bool rangedAttack, BattleHex attackerPos) const
+std::pair<battle::Units, bool> CBattleInfoCallback::getAttackedCreatures(const CStack* attacker, const BattleHex & destinationTile, bool rangedAttack, BattleHex attackerPos, bool counter) const
 {
 	std::pair<battle::Units, bool> attackedCres;
 	THROW_IF_NOT_BATTLE();
@@ -1774,7 +1817,7 @@ std::pair<battle::Units, bool> CBattleInfoCallback::getAttackedCreatures(const C
 	{
 		try
 		{
-			at = getPotentiallyAttackableHexes(attacker, destinationTile, attackerPos);
+			at = getPotentiallyAttackableHexes(attacker, destinationTile, attackerPos, counter);
 		}
 		catch(const std::runtime_error &)
 		{
@@ -2146,8 +2189,11 @@ int32_t CBattleInfoCallback::battleGetSpellCost(const spells::Spell * sp, const 
 	if(caster->getSpellResourceCost(sp).nonZero())
 		return 0;
 
-	int32_t ret = caster->getSpellCost(sp);
+	return addSpellCostChanges(caster->getSpellCost(sp), caster);
+}
 
+int32_t CBattleInfoCallback::addSpellCostChanges(int32_t cost, const CGHeroInstance * caster) const
+{
 	//checking for friendly stacks reducing cost of the spell and
 	//enemy stacks increasing it
 	int32_t manaReduction = 0;
@@ -2162,11 +2208,31 @@ int32_t CBattleInfoCallback::battleGetSpellCost(const spells::Spell * sp, const 
 			vstd::amax(manaIncrease, unit->valOfBonuses(BonusType::CHANGES_SPELL_COST_FOR_ENEMY));
 	}
 
-	return std::max(0, ret - manaReduction + manaIncrease);
+	return std::max(0, cost - manaReduction + manaIncrease);
+}
+
+int32_t CBattleInfoCallback::battleGetImbuedSpellLevel(const spells::Spell * spell, const CGHeroInstance * hero) const
+{
+	// at expert level a mass spell would take the whole enemy army
+	return std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED);
+}
+
+int32_t CBattleInfoCallback::battleGetImbuedSpellCost(const spells::Spell * spell, const CGHeroInstance * hero) const
+{
+	THROW_IF_NOT_BATTLE();
+	return addSpellCostChanges(spell->getCost(battleGetImbuedSpellLevel(spell, hero)), hero);
 }
 
 std::vector<SpellID> CBattleInfoCallback::battleGetImbuableSpells(const CGHeroInstance * hero) const
 {
+	const auto canBeLoaded = [this, hero](const CSpell * spell)
+	{
+		spells::BattleCast event(this, hero, spells::Mode::HERO, spell);
+		event.imbuedSpell = spell->getId();
+		spells::detail::ProblemImpl problem;
+		return spell->battleMechanics(&event)->canBeCast(problem);
+	};
+
 	std::vector<SpellID> result;
 	for(const auto & spell : LIBRARY->spellh->getObjects())
 	{
@@ -2174,7 +2240,7 @@ std::vector<SpellID> CBattleInfoCallback::battleGetImbuableSpells(const CGHeroIn
 			// arrows are loaded with mana, a spell paid in resources would be free
 			&& !hero->getSpellResourceCost(spell).nonZero()
 			&& hero->hasBonusOfType(BonusType::IMBUED_ARROWS, BonusSubtypeID(spell->getId()))
-			&& spell->canBeCast(this, spells::Mode::HERO, hero))
+			&& canBeLoaded(spell))
 			result.push_back(spell->getId());
 	}
 	return result;

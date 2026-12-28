@@ -17,3 +17,4 @@ Bonus may have any of these durations. They acts in disjunction.
 - UNTIL_OWN_ATTACK: removed after attack (not counterattack) is performed
 - UNTIL_TAKING_INDIRECT_DAMAGE: removed after unit takes indirect damage (anything except direct meele and range attacks of creatures, towers or war machines)
 - UNTIL_AFTER_ATTACK_SEQUENCE: removed on both the attacker and defendant after a full attacks and counterattack exchange is performed (including creature attacks, towers and war machines)
+- UNTIL_AFTER_OWN_ATTACK_SEQUENCE: removed after an attack or shot that the unit makes in its own turn, together with the retaliations to it. Retaliations and opportunity attacks of the unit and attacks on it do not remove the bonus. ATTACKS_ALL_ADJACENT with this duration does not work in retaliations and opportunity attacks

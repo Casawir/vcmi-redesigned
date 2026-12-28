@@ -42,6 +42,7 @@ struct DLL_LINKAGE BattleAttackInfo
 {
 	const battle::Unit * attacker;
 	const battle::Unit * defender;
+	const battle::Unit * mainTarget = nullptr; ///< unit the attack is aimed at; nullptr counts as the defender
 
 	BattleHex attackerPos;
 	BattleHex defenderPos;

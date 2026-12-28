@@ -219,6 +219,7 @@ public:
 	};
 
 	const std::optional<HeroOrder> & getHeroOrder() const;
+	bool isEchoForbidden() const; ///< SPELL_ECHO_CHANCE does not repeat this spell
 
 	const ImagePath & getIconImmune() const; ///< Returns resource name of icon for SPELL_IMMUNITY bonus
 	const std::string & getIconBook() const;
@@ -271,6 +272,7 @@ private:
 	bool special;
 	bool nonMagical; //For creature abilities like bind
 	bool persistent;
+	bool noEcho = false;
 	std::optional<HeroOrder> heroOrder;
 
 	std::string attributes; //reference only attributes //todo: remove or include in configuration format, currently unused

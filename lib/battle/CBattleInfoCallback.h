@@ -175,6 +175,10 @@ public:
 	si8 battleMinSpellLevel(BattleSide side) const; //calculates maximum spell level possible to be cast on battlefield - takes into account artifacts of both heroes; if no effects are set, 0 is returned
 	si8 battleMaxSpellLevel(BattleSide side) const; //calculates minimum spell level possible to be cast on battlefield - takes into account artifacts of both heroes; if no effects are set, 0 is returned
 	int32_t battleGetSpellCost(const spells::Spell * sp, const CGHeroInstance * caster) const; //returns cost of given spell
+	/// Level at which the arrows of the hero's shooters cast the spell
+	int32_t battleGetImbuedSpellLevel(const spells::Spell * spell, const CGHeroInstance * hero) const;
+	/// Mana that the hero pays to put the spell on the arrows, at the level of battleGetImbuedSpellLevel
+	int32_t battleGetImbuedSpellCost(const spells::Spell * spell, const CGHeroInstance * hero) const;
 	/// Spells that the hero can put on the arrows of the shooters now
 	std::vector<SpellID> battleGetImbuableSpells(const CGHeroInstance * hero) const;
 	ESpellCastProblem battleCanCastSpell(const spells::Caster * caster, spells::Mode mode) const; //returns true if there are no general issues preventing from casting a spell
@@ -191,12 +195,14 @@ public:
 		const  battle::Unit* defender,
 		BattleHex destinationTile,
 		BattleHex attackerPos,
-		BattleHex defenderPos) const; //TODO: apply rotation to two-hex attacker
+		BattleHex defenderPos,
+		bool counter = false) const; //TODO: apply rotation to two-hex attacker
 
 	AttackableTiles getPotentiallyAttackableHexes(
 		const  battle::Unit * attacker,
 		BattleHex destinationTile,
-		BattleHex attackerPos) const;
+		BattleHex attackerPos,
+		bool counter = false) const;
 
 	AttackableTiles getPotentiallyShootableHexes(const  battle::Unit* attacker, const BattleHex & destinationTile, const BattleHex & attackerPos) const;
 
@@ -211,7 +217,8 @@ public:
 	/// Units a multi-hex attack strikes besides its primary target, in battlefield hex order, and
 	/// whether a custom hit animation is to be played. Ordered rather than a set, because who is hit
 	/// first decides in which order their abilities react and how the rolls of the attack are drawn.
-	std::pair<battle::Units, bool> getAttackedCreatures(const CStack* attacker, const BattleHex & destinationTile, bool rangedAttack, BattleHex attackerPos = BattleHex::INVALID) const;
+	/// `counter` is set for a retaliation or an opportunity attack.
+	std::pair<battle::Units, bool> getAttackedCreatures(const CStack* attacker, const BattleHex & destinationTile, bool rangedAttack, BattleHex attackerPos = BattleHex::INVALID, bool counter = false) const;
 	bool isToReverse(const battle::Unit * attacker, const battle::Unit * defender, BattleHex attackerHex = BattleHex::INVALID, BattleHex defenderHex = BattleHex::INVALID) const; //determines if attacker standing at attackerHex should reverse in order to attack defender
 
 	ReachabilityInfo getReachability(const battle::Unit * unit) const;
@@ -230,4 +237,6 @@ protected:
 	BattleHexArray getStoppers(BattleSide whichSidePerspective) const; //get hexes with stopping obstacles (quicksands)
 	/// True if the unit stays in the army of its side once the battle is over
 	static bool isPermanentUnit(const battle::Unit & unit);
+	/// Mana cost after the changes made by the units of both sides
+	int32_t addSpellCostChanges(int32_t cost, const CGHeroInstance * caster) const;
 };

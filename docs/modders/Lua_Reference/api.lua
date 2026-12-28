@@ -450,8 +450,9 @@ function Battle:hasShootingPenalty(shooter, hex) end
 ---@param attackerHex BattleHex? # Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves.
 ---@param ranged boolean # True for a shot, false for a melee strike.
 ---@param withRetaliation boolean # True to also estimate the retaliation.
+---@param mainTarget Unit? # Unit the attack is aimed at, if the defender is another unit that it also hits.
 ---@return AttackEstimation # Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation.
-function Battle:estimateAttack(attacker, defender, attackerHex, ranged, withRetaliation) end
+function Battle:estimateAttack(attacker, defender, attackerHex, ranged, withRetaliation, mainTarget) end
 
 ---Estimates the damage of an area shot aimed at a hex.
 ---@param shooter Unit # Unit whose shot is an area attack.
@@ -1188,6 +1189,8 @@ local BonusDuration = {
     untilTakingIndirectDamage = 2048,
     ---Expires after the current attack-and-counter sequence resolves.
     untilAfterAttackSequence = 4096,
+    ---Expires after an attack-and-counter sequence that the bearer started resolves.
+    untilAfterOwnAttackSequence = 8192,
 }
 
 ---Origin classes used by Bonus / BonusDescriptor `sourceType`.

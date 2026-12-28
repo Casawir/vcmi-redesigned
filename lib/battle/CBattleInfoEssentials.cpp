@@ -17,6 +17,7 @@
 #include "IGameSettings.h"
 
 #include "../callback/CallbackDefines.h"
+#include "../callback/IGameInfoCallback.h"
 #include "../constants/EntityIdentifiers.h"
 #include "../entities/building/TownFortifications.h"
 #include "../gameState/InfoAboutArmy.h"
@@ -310,6 +311,19 @@ MageState CBattleInfoEssentials::battleGetMageState(BattleSide side) const
 {
 	THROW_IF_NOT_BATTLE();
 	return getBattle()->getMageState(side);
+}
+
+int32_t CBattleInfoEssentials::battleGetHeroSpellDamagePercent(BattleSide side) const
+{
+	THROW_IF_NOT_BATTLE();
+	const auto * hero = getBattle()->getSideHero(side);
+	int32_t percent = 100;
+	// round 0 holds the spells of OPENING_BATTLE_SPELL
+	if(hero && getBattle()->getRound() <= 1)
+		percent = hero->cb->getSettings().getInteger(EGameSettings::COMBAT_HERO_SPELL_FIRST_ROUND_DAMAGE);
+	if(battleGetMageState(side).damageCastThisRound)
+		percent /= 2;
+	return percent;
 }
 
 const IBonusBearer * CBattleInfoEssentials::getBonusBearer() const

@@ -288,6 +288,7 @@ std::shared_ptr<CSpell> CSpellHandler::loadFromJson(LibraryLoadContext & context
 	spell->damage = flags["damage"].Bool(); //do this before "offensive"
 	spell->nonMagical = flags["nonMagical"].Bool();
 	spell->persistent = flags["persistent"].Bool();
+	spell->noEcho = flags["noEcho"].Bool();
 
 
 	if(flags["offensive"].Bool())

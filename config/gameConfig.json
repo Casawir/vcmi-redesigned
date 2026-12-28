@@ -666,6 +666,9 @@
 			// Zeal a hero has when a battle starts, and the most they can hold. Each attack of their units adds 1.
 			"heroOrderStartingZeal" : 3,
 			"heroOrderMaxZeal" : 12,
+			// Percent of their damage that the spells of a hero deal in the first round of a battle, including the spells of OPENING_BATTLE_SPELL.
+			// The Hero's Strike and the spells of creatures are not affected.
+			"heroSpellFirstRoundDamage" : 100,
 			// Amount of first rounds since battle start which disallow fleeing/surrendering as attacker after casting spell, or in the first round after a damaging OPENING_BATTLE_SPELL - part of established H3 PvP standard rules, HotA default is 1
 			"noSpellHitAndRunRounds" : 0,
 			// Cost of surrendering is recruit cost of hero army divided by this value, before any discounts are applied

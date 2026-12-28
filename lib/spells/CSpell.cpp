@@ -239,6 +239,11 @@ bool CSpell::isSpecial() const
 	return special;
 }
 
+bool CSpell::isEchoForbidden() const
+{
+	return noEcho;
+}
+
 bool CSpell::isHeroOrder() const
 {
 	return heroOrder.has_value();

@@ -11,6 +11,7 @@
 
 #include "BattleSpellMechanics.h"
 
+#include "BonusCaster.h"
 #include "Problem.h"
 #include "CSpell.h"
 
@@ -158,9 +159,10 @@ BattleSpellMechanics::BattleSpellMechanics(const IBattleCast * event,
 		const MageState mage = battle()->battleGetMageState(casterSide);
 		if(mage.focused)
 			focusDamage = hero->valOfBonuses(BonusType::SPELL_FOCUS_DAMAGE);
-		if(mage.damageCastThisRound)
-			roundPercent = 50;
+		roundPercent = battle()->battleGetHeroSpellDamagePercent(casterSide);
 	}
+	else if(dynamic_cast<const BonusCaster *>(caster) && owner->isDamage() && owner->isMagical())
+		roundPercent = battle()->battleGetHeroSpellDamagePercent(casterSide);
 }
 
 void BattleSpellMechanics::forEachEffect(const std::function<bool (const spells::effects::Effect &)> & fn) const
@@ -341,7 +343,9 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 			}
 			else if(!castingHero->canPaySpellResources(owner))
 				genProblem = ESpellCastProblem::NOT_ENOUGH_RESOURCES;
-			else if(castingHero->mana < battle()->battleGetSpellCost(owner, castingHero)) //not enough mana
+			else if(castingHero->mana < (imbuedSpell.hasValue()
+				? battle()->battleGetImbuedSpellCost(owner, castingHero)
+				: battle()->battleGetSpellCost(owner, castingHero))) //not enough mana
 				genProblem = ESpellCastProblem::NOT_ENOUGH_MANA;
 		}
 		break;
@@ -531,7 +535,7 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 		if(owner->getHeroOrder()->imbueArrows)
 		{
 			sc.imbuedSpell = imbuedSpell;
-			spellCost = battle()->battleGetSpellCost(imbuedSpell.toSpell(), caster->getHeroCaster());
+			spellCost = battle()->battleGetImbuedSpellCost(imbuedSpell.toSpell(), caster->getHeroCaster());
 		}
 		sc.activeCast = true;
 	}
@@ -675,7 +679,7 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 		}
 
 		const int echo = damageHero->valOfBonuses(BonusType::SPELL_ECHO_CHANCE);
-		if(hurtSurvivor && echo > 0 && server->getRNG()->nextInt(0, 99) < echo)
+		if(hurtSurvivor && echo > 0 && !owner->isEchoForbidden() && server->getRNG()->nextInt(0, 99) < echo)
 			echoSpell(server, sc);
 		if(damageHero->hasBonusOfType(BonusType::SPELL_SCHOOL_SWITCH_DAMAGE))
 			markSpellSchool(server, damaged);

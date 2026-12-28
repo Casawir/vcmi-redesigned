@@ -76,7 +76,7 @@ static void chooseArrowSpell(BattleInterface & owner, SpellID order, const CGHer
 		MetaString item;
 		item.appendTextID("vcmi.battleWindow.heroOrders.imbue.item");
 		item.replaceName(id);
-		item.replaceNumber(battle->battleGetSpellCost(id.toSpell(), hero));
+		item.replaceNumber(battle->battleGetImbuedSpellCost(id.toSpell(), hero));
 		items.push_back(item.toString(&GAME->translator()));
 
 		auto image = ENGINE->renderHandler().loadImage(AnimationPath::builtin("spellint"), id.num + 1, 0, EImageBlitMode::COLORKEY);

@@ -276,6 +276,7 @@ Estimates the damage of one attack, and of the retaliation to it.
 - param `attackerHex`: [`BattleHex?`](BattleHex.md) — Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves.
 - param `ranged`: `boolean` — True for a shot, false for a melee strike.
 - param `withRetaliation`: `boolean` — True to also estimate the retaliation.
+- param `mainTarget`: [`Unit?`](Unit.md) — Unit the attack is aimed at, if the defender is another unit that it also hits.
 
 - returns [`AttackEstimation`](AttackEstimation.md) — Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation.
 

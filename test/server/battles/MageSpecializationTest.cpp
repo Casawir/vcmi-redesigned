@@ -295,7 +295,7 @@ TEST_F(MageSpecializationTest, shotsPutTheChosenSpellOnTheTargetOnly)
 	const CStack * shooter = addStack(BattleSide::ATTACKER, CreatureID(archer), BattleHex(1, 1), 10);
 	const CStack * other = addStack(BattleSide::DEFENDER, CreatureID(pikeman), secondEnemyHex, 1000);
 	const auto manaBefore = attackerSideHero->mana;
-	const auto cost = battle()->battleGetSpellCost(SpellID(SpellID::CURSE).toSpell(), attackerSideHero);
+	const auto cost = battle()->battleGetImbuedSpellCost(SpellID(SpellID::CURSE).toSpell(), attackerSideHero);
 
 	ASSERT_TRUE(loadArrows(SpellID::CURSE));
 	EXPECT_EQ(attackerSideHero->mana, manaBefore - cost);
@@ -307,6 +307,26 @@ TEST_F(MageSpecializationTest, shotsPutTheChosenSpellOnTheTargetOnly)
 
 	EXPECT_TRUE(isCursed(enemy));
 	EXPECT_FALSE(isCursed(other));
+}
+
+TEST_F(MageSpecializationTest, arrowsCostTheManaOfTheLevelTheyCast)
+{
+	startMageBattle();
+	// 5 mana, and 12 at expert level
+	const SpellID spell = spellByName("vcmi-test:dearMassSpell");
+	ASSERT_NE(spell, SpellID::NONE);
+	teachSpell(attackerSideHero, spell);
+	grant(attackerSideHero, BonusType::IMBUED_ARROWS, 100, BonusSubtypeID(spell));
+	attackerSideHero->setSecSkillLevel(SecondarySkill::EARTH_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	ASSERT_EQ(battle()->battleGetSpellCost(spell.toSpell(), attackerSideHero), 12);
+	EXPECT_EQ(battle()->battleGetImbuedSpellCost(spell.toSpell(), attackerSideHero), 5);
+
+	attackerSideHero->mana = 4;
+	EXPECT_FALSE(loadArrows(spell));
+	attackerSideHero->mana = 7;
+	EXPECT_FALSE(castAsHero(attackerSideHero, spell, enemy));
+	EXPECT_TRUE(loadArrows(spell));
+	EXPECT_EQ(attackerSideHero->mana, 2);
 }
 
 TEST_F(MageSpecializationTest, shotsStayOnTheTargetWhereTheFieldRaisesEverySpellToExpert)
@@ -373,4 +393,118 @@ TEST_F(MageSpecializationTest, onlyASpellOfTheSpecializationGoesOnTheArrows)
 	EXPECT_FALSE(loadArrows(SpellID::MAGIC_ARROW));
 	attackerSideHero->mana = 0;
 	EXPECT_FALSE(loadArrows(SpellID::CURSE));
+}
+
+TEST_F(MageSpecializationTest, armageddonDoesNotEcho)
+{
+	startMageBattle();
+	teachSpell(attackerSideHero, SpellID(SpellID::ARMAGEDDON));
+	grant(attackerSideHero, BonusType::SPELL_ECHO_CHANCE, 100);
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::ARMAGEDDON, enemy));
+
+	ASSERT_TRUE(enemy->alive());
+	EXPECT_EQ(server.castsOf(SpellID(SpellID::ARMAGEDDON)).size(), 1);
+}
+
+/// The setting that reduces the damage of hero spells in the first round
+class FirstRoundSpellTest : public MageSpecializationTest
+{
+public:
+	static constexpr int percent = 50;
+
+	void startReducedBattle()
+	{
+		overrideSettingBeforeInit(EGameSettings::COMBAT_HERO_SPELL_FIRST_ROUND_DAMAGE, JsonNode(percent));
+		startMageBattle();
+	}
+
+	/// The spell is cast by a skill of the hero, the way Electromancy does it
+	static void grantOpeningSpell(CGHeroInstance * hero, SpellID spell)
+	{
+		const auto skill = BonusSourceID(SecondarySkill(SecondarySkill::SORCERY));
+		hero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::OPENING_BATTLE_SPELL, BonusSource::SECONDARY_SKILL, 1, skill, BonusSubtypeID(spell)));
+	}
+};
+
+TEST_F(FirstRoundSpellTest, spellsOfBothHeroesAreReducedOnlyInTheFirstRound)
+{
+	startReducedBattle();
+	beginCombat();
+	ASSERT_EQ(battle()->getRound(), 1);
+	const auto damageOfDefender = [this]()
+	{
+		const auto before = ally->getAvailableHealth();
+		EXPECT_TRUE(castAsHero(defenderSideHero, SpellID::MAGIC_ARROW, ally));
+		return before - ally->getAvailableHealth();
+	};
+
+	const auto first = damageOf(SpellID::MAGIC_ARROW, enemy);
+	const auto firstOfDefender = damageOfDefender();
+	endRound();
+	const auto second = damageOf(SpellID::MAGIC_ARROW, enemy);
+	const auto secondOfDefender = damageOfDefender();
+
+	ASSERT_GT(second, 0);
+	EXPECT_EQ(first, second * percent / 100);
+	EXPECT_EQ(firstOfDefender, secondOfDefender * percent / 100);
+}
+
+TEST_F(FirstRoundSpellTest, secondSpellOfTheFirstRoundIsReducedTwice)
+{
+	startReducedBattle();
+	grant(attackerSideHero, BonusType::HERO_SPELL_CASTS_PER_COMBAT_TURN, 1);
+	attackerSideHero->mana = 100;
+	beginCombat();
+
+	EXPECT_EQ(battle()->battleGetHeroSpellDamagePercent(BattleSide::ATTACKER), percent);
+	damageOf(SpellID::MAGIC_ARROW, enemy);
+	const auto second = damageOf(SpellID::MAGIC_ARROW, enemy);
+	endRound();
+
+	EXPECT_EQ(battle()->battleGetHeroSpellDamagePercent(BattleSide::ATTACKER), 100);
+	EXPECT_EQ(second, damageOf(SpellID::MAGIC_ARROW, enemy) * percent / 100 / 2);
+}
+
+TEST_F(FirstRoundSpellTest, openingSpellIsReduced)
+{
+	startReducedBattle();
+	grantOpeningSpell(attackerSideHero, SpellID::LIGHTNING_BOLT);
+	const auto before = enemy->getAvailableHealth();
+	beginCombat();
+	const auto opening = before - enemy->getAvailableHealth();
+	ASSERT_EQ(server.castsOf(SpellID(SpellID::LIGHTNING_BOLT)).size(), 1);
+	endRound();
+	// the bonus casts at expert level
+	setMagicMastery(attackerSideHero, MasteryLevel::EXPERT);
+
+	EXPECT_EQ(opening, damageOf(SpellID::LIGHTNING_BOLT, enemy) * percent / 100);
+}
+
+TEST_F(FirstRoundSpellTest, spellsOfCreaturesAndTheHeroStrikeAreNotReduced)
+{
+	startReducedBattle();
+	const SpellID strike = spellByName("core:heroStrike");
+	const auto addCaster = [](CStack * unit)
+	{
+		grantSpell(unit, BonusType::SPELLCASTER, SpellID::MAGIC_ARROW, 1);
+		return unit;
+	};
+	const CStack * firstCaster = addCaster(addStack(BattleSide::ATTACKER, CreatureID(pikeman), BattleHex(1, 1), 10));
+	const CStack * secondCaster = addCaster(addStack(BattleSide::ATTACKER, CreatureID(pikeman), BattleHex(1, 9), 10));
+	const auto roundDamage = [&](const CStack * caster)
+	{
+		const auto start = enemy->getAvailableHealth();
+		EXPECT_TRUE(castAsUnit(caster, SpellID::MAGIC_ARROW, enemyHex));
+		const auto afterUnit = enemy->getAvailableHealth();
+		EXPECT_TRUE(castAsHero(attackerSideHero, strike, enemy));
+		return std::pair(start - afterUnit, afterUnit - enemy->getAvailableHealth());
+	};
+	beginCombat();
+	const auto first = roundDamage(firstCaster);
+	endRound();
+
+	EXPECT_GT(first.first, 0);
+	EXPECT_GT(first.second, 0);
+	EXPECT_EQ(first, roundDamage(secondCaster));
 }

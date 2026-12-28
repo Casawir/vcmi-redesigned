@@ -12,6 +12,7 @@ end
 
 function Script:convertBonuses(mechanics)
 	local duration = mechanics:getEffectDuration()
+	if self.maxTurns then duration = math.min(duration, self.maxTurns) end
 	local spellKey = mechanics:getSpell():getJsonKey()
 	local converted = {}
 

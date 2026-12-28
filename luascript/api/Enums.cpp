@@ -77,6 +77,7 @@ EnumGroup<BonusDuration::BonusDuration> Enums::exportBonusDuration() const
 		{ "untilOwnAttack",             BonusDuration::UNTIL_OWN_ATTACK,            "Expires when the bearer initiates an attack (not counter-attack)." },
 		{ "untilTakingIndirectDamage",  BonusDuration::UNTIL_TAKING_INDIRECT_DAMAGE,"Expires when the bearer takes spell or environmental damage." },
 		{ "untilAfterAttackSequence",   BonusDuration::UNTIL_AFTER_ATTACK_SEQUENCE, "Expires after the current attack-and-counter sequence resolves." },
+		{ "untilAfterOwnAttackSequence", BonusDuration::UNTIL_AFTER_OWN_ATTACK_SEQUENCE, "Expires after an attack-and-counter sequence that the bearer started resolves." },
 	}};
 }
 

@@ -317,7 +317,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell from your book. For the rest of the battle your shooters put it on the unit they hit, at advanced level at most. Costs the mana of that spell.",
+				"description" : "{Enchanted Arrows}\n\nInstead of casting a spell: choose a weakening spell from your book. For the rest of the battle your shooters put it on the unit they hit, at advanced level at most. Costs the mana of that spell at that level.",
 				"cost" : 0,
 				"power" : 0,
 				"range" : "X",

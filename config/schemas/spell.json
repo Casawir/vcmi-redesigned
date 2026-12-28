@@ -523,6 +523,10 @@
 						"type" : "boolean",
 						"description" : "Spell can not be removed from target"
 				},
+				"noEcho" : {
+						"type" : "boolean",
+						"description" : "The bonus SPELL_ECHO_CHANCE does not repeat this spell"
+				},
 				"damage" : {
 						"type" : "boolean",
 						"description" : "Spell does damage (direct or indirect)"

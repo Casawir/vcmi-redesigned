@@ -741,6 +741,8 @@ Affected unit ranged attack will use animation and range of specified spell (Mag
 
 The affected unit attacks all adjacent units (Hydra). Only the unit that has been directly targeted will attempt to retaliate. If the unit is hypnotised, it will attack its former allies instead.
 
+- val: percent of damage that the units next to the target do not take. A unit that another ability of the attack also hits, such as breath, takes full damage. The lowest value applies if the unit has several such bonuses
+
 ### THREE_HEADED_ATTACK
 
 The affected unit will attack units located on the hexed to the left and right of the targeted tile (Cerberus). Only the unit that has been directly targeted will attempt to retaliate.
@@ -1502,7 +1504,7 @@ Makes the backstab and flanking bonuses of the affected unit's attacks larger.
 
 ### SPELL_ECHO_CHANCE
 
-A spell of the affected hero that deals damage may hit a second time for half of its damage. There is no second hit if the first one left no damaged unit alive, or only placed obstacles.
+A spell of the affected hero that deals damage may hit a second time for half of its damage. There is no second hit if the first one left no damaged unit alive, or only placed obstacles. A spell with the flag `noEcho`, such as Armageddon, is never repeated.
 
 - val: chance, in percent
 
@@ -1527,7 +1529,7 @@ The first spell the affected hero casts in a battle, and the next one after a ro
 
 ### IMBUED_ARROWS
 
-The affected hero can put the spell on the arrows with the Enchanted Arrows order, instead of casting a spell and for the mana of that spell. For the rest of the battle shots of the hero's units may cast it on the unit they hit, at the hero's school level, but no higher than advanced. Needs the game setting `combat.heroOrders`.
+The affected hero can put the spell on the arrows with the Enchanted Arrows order, instead of casting a spell. For the rest of the battle shots of the hero's units may cast it on the unit they hit, at the hero's school level, but no higher than advanced. The hero pays the mana cost of the spell at that level. Needs the game setting `combat.heroOrders`.
 
 - subtype: the spell
 - val: chance, in percent

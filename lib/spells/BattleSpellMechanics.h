@@ -83,8 +83,8 @@ private:
 	effects::Effects::EffectsToApply effectsToApply;
 	int32_t damagePercent = 100; ///< below 100 while a spell echoes
 	int32_t focusDamage = 0; ///< read before the cast, which takes the focus away ahead of its effects
-	int32_t roundPercent = 100; ///< 50 for a second damage spell of a round, read before the cast marks the round
-	SpellID imbuedSpell; ///< spell that the cast order puts on the arrows
+	int32_t roundPercent = 100; ///< see battleGetHeroSpellDamagePercent, read before the cast marks the round
+	SpellID imbuedSpell; ///< spell that the cast order puts on the arrows, or the cast spell itself in a check whether it can be put there
 
 	/// the casting hero, if this is a spell of theirs that deals magical damage; nullptr otherwise
 	const CGHeroInstance * damageSpellHero() const;

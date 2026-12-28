@@ -68,6 +68,7 @@
 		// special - this spell can not be present in mage guild, or leared by hero, and can only be received explicitly, e.g. from bonus SPELL
 		// nonMagical - this spell is not affected by Sorcery or magic resistance. School resistances (if any) apply.
 		// persistent - this spell can not be removed from unit, such as by dispel effect (e.g. Disrupting Ray)
+		// noEcho - the bonus SPELL_ECHO_CHANCE does not repeat this spell (e.g. Armageddon)
 		"flags" : {
 			"positive": true,
 		},
@@ -759,6 +760,10 @@ Value of all bonuses can be affected by following bonuses:
 
 	// if set to true, recasting same spell will accumulate (and prolong) effects of previous spellcast
 	"cumulative" : false,
+
+	// Optional, the most rounds that the duration of the spell may give this effect.
+	// A bonus with its own "turns" ignores it
+	"maxTurns" : 3,
 
 	// Optional, localizable battle log message displayed when this effect is applied.
 	// The text should contain a %s placeholder which will be replaced with the affected creature's name.

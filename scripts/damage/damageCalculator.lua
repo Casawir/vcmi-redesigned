@@ -369,6 +369,11 @@ function Script:getPositionFactor(info)
 	return info.positionBonusPercent / 100
 end
 
+--- A unit that only ATTACKS_ALL_ADJACENT reaches, if the bonus reduces that damage.
+function Script:getSweepFactor(info)
+	return -info.sweepReductionPercent / 100
+end
+
 --- Every factor of this attack, by name. A patch adds its own with `addDamageFactor`.
 function Script:getFactors()
 	return self.damageFactors
@@ -453,7 +458,7 @@ for _, factor in ipairs({
 	"getJoustingFactor", "getDeathBlowFactor", "getDoubleDamageFactor", "getHateCreatureFactor",
 	"getArmorerFactor", "getMagicShieldFactor", "getRangePenaltyFactor", "getObstacleFactor",
 	"getBlindParalysisFactor", "getUnluckyFactor", "getForgetfulnessFactor", "getPetrificationFactor",
-	"getPositionFactor"
+	"getPositionFactor", "getSweepFactor"
 }) do
 	Script:addDamageFactor(factor)
 end

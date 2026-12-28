@@ -50,6 +50,8 @@ static AttackedTarget unitAboutToBeAttacked(const battle::Unit * unit)
 	return target;
 }
 
+static const CSelector endsWithOwnAttackSequence = CSelector(Bonus::untilAfterAttackSequence).Or(Bonus::untilAfterOwnAttackSequence);
+
 BattleActionProcessor::BattleActionProcessor(BattleProcessor * owner, CGameHandler * newGameHandler)
 	: owner(owner)
 	, gameHandler(newGameHandler)
@@ -67,7 +69,7 @@ void BattleActionProcessor::performAttackSequence(const CBattleInfoCallback & ba
 	int32_t defenderInitialQuantity = defender->getCount();
 
 	// Bonuses added during the sequence, such as Blind, must survive this cleanup.
-	BonusList attackerBonusesToRemove = *attacker->getAllBonuses(Bonus::untilAfterAttackSequence);
+	BonusList attackerBonusesToRemove = *attacker->getAllBonuses(endsWithOwnAttackSequence);
 	BonusList defenderBonusesToRemove = *defender->getAllBonuses(Bonus::untilAfterAttackSequence);
 
 	for (int i = 0; i < totalAttacks; ++i)
@@ -175,7 +177,7 @@ void BattleActionProcessor::makeRangedAttack(const CBattleInfoCallback & battle,
 		makeAttack(battle, stack, destinationStack, {.targetHex = destination, .first = true, .ranged = true});
 
 	// Bonuses added during the sequence, such as Blind, must survive this cleanup.
-	BonusList attackerBonusesToRemove = *stack->getAllBonuses(Bonus::untilAfterAttackSequence);
+	BonusList attackerBonusesToRemove = *stack->getAllBonuses(endsWithOwnAttackSequence);
 	BonusList defenderBonusesToRemove;
 	if (destinationStack)
 		defenderBonusesToRemove = *destinationStack->getAllBonuses(Bonus::untilAfterAttackSequence);
@@ -786,7 +788,7 @@ battle::Units BattleActionProcessor::collectSecondaryTargets(const CBattleInfoCa
 	};
 
 	//multiple-hex normal attack
-	const auto & [attackedCreatures, useCustomAnimation] = battle.getAttackedCreatures(attacker, attack.targetHex, attack.ranged);
+	const auto & [attackedCreatures, useCustomAnimation] = battle.getAttackedCreatures(attacker, attack.targetHex, attack.ranged, BattleHex::INVALID, attack.counter);
 
 	for(const auto * unit : attackedCreatures)
 		addOnce(unit);
@@ -886,7 +888,7 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 
 	// only primary target
 	if(defender && defender->alive())
-		applyBattleEffects(battle, bat, attackerState, payload, defender, attack.distance, false);
+		applyBattleEffects(battle, bat, attackerState, payload, defender, attack.distance, defender);
 
 	for(const auto * unit : secondaryTargets)
 	{
@@ -894,7 +896,7 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 		if(!unit->alive())
 			continue;
 
-		applyBattleEffects(battle, bat, attackerState, payload, unit, attack.distance, true);
+		applyBattleEffects(battle, bat, attackerState, payload, unit, attack.distance, defender);
 		removeBonuses(battle, unit, *unit->getAllBonuses(Bonus::UntilTakingIndirectDamage));
 	}
 
@@ -1114,12 +1116,12 @@ void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle,
 		return;
 
 	const CSpell * spell = loaded.toSpell();
-	const int32_t level = std::min<int32_t>(hero->getSpellSchoolLevel(spell), MasteryLevel::ADVANCED);
+	const int32_t level = battle.battleGetImbuedSpellLevel(spell, hero);
 	spells::AbilityCaster caster(attacker, level);
 	spells::Target target;
 	target.emplace_back(defender);
 	spells::BattleCast parameters(&battle, &caster, spells::Mode::PASSIVE, spell);
-	// at expert level a mass spell would take the whole enemy army, and a battlefield may raise the caster to it
+	// a battlefield may raise the caster to expert level
 	parameters.setSpellLevel(level);
 
 	const int chance = hero->valOfBonuses(BonusType::IMBUED_ARROWS, BonusSubtypeID(loaded));
@@ -1128,8 +1130,9 @@ void BattleActionProcessor::castImbuedArrows(const CBattleInfoCallback & battle,
 		parameters.cast(gameHandler->spellcastEnvironment(), target);
 }
 
-void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battle, BattleAttack & bat, std::shared_ptr<battle::CUnitState> attackerState, BattleEventPayload & payload, const battle::Unit * def, int distance, bool secondary) const
+void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battle, BattleAttack & bat, std::shared_ptr<battle::CUnitState> attackerState, BattleEventPayload & payload, const battle::Unit * def, int distance, const battle::Unit * mainTarget) const
 {
+	const bool secondary = def != mainTarget;
 	BattleStackAttacked bsa;
 	if(secondary)
 		bsa.flags |= BattleStackAttacked::SECONDARY; //all other targets do not suffer from spells & spell-like abilities
@@ -1144,6 +1147,7 @@ void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battl
 	bai.luckyStrike  = bat.lucky() && (!secondary || gameHandler->gameInfo().getSettings().getBoolean(EGameSettings::COMBAT_LUCKY_STRIKE_AFFECTS_ALL_TARGETS));
 	bai.unluckyStrike  = bat.unlucky();
 	bai.retaliation = bat.counter();
+	bai.mainTarget = mainTarget;
 
 	auto range = battle.calculateDmgRange(bai);
 	{

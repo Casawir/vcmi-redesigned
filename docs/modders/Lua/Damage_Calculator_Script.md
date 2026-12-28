@@ -82,6 +82,7 @@ Each patch implements a single rule, so that a mod can drop or replace one of th
 - `shooting`, `luckyStrike`, `unluckyStrike`, `deathBlow`, `doubleDamage` - attack flags. Random flags are set only for server-side resolved attacks
 - `chargeDistance` - hexes crossed to reach the target, used by jousting
 - `positionBonusPercent` - extra damage for backstab and flanking, in percent
+- `sweepReductionPercent` - damage that a unit loses if only `ATTACKS_ALL_ADJACENT` reaches it, in percent
 - `attackerBonuses`, `defenderBonuses` - presence tables for [declared bonus types](#declaring-bonus-dependencies). Read them through `self:hasBonusOfType(info.attackerBonuses, "JOUSTING")`
 - `attackFactorPerPoint`, `attackFactorCap`, `defenseFactorPerPoint`, `defenseFactorCap` - the tuning constants from `gameConfig.json`, so the script needs no access to settings
 

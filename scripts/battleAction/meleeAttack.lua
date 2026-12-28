@@ -43,9 +43,10 @@ function Script:getSplashUnits(battle, attacker, targetHex, from)
 	return battle:getAttackedUnits(attacker, targetHex, from)
 end
 
---- Estimated outcome of the strike at the defender from the position, with at most every creature of the defender killed
-function Script:estimate(battle, attacker, defender, from, withRetaliation)
-	return battle:estimateAttack(attacker, defender, from, false, withRetaliation)
+--- Estimated outcome of the strike at the defender from the position, with at most every creature of the defender killed.
+--- `mainTarget` is the unit the strike is aimed at, given only if the defender is another unit that it also hits
+function Script:estimate(battle, attacker, defender, from, withRetaliation, mainTarget)
+	return battle:estimateAttack(attacker, defender, from, false, withRetaliation, mainTarget)
 end
 
 --- Called after the strikes of the attack, before obstacles under an attacker that did not move are triggered.
@@ -92,7 +93,7 @@ function Script:preview(battle, option, context)
 	for _, unit in ipairs(self:getSplashUnits(battle, attacker, context.hoveredHex, from)) do
 		if unit ~= target then
 			table.insert(affectedUnits, unit)
-			local splash = self:estimate(battle, attacker, unit, from, false).attack
+			local splash = self:estimate(battle, attacker, unit, from, false, target).attack
 			estimation.kills.min = estimation.kills.min + splash.kills.min
 			estimation.kills.max = estimation.kills.max + splash.kills.max
 		end

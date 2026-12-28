@@ -89,6 +89,8 @@ public:
 	int32_t battleCastSpells(BattleSide side) const; //how many spells has given side cast
 	int32_t battleGetZeal(BattleSide side) const; //what the side can spend on hero orders
 	MageState battleGetMageState(BattleSide side) const;
+	/// percent of its damage that a damage spell of the hero of the side does now: the first round and an earlier damage spell of the round reduce it
+	int32_t battleGetHeroSpellDamagePercent(BattleSide side) const;
 	const CGHeroInstance * battleGetFightingHero(BattleSide side) const; //deprecated for players callback, easy to get wrong
 	const CArmedInstance * battleGetArmyObject(BattleSide side) const;
 	InfoAboutHero battleGetHeroInfo(BattleSide side) const;

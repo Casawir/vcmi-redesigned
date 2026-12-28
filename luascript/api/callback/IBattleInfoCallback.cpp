@@ -203,7 +203,8 @@ void IBattleInfoCallbackProxy::registerMethods(MethodRegistrar & R)
 			{"defender",        "Unit that is attacked."},
 			{"attackerHex",     "Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves."},
 			{"ranged",          "True for a shot, false for a melee strike."},
-			{"withRetaliation", "True to also estimate the retaliation."}
+			{"withRetaliation", "True to also estimate the retaliation."},
+			{"mainTarget",      "Unit the attack is aimed at, if the defender is another unit that it also hits."}
 		},
 		{"Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation."},
 		"Estimates the damage of one attack, and of the retaliation to it.");
@@ -388,7 +389,7 @@ bool IBattleInfoCallbackProxy::hasShootingPenalty(const IBattleInfoCallback & ob
 	return cb.battleHasShootingPenalty(&shooter, hex);
 }
 
-AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation)
+AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation, std::optional<const battle::Unit *> mainTarget)
 {
 	const auto & cb = dynamic_cast<const CBattleInfoCallback &>(object);
 
@@ -402,6 +403,7 @@ AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleIn
 	BattleAttackInfo attackInfo(&attacker, &defender, distance, ranged);
 	if(attackerHex)
 		attackInfo.attackerPos = *attackerHex;
+	attackInfo.mainTarget = mainTarget.value_or(nullptr);
 
 	DamageEstimation retaliation{};
 	DamageEstimation estimation = cb.battleEstimateDamage(attackInfo, withRetaliation ? &retaliation : nullptr);

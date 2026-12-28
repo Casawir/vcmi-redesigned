@@ -364,5 +364,37 @@
 			"positive" : true,
 			"rising" : true
 		}
+	},
+	"dearMassSpell" : {
+		"type" : "combat",
+		"name" : "Dear Mass Spell",
+		"school" : { "earth" : true },
+		"level" : 1,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : { },
+		"targetType" : "CREATURE",
+		"animation" : { },
+		"sounds" : { },
+		"flags" : { "negative" : true },
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 5,
+				"power" : 0,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"timed" : {
+						"type" : "core:timed",
+						"bonus" : { "speed" : { "type" : "STACKS_SPEED", "val" : -1, "duration" : "N_TURNS" } }
+					}
+				}
+			},
+			"none" : { },
+			"basic" : { },
+			"advanced" : { },
+			"expert" : { "cost" : 12, "range" : "X" }
+		}
 	}
 }

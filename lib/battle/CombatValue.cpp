@@ -220,6 +220,7 @@ static double durationWeight(const Bonus & bonus)
 	static constexpr BonusDuration::Type endsOnAction =
 		BonusDuration::UNTIL_ATTACK | BonusDuration::UNTIL_OWN_ATTACK
 		| BonusDuration::UNTIL_BEING_ATTACKED | BonusDuration::UNTIL_AFTER_ATTACK_SEQUENCE
+		| BonusDuration::UNTIL_AFTER_OWN_ATTACK_SEQUENCE
 		| BonusDuration::UNTIL_TAKING_INDIRECT_DAMAGE | BonusDuration::STACK_GETS_TURN;
 
 	// duration may combine several end conditions, effect ends on the earliest of them

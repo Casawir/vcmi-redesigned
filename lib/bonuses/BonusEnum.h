@@ -271,7 +271,7 @@ namespace BonusDuration  //when bonus is automatically removed
 {
 	// We use uint16_t directly because std::bitset<11> eats whole 8 byte word.
 	using Type = uint16_t;
-	constexpr size_t Size = 13;
+	constexpr size_t Size = 14;
 
 	enum BonusDuration : Type {
 		PERMANENT = 1 << 0,
@@ -287,7 +287,8 @@ namespace BonusDuration  //when bonus is automatically removed
 		UNTIL_OWN_ATTACK = 1 << 10 /*removed after attack is performed (not counterattack)*/,
 		UNTIL_TAKING_INDIRECT_DAMAGE = 1 << 11 /*removed after unit takes indirect damage (any damage except melee or range creature attacks, tower or ballista damage)*/,
 		UNTIL_AFTER_ATTACK_SEQUENCE = 1 << 12 /*removed on both the attacker and defendant after a full attacks and counterattack sequence is performed
-							(including creature attacks, towers and war machines)*/
+							(including creature attacks, towers and war machines)*/,
+		UNTIL_AFTER_OWN_ATTACK_SEQUENCE = 1 << 13 /*removed only on the attacker after the same sequence, so not after a retaliation or an opportunity attack*/
 	};
 
 	extern JsonNode toJson(const Type & duration);
