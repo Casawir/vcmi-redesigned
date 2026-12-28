@@ -2347,7 +2347,8 @@ const CBuilding * CFortScreen::RecruitArea::getMyBuilding()
 	const CBuilding * build = town->getTown()->buildings.at(myID).get();
 	while (town->getTown()->buildings.count(myID))
 	{
-		if (town->hasBuilt(myID))
+		// a dwelling which the town adds by itself has no picture among the building icons
+		if (town->hasBuilt(myID) && town->getTown()->buildings.at(myID)->mode != CBuilding::BUILD_AUTO)
 			build = town->getTown()->buildings.at(myID).get();
 		BuildingID::advanceDwelling(myID);
 	}
