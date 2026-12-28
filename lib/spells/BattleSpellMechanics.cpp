@@ -223,8 +223,8 @@ int64_t BattleSpellMechanics::adjustEffectValue(const battle::Unit * target) con
 
 int32_t BattleSpellMechanics::getRoundDamagePercent() const
 {
-	// read by obstacles, whose damage does not come back through adjustEffectValue of this cast
-	return roundPercent * (100 + focusDamage) / 100;
+	// for damage which does not come back through adjustEffectValue of this cast: of obstacles, or a number of creatures
+	return roundPercent * (100 + focusDamage) / 100 * damagePercent / 100;
 }
 
 void BattleSpellMechanics::echoSpell(ServerCallback * server, const BattleSpellCast & cast)

@@ -52,7 +52,7 @@ function Script:preview(battle, option, context)
 		local spell = self:getAreaShotSpell(shooter)
 		result.text = Texts.rangedAttack(battle:estimateSpellLikeAttack(shooter, spell, hex), spell:getNameTextID(), shotsLeft)
 	else
-		local estimation = battle:estimateAttack(shooter, target, nil, true, false).attack
+		local estimation = battle:estimateAttack(shooter, target, nil, true, false, nil, true).attack
 		result.text = Texts.rangedAttackAt(estimation, target, shotsLeft)
 	end
 

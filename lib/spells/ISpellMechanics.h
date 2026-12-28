@@ -251,7 +251,7 @@ public:
 
 	virtual PlayerColor getCasterColor() const = 0;
 	virtual BattleSide getCasterSide() const { return casterSide; };
-	/// percent of its damage that the spell does in this cast, by its round and Focus; what it leaves on the field has to keep it
+	/// percent of its damage that the spell does in this cast, by its round, Focus and echo, for damage which adjustEffectValue does not scale
 	virtual int32_t getRoundDamagePercent() const { return 100; };
 	virtual const CGHeroInstance * getHeroCaster() const = 0;
 	virtual const battle::Unit * getUnitCaster() const = 0;

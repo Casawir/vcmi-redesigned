@@ -8,7 +8,7 @@
 	"keepDisabled" : true,
 	"heroes" : [ "config/heroes.json" ],
 	"creatures" : [ "config/creatures.json" ],
-	"scripts" : [ "config/hotaScripts.json" ],
+	"scripts" : [ "config/hotaScripts.json", "config/scripts.json" ],
 	"skills" : [ "config/hotaSkills.json", "config/skills.json" ],
 	"spells" : [ "config/hotaSpells.json", "config/spells.json" ],
 	"templates" : [ "config/templates.json" ],

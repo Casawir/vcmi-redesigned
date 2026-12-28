@@ -203,11 +203,12 @@ void IBattleInfoCallbackProxy::registerMethods(MethodRegistrar & R)
 			{"defender",        "Unit that is attacked."},
 			{"attackerHex",     "Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves."},
 			{"ranged",          "True for a shot, false for a melee strike."},
-			{"withRetaliation", "True to also estimate the retaliation, which weakens the later blows of the attacker."},
-			{"mainTarget",      "Unit the attack is aimed at, and which retaliates, if the defender is another unit that it also hits."}
+			{"withRetaliation", "True to also estimate the retaliation."},
+			{"mainTarget",      "Unit the attack is aimed at, and which retaliates, if the defender is another unit that it also hits."},
+			{"allBlows",        "True to add the later blows or shots of the attack, which the retaliation weakens; nil for one blow."}
 		},
 		{"Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation."},
-		"Estimates the damage of all blows or shots of one attack, and of the retaliation to it. Later blows are counted only while the unit the attack is aimed at survives. Leaves out the blows that FEROCITY adds once enough creatures are killed.");
+		"Estimates the damage of one blow or shot, and of the retaliation to it. With allBlows, later blows are counted only while the unit the attack is aimed at survives, without the blows that FEROCITY adds once enough creatures are killed.");
 	R.function<&IBattleInfoCallbackProxy::estimateSpellLikeAttack>("estimateSpellLikeAttack",
 		{
 			{"shooter", "Unit whose shot is an area attack."},
@@ -389,7 +390,7 @@ bool IBattleInfoCallbackProxy::hasShootingPenalty(const IBattleInfoCallback & ob
 	return cb.battleHasShootingPenalty(&shooter, hex);
 }
 
-AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation, std::optional<const battle::Unit *> mainTarget)
+AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation, std::optional<const battle::Unit *> mainTarget, std::optional<bool> allBlows)
 {
 	const auto & cb = dynamic_cast<const CBattleInfoCallback &>(object);
 
@@ -416,7 +417,7 @@ AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleIn
 
 	DamageEstimation estimation = &defender == &aimedAt ? firstAtAimed : cb.battleEstimateDamage(blow(attacker, defender, distance));
 
-	int laterBlows = attacker.getTotalAttacks(ranged) - 1;
+	int laterBlows = allBlows.value_or(false) ? attacker.getTotalAttacks(ranged) - 1 : 0;
 	if(ranged)
 	{
 		// the condition of the server: an ammo cart lets a shooter without shots left shoot again

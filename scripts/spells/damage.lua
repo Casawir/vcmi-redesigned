@@ -37,6 +37,10 @@ function Script:damageForTarget(targetIndex, mechanics, unit)
 	else
 		base = mechanics:adjustEffectValue(unit)
 	end
+	-- a number of creatures does not come from adjustEffectValue, which applies the shares of the cast
+	if self.killByPercentage or self.killByCount then
+		base = math.floor(base * mechanics:getRoundDamagePercent() / 100)
+	end
 	local chainLength = self.chainLength or 0
 	if chainLength > 1 and targetIndex > 0 then
 		base = math.floor((self.chainFactor ^ targetIndex) * base)

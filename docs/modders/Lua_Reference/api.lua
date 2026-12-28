@@ -444,15 +444,16 @@ function Battle:canTargetEmptyHex(shooter) end
 ---@return boolean
 function Battle:hasShootingPenalty(shooter, hex) end
 
----Estimates the damage of all blows or shots of one attack, and of the retaliation to it. Later blows are counted only while the unit the attack is aimed at survives. Leaves out the blows that FEROCITY adds once enough creatures are killed.
+---Estimates the damage of one blow or shot, and of the retaliation to it. With allBlows, later blows are counted only while the unit the attack is aimed at survives, without the blows that FEROCITY adds once enough creatures are killed.
 ---@param attacker Unit # Unit that attacks.
 ---@param defender Unit # Unit that is attacked.
 ---@param attackerHex BattleHex? # Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves.
 ---@param ranged boolean # True for a shot, false for a melee strike.
----@param withRetaliation boolean # True to also estimate the retaliation, which weakens the later blows of the attacker.
+---@param withRetaliation boolean # True to also estimate the retaliation.
 ---@param mainTarget Unit? # Unit the attack is aimed at, and which retaliates, if the defender is another unit that it also hits.
+---@param allBlows boolean? # True to add the later blows or shots of the attack, which the retaliation weakens; nil for one blow.
 ---@return AttackEstimation # Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation.
-function Battle:estimateAttack(attacker, defender, attackerHex, ranged, withRetaliation, mainTarget) end
+function Battle:estimateAttack(attacker, defender, attackerHex, ranged, withRetaliation, mainTarget, allBlows) end
 
 ---Estimates the damage of an area shot aimed at a hex.
 ---@param shooter Unit # Unit whose shot is an area attack.
@@ -1899,7 +1900,7 @@ function SpellMechanics:getRangeLevel() end
 ---@return integer
 function SpellMechanics:getEffectPower() end
 
----Returns the percent of its damage the spell does in this cast, by its round and Focus; obstacles the spell places have to keep it.
+---Returns the percent of its damage the spell does in this cast, by its round, Focus and echo; damage which does not come from adjustEffectValue has to apply it.
 ---@return integer
 function SpellMechanics:getRoundDamagePercent() end
 

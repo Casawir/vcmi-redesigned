@@ -370,6 +370,35 @@ public:
 
 const BattleHex HeatStrokeTest::origin(leftHex);
 
+/// HotA's Heat Stroke takes its damage from the estimate of an attack
+TEST_F(HeatStrokeTest, TheEstimateAScriptReadsIsOfOneBlow)
+{
+	const BattleHex aim = origin.copyToEast();
+
+	startGame();
+	startBattle();
+
+	juggernaut = addStack(BattleSide::ATTACKER, creatureByName("vcmi-test:testJuggernaut"), origin, bigStack);
+	// Prevent either result from killing the target.
+	CStack * victim = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), aim, 100 * bigStack);
+
+	// Equal attack and defence isolate creature damage.
+	const int defenceGap = juggernaut->getAttack(false) - victim->getDefense(false);
+	victim->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL, BonusSource::OTHER, defenceGap, BonusSourceID(), BonusSubtypeID(PrimarySkill::DEFENSE)));
+	juggernaut->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::ADDITIONAL_ATTACK, BonusSource::OTHER, 1, BonusSourceID()));
+	const SpellID probe = spellByName("vcmi-test:testBlowEstimate");
+	juggernaut->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER, BonusSource::OTHER, 0, BonusSourceID(), BonusSubtypeID(probe)));
+
+	beginCombat();
+	ASSERT_EQ(juggernaut->getTotalAttacks(false), 2);
+
+	const int64_t healthBefore = victim->getAvailableHealth();
+
+	ASSERT_TRUE(castAsUnit(juggernaut, probe, aim));
+
+	EXPECT_EQ(healthBefore - victim->getAvailableHealth(), bigStack * juggernaut->getMinDamage(false));
+}
+
 class HeatStrokeConeTest : public HeatStrokeTest, public ::testing::WithParamInterface<HeatStrokeCase>
 {
 };

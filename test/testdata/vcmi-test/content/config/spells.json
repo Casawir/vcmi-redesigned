@@ -35,6 +35,74 @@
 			"indifferent" : true
 		}
 	},
+	// A creature ability which deals the estimated damage of one strike of its caster
+	"testBlowEstimate" :
+	{
+		"type" : "ability",
+		"targetType" : "CREATURE",
+		"name" : "testBlowEstimate",
+		"school" : {},
+		"level" : 0,
+		"power" : 0,
+		"defaultGainChance" : 0,
+		"gainChance" : {},
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"power" : 0,
+				"range" : "0",
+				"battleEffects" : {
+					"blow" : { "type" : "testBlowEstimate" }
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"damage" : true,
+			"negative" : true,
+			"nonMagical" : true,
+			"special" : true
+		}
+	},
+	// A damage spell of a hero which kills a number of creatures
+	"testHeroDestroyer" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "testHeroDestroyer",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 0,
+				"power" : 10,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"destroy" : {
+						"type" : "core:damage",
+						"killByCount" : true
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"damage" : true,
+			"negative" : true
+		}
+	},
 	// A timed effect which adds up when cast again
 	"testStackingHaste" :
 	{

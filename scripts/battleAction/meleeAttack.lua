@@ -46,7 +46,7 @@ end
 --- Estimated outcome of the strike at the defender from the position, with at most every creature of the defender killed.
 --- `mainTarget` is the unit the strike is aimed at, given only if the defender is another unit that it also hits
 function Script:estimate(battle, attacker, defender, from, withRetaliation, mainTarget)
-	return battle:estimateAttack(attacker, defender, from, false, withRetaliation, mainTarget)
+	return battle:estimateAttack(attacker, defender, from, false, withRetaliation, mainTarget, true)
 end
 
 --- Called after the strikes of the attack, before obstacles under an attacker that did not move are triggered.

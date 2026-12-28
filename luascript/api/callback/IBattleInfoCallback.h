@@ -87,7 +87,7 @@ public:
 	static bool canShoot(const IBattleInfoCallback & object, const battle::Unit & shooter, std::optional<BattleHex> hex);
 	static bool canTargetEmptyHex(const IBattleInfoCallback & object, const battle::Unit & shooter);
 	static bool hasShootingPenalty(const IBattleInfoCallback & object, const battle::Unit & shooter, BattleHex hex);
-	static AttackEstimationPayload estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation, std::optional<const battle::Unit *> mainTarget);
+	static AttackEstimationPayload estimateAttack(const IBattleInfoCallback & object, const battle::Unit & attacker, const battle::Unit & defender, std::optional<BattleHex> attackerHex, bool ranged, bool withRetaliation, std::optional<const battle::Unit *> mainTarget, std::optional<bool> allBlows);
 	static DamageEstimationPayload estimateSpellLikeAttack(const IBattleInfoCallback & object, const battle::Unit & shooter, const spells::Spell & spell, BattleHex hex);
 	static SpellAreaPayload getSpellArea(const IBattleInfoCallback & object, const battle::Unit & caster, const spells::Spell & spell, spells::Mode mode, int level, BattleHex hex);
 	static int64_t getFirstAidHealValue(const IBattleInfoCallback & object, const battle::Unit & healer, const battle::Unit & target);

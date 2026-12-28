@@ -471,6 +471,27 @@ TEST_F(FirstRoundSpellTest, spellsOfBothHeroesAreReducedOnlyInTheFirstRound)
 	EXPECT_EQ(firstOfDefender, secondOfDefender * percent / 100);
 }
 
+TEST_F(FirstRoundSpellTest, aSpellWhichKillsANumberOfCreaturesKillsFewerInTheFirstRound)
+{
+	const SpellID destroyer(SpellID::decode("vcmi-test:testHeroDestroyer"));
+	startReducedBattle();
+	teachSpell(attackerSideHero, destroyer);
+	beginCombat();
+	const auto killedByCast = [this, destroyer]()
+	{
+		const auto before = enemy->getCount();
+		EXPECT_TRUE(castAsHero(attackerSideHero, destroyer, enemy));
+		return before - enemy->getCount();
+	};
+
+	const auto first = killedByCast();
+	endRound();
+	const auto second = killedByCast();
+
+	ASSERT_EQ(second, 10);
+	EXPECT_EQ(first, second * percent / 100);
+}
+
 TEST_F(FirstRoundSpellTest, secondSpellOfTheFirstRoundIsReducedTwice)
 {
 	startReducedBattle();

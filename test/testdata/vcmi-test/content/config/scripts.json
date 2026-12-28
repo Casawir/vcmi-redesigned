@@ -1,0 +1,16 @@
+// Scripts which read parts of the scripting API the way scripts of mods do
+{
+	"testBlowEstimate" : {
+		"implements" : "spellEffect",
+		"script" : "spells/blowEstimate",
+		"patches" : [ ],
+		"schema" : {
+			"properties" : {
+				"type" : { },
+				"indirect" : { },
+				"optional" : { }
+			},
+			"additionalProperties" : false
+		}
+	}
+}

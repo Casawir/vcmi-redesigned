@@ -60,7 +60,7 @@ Returns the effective spell power applied to the magnitude calculation.
 
 ### getRoundDamagePercent
 
-Returns the percent of its damage the spell does in this cast, by its round and Focus; obstacles the spell places have to keep it.
+Returns the percent of its damage the spell does in this cast, by its round, Focus and echo; damage which does not come from adjustEffectValue has to apply it.
 
 - returns `integer`
 
