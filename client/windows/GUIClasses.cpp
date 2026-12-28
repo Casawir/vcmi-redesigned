@@ -496,36 +496,49 @@ static constexpr int GRID_EXTRA_HEIGHT = 66;
 namespace
 {
 
-/// Right click popup with the descriptions of the levels of a skill side by side.
-/// One below another, the longest of them do not fit on the screen
+/// Right click popup with the levels of a skill side by side, each framed and under its icon.
+/// One below another, the longest of the descriptions do not fit on the screen
 class CSkillLevelsPopup : public CWindowObject
 {
 	std::shared_ptr<CFilledTexture> backdrop;
+	std::vector<std::shared_ptr<CAnimImage>> icons;
 	std::vector<std::shared_ptr<CMultiLineLabel>> columns;
+	std::vector<std::shared_ptr<TransparentFilledRectangle>> frames;
 
 public:
-	explicit CSkillLevelsPopup(const std::vector<std::string> & texts)
+	/// \param levels mastery level and its description, one column each
+	CSkillLevelsPopup(SecondarySkill skill, const std::vector<std::pair<int, std::string>> & levels)
 		: CWindowObject(BORDERED | RCLICK_POPUP)
 	{
 		OBJECT_CONSTRUCTION;
 
 		constexpr int margin = 20;
+		constexpr int iconSize = 44;
+		constexpr int textTop = margin + iconSize + 8;
+		constexpr int padding = 8; // between the content of a column and its frame
 		// narrower columns on a small screen, to keep the window and its frame on it
-		const int columnWidth = std::min<int>(300, (ENGINE->screenDimensions().x - 2 * margin) / static_cast<int>(texts.size()) - 2 * margin);
+		const int columnWidth = std::min<int>(300, (ENGINE->screenDimensions().x - 2 * margin) / static_cast<int>(levels.size()) - 2 * margin);
 
-		pos.w = margin + static_cast<int>(texts.size()) * (columnWidth + margin);
+		pos.w = margin + static_cast<int>(levels.size()) * (columnWidth + margin);
 		// created first, to lie below the text. Its height follows the longest column
 		backdrop = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(0, 0, pos.w, 1));
 
 		int height = 0;
-		for(const auto & text : texts)
+		for(const auto & [level, text] : levels)
 		{
 			const int left = margin + static_cast<int>(columns.size()) * (columnWidth + margin);
-			columns.push_back(std::make_shared<CMultiLineLabel>(Rect(left, margin, columnWidth, ENGINE->screenDimensions().y), FONT_MEDIUM, ETextAlignment::TOPCENTER, Colors::WHITE, text));
+			icons.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("SECSKILL"), skill.getNum() * 3 + 3 + level - 1, 0, left + (columnWidth - iconSize) / 2, margin));
+			columns.push_back(std::make_shared<CMultiLineLabel>(Rect(left, textTop, columnWidth, ENGINE->screenDimensions().y), FONT_MEDIUM, ETextAlignment::TOPCENTER, Colors::WHITE, text));
 			height = std::max(height, columns.back()->textSize.y);
 		}
 
-		pos.h = backdrop->pos.h = height + 2 * margin;
+		for(int i = 0; i < static_cast<int>(columns.size()); ++i)
+		{
+			const Rect frame(margin + i * (columnWidth + margin) - padding, margin - padding, columnWidth + 2 * padding, textTop - margin + height + 2 * padding);
+			frames.push_back(std::make_shared<TransparentFilledRectangle>(frame, ColorRGBA(0, 0, 0, 0), ColorRGBA(128, 100, 75)));
+		}
+
+		pos.h = backdrop->pos.h = textTop + height + margin;
 		updateShadow();
 		center();
 	}
@@ -545,15 +558,15 @@ public:
 
 	void showPopupWindow(const Point & cursorPosition) override
 	{
-		std::vector<std::string> texts;
+		std::vector<std::pair<int, std::string>> levels;
 		for(int level = MasteryLevel::BASIC; level < MasteryLevel::LEVELS_SIZE; ++level)
 		{
 			const std::string text = LIBRARY->skillh->getByIndex(skill.getNum())->getDescriptionTranslated(level);
 			if(!text.empty())
-				texts.push_back(text);
+				levels.emplace_back(level, text);
 		}
-		if(!texts.empty())
-			ENGINE->windows().createAndPushWindow<CSkillLevelsPopup>(texts);
+		if(!levels.empty())
+			ENGINE->windows().createAndPushWindow<CSkillLevelsPopup>(skill, levels);
 	}
 };
 

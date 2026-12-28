@@ -1164,16 +1164,18 @@ void BattleFieldController::showCursorNote(Canvas & canvas) const
 
 	if(owner.actionsController->hasCursorWarning())
 	{
-		const std::string warning = "!";
+		// a plate behind the mark, so that it stays readable over the picture of a unit
 		const auto font = ENGINE->renderHandler().loadFont(FONT_BIG);
-		const int width = static_cast<int>(font->getStringWidth(warning));
-		const int height = static_cast<int>(font->getLineHeight());
+		const Point size(24, static_cast<int>(font->getLineHeight()) + 8);
 		const Rect image(cursor - ENGINE->cursor().getPivotOffset(), ENGINE->cursor().getCurrentImage()->dimensions());
-		// on top of the cursor picture, or left of it where the battlefield ends above
-		Point position(image.center().x - width / 2, image.y - height + 6);
+		// above the cursor picture, or left of it where the battlefield ends above
+		Point position(image.center().x - size.x / 2, image.y - size.y);
 		if(position.y < pos.y)
-			position = Point(image.x - width, image.center().y - height / 2);
-		drawOutlined(position, FONT_BIG, AnimationControls::getOrangeBorder(), warning);
+			position = Point(image.x - size.x, image.center().y - size.y / 2);
+		const Rect plate(position, size);
+		canvas.drawColor(plate, ColorRGBA(110, 12, 8));
+		canvas.drawBorder(plate, ColorRGBA(232, 196, 96), 2);
+		canvas.drawText(plate.center(), FONT_BIG, Colors::YELLOW, ETextAlignment::CENTER, "!");
 		noteBottom = std::min(noteBottom, position.y);
 	}
 
@@ -1316,10 +1318,12 @@ void BattleFieldController::show(Canvas & to)
 
 		renderBattlefield(layer);
 
+		// before the cursor picture of a controller or a gesture, which stays on top like a mouse cursor
+		showCursorNote(layer);
+
 		if (isActive() && (isGesturing() || (usesNativeController() && owner.stacksController->getActiveStack())) && getHoveredHex() != BattleHex::INVALID)
 			layer.draw(ENGINE->cursor().getCurrentImage(), hexPositionAbsolute(getHoveredHex()).center() - ENGINE->cursor().getPivotOffset());
 
-		showCursorNote(layer);
 		showControllerPrompts(layer);
 		return;
 	}
@@ -1328,9 +1332,9 @@ void BattleFieldController::show(Canvas & to)
 
 	renderBattlefield(to);
 
+	showCursorNote(to);
 	if (isActive() && (isGesturing() || (usesNativeController() && owner.stacksController->getActiveStack())) && getHoveredHex() != BattleHex::INVALID)
 		to.draw(ENGINE->cursor().getCurrentImage(), hexPositionAbsolute(getHoveredHex()).center() - ENGINE->cursor().getPivotOffset());
-	showCursorNote(to);
 	showControllerPrompts(to);
 }
 
