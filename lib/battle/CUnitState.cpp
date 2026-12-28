@@ -495,8 +495,8 @@ std::string CUnitState::getCasterNameTextID() const
 
 void CUnitState::getCastDescription(const spells::Spell * spell, const battle::Units & attacked, MetaString & text) const
 {
-	text.appendTextID("core.genrltxt.565");//The %s casts %s
-	//todo: use text 566 for single creature
+	// 565 is "%s casts %s" for one creature, 566 the same for several
+	text.appendTextID(getCount() == 1 ? "core.genrltxt.565" : "core.genrltxt.566");
 	text.replaceTextID(getCasterNameTextID());
 	text.replaceName(spell->getId());
 }

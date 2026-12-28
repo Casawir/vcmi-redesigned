@@ -41,10 +41,16 @@ end
 
 function Script:apply(env, battle, action)
 	local unit = action.actor
-	local bonuses, gained = self:getDefenceBonuses(battle, unit)
+	local bonuses = self:getDefenceBonuses(battle, unit)
+	local function defence()
+		return unit:getBonuses({ type = "PRIMARY_SKILL", subtype = "defence" }):totalValue()
+	end
+	local before = defence()
 
 	table.insert(bonuses, { type = "UNIT_DEFENDING", val = 0, duration = "STACK_GETS_TURN", sourceType = "OTHER" })
 	env:updateUnitBonuses(unit, bonuses)
+	-- counted afterwards: a unit may have bonuses of its own that work only while it defends
+	local gained = defence() - before
 
 	local count = unit:getCount()
 	-- 120 and 121 are the singular and plural forms of the same message

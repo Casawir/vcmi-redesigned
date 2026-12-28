@@ -11,6 +11,8 @@
 
 #include "BattleTestFixture.h"
 
+#include "../../../lib/bonuses/Limiters.h"
+
 #include "../../../lib/CPlayerState.h"
 #include "../../../lib/GameLibrary.h"
 #include "../../../lib/GameSettings.h"
@@ -167,6 +169,27 @@ INSTANTIATE_TEST_SUITE_P(Creatures, DefendActionTest, ::testing::Values(
 	DefendCase{"angelWithStance", "core:angel",   3, 7}
 ),
 	[](const ::testing::TestParamInfo<DefendCase> & info) { return info.param.name; });
+
+TEST_F(NoTargetActionTest, defendMessageCountsBonusesThatOnlyWorkWhileDefending)
+{
+	startGame();
+	startBattle();
+	CStack * unit = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(leftHex), 10);
+	auto armored = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL, BonusSource::OTHER, 50,
+		BonusSourceID(), BonusSubtypeID(PrimarySkill::DEFENSE), BonusValueType::PERCENT_TO_ALL);
+	armored->limiter = std::make_shared<HasAnotherBonusLimiter>(BonusType::UNIT_DEFENDING);
+	unit->addNewBonus(armored);
+	const int defenceBefore = unit->getDefense(false);
+
+	ASSERT_TRUE(act(BattleAction::makeDefend(unit)));
+
+	const auto line = std::ranges::find_if(server.battleLog, [](const MetaString & text)
+	{
+		return vstd::contains(textIDsOf(text), "core.genrltxt.121");
+	});
+	ASSERT_NE(line, server.battleLog.end());
+	EXPECT_EQ(numbersOf(*line), std::vector<int64_t>{unit->getDefense(false) - defenceBefore});
+}
 
 TEST_F(NoTargetActionTest, playerCanNotMakeActionsThatOnlyServerMakes)
 {

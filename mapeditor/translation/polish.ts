@@ -1618,7 +1618,7 @@ Uwaga: po dodaniu, poziomy nie będą mogły zostać usunięte.</translation>
     <message>
         <location filename="../mapcontroller.cpp" line="668"/>
         <source>Hero cannot be placed at the entrance of this town, because it is the main town of its owner and a hero is generated there on game start. Disable &quot;Generate hero at main&quot; in player settings first.</source>
-        <translation>Nie można postawić bohatera w wejściu do tego miasta, ponieważ jest to główne miasto jego właściciela i bohater powstaje tam na początku gry. Najpierw wyłącz „Stwórz bohatera w głównym mieście” w ustawieniach gracza.</translation>
+        <translation>Nie można postawić bohatera w wejściu do tego miasta, ponieważ jest to główne miasto jego właściciela i bohater powstaje tam na początku gry. Najpierw wyłącz „Generuj bohatera w głównym mieście” w ustawieniach gracza.</translation>
     </message>
     <message>
         <location filename="../mapcontroller.cpp" line="685"/>

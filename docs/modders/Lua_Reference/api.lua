@@ -1899,7 +1899,7 @@ function SpellMechanics:getRangeLevel() end
 ---@return integer
 function SpellMechanics:getEffectPower() end
 
----Returns the percent of its damage the spell does in this round; obstacles the spell places have to keep it.
+---Returns the percent of its damage the spell does in this cast, by its round and Focus; obstacles the spell places have to keep it.
 ---@return integer
 function SpellMechanics:getRoundDamagePercent() end
 

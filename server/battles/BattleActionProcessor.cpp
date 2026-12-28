@@ -482,6 +482,9 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 	// stepping away from an enemy gives it a free strike, before that step is taken
 	auto strikes = provokes ? battle.battleGetOpportunityStrikes(currentUnit, dest) : std::vector<OpportunityStrike>();
 
+	// a strike may end the hypnosis under which the unit was told to move
+	const PlayerColor controller = battle.battleGetOwner(currentUnit);
+
 	// makes the strikes that are due where the unit stands now, true if it does not move on from there
 	const auto strikeHere = [&]()
 	{
@@ -499,8 +502,9 @@ BattleActionProcessor::MovementResult BattleActionProcessor::moveStack(const CBa
 
 			makeOpportunityAttack(battle, battle.battleGetStackByID(striker->unitId()), currentUnit);
 
-			// killed, petrified, bound or slowed by the strike, the unit stays where it is
-			if(!currentUnit->alive() || currentUnit->hasBonusOfType(BonusType::NOT_ACTIVE) || currentUnit->getMovementRange(0) < pathDistance)
+			// killed, petrified, bound, slowed or back with its own army after the strike, the unit stays where it is
+			if(!currentUnit->alive() || currentUnit->hasBonusOfType(BonusType::NOT_ACTIVE) || currentUnit->getMovementRange(0) < pathDistance
+				|| battle.battleGetOwner(currentUnit) != controller)
 				return true;
 		}
 		return false;
@@ -908,6 +912,19 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 	markSpellLikeAttack(attacker, bat);
 
 	attackerState->afterAttack(attack.ranged, attack.counter);
+
+	// an attacker caught in its own blast is also among the units hit, with a state taken before the shot;
+	// that state is applied last, so it has to spend the shot too
+	for(auto & hit : bat.bsa)
+	{
+		if(hit.stackAttacked != attackerState->unitId())
+			continue;
+
+		auto afterHit = attacker->acquireState();
+		afterHit->load(hit.newState.data);
+		afterHit->afterAttack(attack.ranged, attack.counter);
+		hit.newState.data = afterHit->save();
+	}
 
 	// read before the attack is applied, while the primary target is still alive and in place; used by the battle log
 	AttackPositionBonus positionBonus;
@@ -1345,7 +1362,9 @@ void BattleActionProcessor::collectEventTriggers(const CBattleInfoCallback & bat
 	};
 
 	// predefined reactions name the event they react to in their subtype, and declare no priority
-	for (const auto & bonus : *self->getBonusesOfType(BonusType::ON_COMBAT_EVENT, BonusCustomSubtype(static_cast<int>(event))))
+	// the lists stay in variables: *getBonuses(...) in the range-for itself would leave it a freed list
+	const auto predefined = self->getBonusesOfType(BonusType::ON_COMBAT_EVENT, BonusCustomSubtype(static_cast<int>(event)));
+	for(const auto & bonus : *predefined)
 	{
 		// what to do is the entire content of such a bonus, and the schema requires it, so one
 		// without it is content that already failed validation and reacts to nothing
@@ -1355,7 +1374,8 @@ void BattleActionProcessor::collectEventTriggers(const CBattleInfoCallback & bat
 
 	// a script instead reacts to every event it implements, so which script to run - the subtype -
 	// is not part of the selector here
-	for (const auto & bonus : *self->getBonusesOfType(BonusType::BATTLE_EVENT_TRIGGER))
+	const auto scripted = self->getBonusesOfType(BonusType::BATTLE_EVENT_TRIGGER);
+	for(const auto & bonus : *scripted)
 	{
 		ScriptID scriptID = bonus->subtype.as<ScriptID>();
 

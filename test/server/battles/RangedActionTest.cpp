@@ -73,6 +73,23 @@ TEST_F(RangedActionTest, shooterNextToEnemyCannotShoot)
 	EXPECT_EQ(shooter->shots.available(), shotsBefore);
 }
 
+TEST_F(RangedActionTest, shooterCaughtInItsOwnBlastStillSpendsTheShot)
+{
+	startGame();
+	startBattle();
+
+	CStack * shooter = addStack(BattleSide::ATTACKER, creatureByName("core:magog"), shooterHex, stackCount);
+	shooter->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::FREE_SHOOTING, BonusSource::OTHER, 0, BonusSourceID()));
+	CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), shooterHex.cloneInDirection(BattleHex::RIGHT), 100);
+
+	const auto shooterHealth = shooter->getAvailableHealth();
+	const auto shotsBefore = shooter->shots.available();
+
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(shooter, target)));
+	ASSERT_LT(shooter->getAvailableHealth(), shooterHealth);
+	EXPECT_EQ(shooter->shots.available(), shotsBefore - 1);
+}
+
 TEST_F(RangedActionTest, shotAtEmptyHexIsRefused)
 {
 	startGame();

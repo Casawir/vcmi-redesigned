@@ -80,7 +80,7 @@ struct DLL_LINKAGE SpellCreatedObstacle : CObstacleInstance
 	int32_t casterSpellPower;
 	int32_t spellLevel;
 	int32_t minimalDamage; //How many damage should it do regardless of power and level of caster
-	int32_t damagePercent = 100; ///< 50 for a wall or mine placed by the second damage spell of a round
+	int32_t damagePercent = 100; ///< below 100 for a wall or mine of the second damage spell of a round, above 100 with a Focus bonus
 	BattleSide casterSide;
 
 	SpellID trigger;

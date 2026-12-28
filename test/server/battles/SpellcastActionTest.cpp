@@ -789,3 +789,19 @@ TEST_F(SpellcastActionTest, obstacleTriggerCastingOwnSpellIsIgnored)
 	for(const auto & obstacle : obstacles)
 		EXPECT_FALSE(obstacle->triggersEffects());
 }
+
+TEST_F(SpellcastActionTest, castMessageOfACreatureAgreesWithItsNumber)
+{
+	startGame();
+	startBattle();
+	const auto messageOf = [this](int count, const BattleHex & hex)
+	{
+		const CStack * caster = addStack(BattleSide::ATTACKER, creatureByName("core:archangel"), hex, count);
+		MetaString text;
+		caster->getCastDescription(SpellID(SpellID::RESURRECTION).toSpell(), {}, text);
+		return textIDsOf(text).at(0);
+	};
+
+	EXPECT_EQ(messageOf(1, BattleHex(2, 2)), "core.genrltxt.565");
+	EXPECT_EQ(messageOf(5, BattleHex(2, 7)), "core.genrltxt.566");
+}

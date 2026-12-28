@@ -167,6 +167,27 @@ TEST_F(MageSpecializationTest, wallOfASecondDamageSpellBurnsForHalf)
 	EXPECT_EQ(burnAt(BattleHex(10, 5)), plain / 2);
 }
 
+TEST_F(MageSpecializationTest, focusedWallBurnsHarder)
+{
+	startMageBattle();
+	grant(attackerSideHero, BonusType::SPELL_FOCUS_DAMAGE, 50);
+	teachSpell(attackerSideHero, SpellID(SpellID::FIRE_WALL));
+	attackerSideHero->mana = 200;
+	const auto burnAt = [this](const BattleHex & hex)
+	{
+		EXPECT_TRUE(castAsHero(attackerSideHero, SpellID::FIRE_WALL, battle::Target{battle::Destination(hex)}));
+		const auto before = enemy->getAvailableHealth();
+		EXPECT_TRUE(move(enemy, hex));
+		return before - enemy->getAvailableHealth();
+	};
+	const auto focused = burnAt(BattleHex(11, 5));
+	ASSERT_TRUE(act(BattleAction::makeDefend(ally)));
+	endRound();
+
+	// a spell the round before leaves the hero without Focus
+	EXPECT_EQ(focused, burnAt(BattleHex(10, 5)) * 3 / 2);
+}
+
 TEST_F(MageSpecializationTest, noEchoWithoutASurvivingVictim)
 {
 	startMageBattle();

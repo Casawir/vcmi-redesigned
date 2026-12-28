@@ -68,7 +68,7 @@ void MechanicsProxy::registerMethods(MethodRegistrar & R)
 	R.method<&Mechanics::getEffectPower>("getEffectPower", {},
 		"Returns the effective spell power applied to the magnitude calculation.");
 	R.method<&Mechanics::getRoundDamagePercent>("getRoundDamagePercent", {},
-		"Returns the percent of its damage the spell does in this round; obstacles the spell places have to keep it.");
+		"Returns the percent of its damage the spell does in this cast, by its round and Focus; obstacles the spell places have to keep it.");
 	R.method<&Mechanics::getEffectDuration>("getEffectDuration", {},
 		"Returns the effect duration in turns.");
 	R.method<&Mechanics::getEffectValue>("getEffectValue", {},

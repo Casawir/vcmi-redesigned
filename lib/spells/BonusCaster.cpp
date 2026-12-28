@@ -40,7 +40,8 @@ std::string BonusCaster::getCasterNameTextID() const
 		case BonusSource::SPELL_EFFECT:
 			return bonus->sid.as<SpellWithMasteryID>().getSpellID().toEntity(LIBRARY)->getNameTextID();
 		case BonusSource::CREATURE_ABILITY:
-			return bonus->sid.as<CreatureID>().toEntity(LIBRARY)->getNamePluralTextID();
+			// the description is worded for one caster, so the name of one creature stands for the ability
+			return bonus->sid.as<CreatureID>().toEntity(LIBRARY)->getNameSingularTextID();
 		case BonusSource::SECONDARY_SKILL:
 			return bonus->sid.as<SecondarySkill>().toEntity(LIBRARY)->getNameTextID();
 		case BonusSource::HERO_SPECIAL:

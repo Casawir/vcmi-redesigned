@@ -269,6 +269,19 @@ TEST_F(OpportunityAttackTest, hypnotizedUnitStrikesForTheSideThatControlsIt)
 	EXPECT_TRUE(friendly->ableToRetaliate());
 }
 
+TEST_F(OpportunityAttackTest, controlLostToTheFirstStrikeEndsTheMoveAndTheOtherStrikes)
+{
+	auto * walker = mover("core:pikeman", 1000);
+	auto * first = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(start + 1, row), 1);
+	auto * second = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(start, row - 1), 1);
+	walker->addNewBonus(std::make_shared<Bonus>(BonusDuration::UNTIL_BEING_ATTACKED, BonusType::HYPNOTIZED, BonusSource::OTHER, 0, BonusSourceID()));
+
+	ASSERT_TRUE(move(walker, BattleHex(away, row)));
+
+	EXPECT_EQ(walker->getPosition(), BattleHex(start, row));
+	EXPECT_NE(first->ableToRetaliate(), second->ableToRetaliate());
+}
+
 class OpportunityAttackSiegeTest : public BattleTestFixture
 {
 };

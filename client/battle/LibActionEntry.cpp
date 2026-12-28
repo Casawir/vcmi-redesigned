@@ -22,6 +22,7 @@
 #include "../../lib/battle/actions/BattleActionType.h"
 #include "../../lib/bonuses/BonusList.h"
 #include "../../lib/bonuses/BonusSelector.h"
+#include "../../lib/bonuses/Limiters.h"
 #include "../../lib/callback/CCallback.h"
 
 /// says that the unit has taken the Defend action and how much defense that gave it
@@ -31,7 +32,12 @@ static void appendDefendingNote(MetaString & text, const battle::Unit & unit)
 	BonusList withoutDefend;
 	for(const auto & bonus : *defense)
 	{
-		// the Defend action is what adds defense that lasts until the unit's next turn
+		// the Defend action is what adds defense that lasts until the unit's next turn,
+		// and it also switches on the bonuses that work only while the unit defends
+		const auto * limiter = dynamic_cast<const HasAnotherBonusLimiter *>(bonus->limiter.get());
+		if(limiter && limiter->type == BonusType::UNIT_DEFENDING)
+			continue;
+
 		if(!(bonus->duration & BonusDuration::STACK_GETS_TURN) || bonus->source != BonusSource::OTHER)
 			withoutDefend.push_back(bonus);
 	}
