@@ -62,9 +62,20 @@ public:
 		startGame();
 		startBattle();
 		battle()->stacks.clear();
-		// the fixture starts with human players, these tests cover the tactics of computer players
+		useComputerPlayers();
+	}
+
+	/// The fixture starts with human players, these tests cover the tactics of computer players
+	void useComputerPlayers()
+	{
 		for(auto & [color, settings] : gameState()->getStartInfo()->playerInfos)
 			settings.connectedPlayerIDs.clear();
+	}
+
+	/// Makes the owner of the hero a human player, for whom BattleAI fights in quick combat and auto-fight
+	void playedByHuman(const CGHeroInstance * hero)
+	{
+		gameState()->getStartInfo()->playerInfos[hero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
 	}
 
 	/// Snapshots the battle as BattleAI of the defending player sees it
@@ -329,6 +340,30 @@ TEST_F(BattleEvaluatorCollateralTest, AHeroDoesNotCastWhatKillsHisWholeArmyWhile
 	EXPECT_FALSE(castsArmageddon(7, 5));
 }
 
+TEST_F(BattleEvaluatorCollateralTest, AComputerStillWeighsItsLossesFullyAgainstQuickCombatOfAHuman)
+{
+	playedByHuman(attackerSideHero);
+	EXPECT_FALSE(castsArmageddon(1));
+}
+
+TEST_F(BattleEvaluatorCollateralTest, AComputerStillKeepsItsLastTroopsAgainstQuickCombatOfAHuman)
+{
+	playedByHuman(attackerSideHero);
+	EXPECT_FALSE(castsArmageddon(7, 5));
+}
+
+TEST_F(BattleEvaluatorCollateralTest, QuickCombatOfAHumanCountsItsLossesByTheStrengthRatioAlone)
+{
+	playedByHuman(defenderSideHero);
+	EXPECT_TRUE(castsArmageddon(1));
+}
+
+TEST_F(BattleEvaluatorCollateralTest, QuickCombatOfAHumanMayCastWhatKillsItsLastTroops)
+{
+	playedByHuman(defenderSideHero);
+	EXPECT_TRUE(castsArmageddon(7, 5));
+}
+
 class BattleEvaluatorRebirthTest : public BattleEvaluatorTest
 {
 public:
@@ -447,6 +482,36 @@ public:
 	}
 };
 
+TEST_F(BattleEvaluatorOrdersTest, OnlyTheComputerGivesOrdersWhenAHumanUsesQuickCombatAgainstIt)
+{
+	attackerSideHero->setPrimarySkill(PrimarySkill::ATTACK, 5, ChangeValueMode::ABSOLUTE);
+	defenderSideHero->setPrimarySkill(PrimarySkill::ATTACK, 5, ChangeValueMode::ABSOLUTE);
+	const auto * attackers = addStack(BattleSide::ATTACKER, creatureByName("core:woodElf"), BattleHex(1, 5), 30);
+	const auto * defenders = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+
+	const auto heroActions = [&](const CStack * active, const CGHeroInstance * hero)
+	{
+		battle()->activeStack = active->unitId();
+		ActionRecordingClient client;
+		callback = std::make_shared<CBattleCallback>(hero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, active, hero->getOwner(), BattleID(0), active->unitSide(), 1.0f, 2);
+		evaluator.selectStackAction(active);
+		evaluator.attemptCastingSpell(active);
+		return client.actions;
+	};
+	const auto strikes = [this](const std::vector<BattleAction> & actions)
+	{
+		return actions.size() == 1 && actions[0].spell == spellByName("core:heroStrike");
+	};
+
+	ASSERT_TRUE(strikes(heroActions(attackers, attackerSideHero)));
+
+	playedByHuman(attackerSideHero);
+	EXPECT_TRUE(heroActions(attackers, attackerSideHero).empty());
+	EXPECT_TRUE(strikes(heroActions(defenders, defenderSideHero)));
+}
+
 TEST_F(BattleEvaluatorOrdersTest, HeroPutsACurseOnTheArrowsOfTheShooters)
 {
 	teachSpell(defenderSideHero, SpellID::CURSE);
@@ -519,9 +584,9 @@ TEST_F(BattleEvaluatorOrdersTest, HeroStrikesBeforeLoadingArrowsWorthFarLess)
 	EXPECT_EQ(client.actions[0].spell, spellByName("core:heroStrike"));
 }
 
-TEST_F(BattleEvaluatorOrdersTest, CounterspellLeavesAHumanPlayerTheSpellBeforeAUnit)
+TEST_F(BattleEvaluatorOrdersTest, QuickCombatOfAHumanPreparesNoCounterspell)
 {
-	gameState()->getStartInfo()->playerInfos[attackerSideHero->getOwner()].connectedPlayerIDs.insert(PlayerConnectionID(1));
+	playedByHuman(attackerSideHero);
 	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
 	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::COUNTERSPELL, BonusSource::OTHER, 1, BonusSourceID()));
 	defenderSideHero->mana = 100;
@@ -536,17 +601,11 @@ TEST_F(BattleEvaluatorOrdersTest, CounterspellLeavesAHumanPlayerTheSpellBeforeAU
 	battleAI.initBattleInterface(gameHandler, battleCallback);
 	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
 
-	// the counterspell, then the one spell of the round quick combat looks for before a unit
-	const SpellID counterspell(SpellID::decode("core:counterspell"));
-	for(int i = 0; i < 2; ++i)
-	{
-		ASSERT_EQ(battle()->activeStack, pikemen->unitId());
-		battleAI.activeStack(BattleID(0), pikemen);
-		ASSERT_EQ(client.actions.size(), i + 1u);
-		ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL) << "cast " << i + 1;
-		EXPECT_EQ(client.actions.back().spell == counterspell, i == 0);
-		ASSERT_TRUE(act(client.actions.back()));
-	}
+	ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 1u);
+	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::MAGIC_ARROW));
 }
 
 /// the strike of a caster is worth far less than the spells an armed counterspell holds back
@@ -573,6 +632,32 @@ TEST_F(BattleEvaluatorOrdersTest, CheapestSpellGoesIntoAnArmedCounterspell)
 	ASSERT_EQ(client.actions.size(), 1u);
 	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
 	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::MAGIC_ARROW));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, QuickCombatOfAHumanDoesNotBaitAnArmedCounterspell)
+{
+	playedByHuman(attackerSideHero);
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	teachSpell(attackerSideHero, SpellID::LIGHTNING_BOLT);
+	attackerSideHero->setPrimarySkill(PrimarySkill::SPELL_POWER, 20, ChangeValueMode::ABSOLUTE);
+	attackerSideHero->mana = 100;
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 10);
+	addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(14, 5), 500);
+	beginCombat();
+	battle()->getSide(BattleSide::DEFENDER).mage.counterspellReady = true;
+
+	ActionRecordingClient client;
+	auto battleCallback = std::make_shared<CBattleCallback>(attackerSideHero->getOwner(), &client);
+	battleCallback->onBattleStarted(battle());
+	CBattleAI battleAI;
+	battleAI.initBattleInterface(gameHandler, battleCallback);
+	battleAI.battleStart(BattleID(0), nullptr, nullptr, int3(), attackerSideHero, defenderSideHero, BattleSide::ATTACKER, false);
+
+	ASSERT_EQ(battle()->activeStack, pikemen->unitId());
+	battleAI.activeStack(BattleID(0), pikemen);
+	ASSERT_EQ(client.actions.size(), 1u);
+	ASSERT_EQ(client.actions.back().actionType, BattleActionID::HERO_SPELL);
+	EXPECT_EQ(client.actions.back().spell, SpellID(SpellID::LIGHTNING_BOLT));
 }
 
 TEST_F(BattleEvaluatorOrdersTest, ANeutralHeroFeedsAnArmedCounterspell)
@@ -947,6 +1032,13 @@ TEST_F(BattleEvaluatorNeutralsTest, ShooterDoesNotWaitWhileEnemyShootersFire)
 		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
 
 	EXPECT_EQ(evaluator.selectStackAction(lichs).actionType, BattleActionID::RANGED_ATTACK);
+
+	// quick combat of a human player may still wait for a better shot
+	playedByHuman(attackerSideHero);
+	hypotheticalBattle = std::make_shared<HypotheticBattle>(gameHandler.get(), callback->getBattle(BattleID(0)));
+	BattleEvaluator ofHuman(gameHandler, callback, hypotheticalBattle, damageCache, lichs,
+		attackerSideHero->getOwner(), BattleID(0), BattleSide::ATTACKER, 1.0f, 2);
+	EXPECT_EQ(ofHuman.selectStackAction(lichs).actionType, BattleActionID::WAIT);
 }
 
 TEST_F(BattleEvaluatorNeutralsTest, ShooterWaitsForWalkersWhileTheEnemyShooterIsBlinded)
@@ -1487,6 +1579,78 @@ TEST_F(BattleEvaluatorTest, HitsItsBlockerRatherThanWalkAwayIntoItsStrike)
 	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
 }
 
+TEST_F(BattleEvaluatorTest, OnlyQuickCombatOfAHumanWalksPastItsBlocker)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:dwarf"), BattleHex(161), 4);
+	const auto * blocker = addStack(BattleSide::ATTACKER, creatureByName("core:goblin"), BattleHex(160), 18);
+	addStack(BattleSide::ATTACKER, creatureByName("core:griffin"), BattleHex(93), 43);
+	addStack(BattleSide::ATTACKER, creatureByName("core:harpy"), BattleHex(184), 15);
+	// a unit that has not waited would wait instead of moving
+	ours->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	battle()->activeStack = ours->unitId();
+
+	const auto hitsTheBlocker = [&]
+	{
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, ours, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		const auto action = evaluator.selectStackAction(ours);
+
+		return action.actionType == BattleActionID::MELEE_ATTACK
+			&& action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue == blocker->getPosition();
+	};
+
+	playedByHuman(attackerSideHero);
+	EXPECT_TRUE(hitsTheBlocker());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_FALSE(hitsTheBlocker());
+}
+
+TEST_F(BattleEvaluatorTest, QuickCombatOfAHumanScoresAnAttackWithoutStrikesAndTheRiskOfTheHex)
+{
+	const auto scored = [&](const CStack * ours, const CStack * enemy, BattleHex from)
+	{
+		damageCache = DamageCache();
+		evaluateAsDefender();
+		// the constructor marks the cache it is given
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, ours,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return AttackPossibility::evaluate(BattleAttackInfo(ours, enemy, 0, false), from, damageCache, hypotheticalBattle);
+	};
+
+	playedByHuman(attackerSideHero);
+
+	for(const bool forHuman : {false, true})
+	{
+		if(forHuman)
+			playedByHuman(defenderSideHero);
+
+		// the guard next to our unit strikes it as it leaves
+		battle()->stacks.clear();
+		const auto * far = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+		const auto * leaving = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(10, 5), 30);
+		addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(11, 5), 20);
+		EXPECT_EQ(scored(leaving, far, BattleHex(6, 5)).opportunityDamageReduce == 0, forHuman);
+
+		// our unit ends the turn between two enemies
+		battle()->stacks.clear();
+		const auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 20);
+		const auto * flanked = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+		addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(9, 5), 20);
+		EXPECT_EQ(scored(flanked, enemy, flanked->getPosition()).positionRiskReduce == 0, forHuman);
+		EXPECT_EQ(AttackPossibility::riskOfStaying(flanked, damageCache, hypotheticalBattle) == 0, forHuman);
+
+		// the retaliation kills our unit next to the archers
+		battle()->stacks.clear();
+		const BattleHex strikeFrom(6, 5);
+		const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(5, 5), 20);
+		addStack(BattleSide::ATTACKER, creatureByName("core:archer"), strikeFrom.cloneInDirection(BattleHex::TOP_RIGHT), 100);
+		const auto * doomed = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(10, 5), 1);
+		EXPECT_EQ(scored(doomed, target, strikeFrom).shootersBlockedDmg > 0, forHuman);
+	}
+}
+
 /// What a waited Behemoth does with the enemy far out of its reach
 class BattleEvaluatorApproachTest : public BattleEvaluatorTest
 {
@@ -1732,6 +1896,7 @@ public:
 		startGame();
 		startSiege();
 		battle()->stacks.clear();
+		useComputerPlayers();
 		teachSpell(attackerSideHero, SpellID::EARTHQUAKE);
 	}
 

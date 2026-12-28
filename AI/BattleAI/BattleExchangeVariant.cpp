@@ -244,7 +244,7 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 	EvaluationResult result(targets.bestAction());
 
 	// a unit that waits takes the volleys of enemy shooters before it fires
-	const bool shootsUnderFire = hb->battleCanShoot(activeStack) && std::ranges::any_of(hb->battleAliveUnits(), [&](const battle::Unit * unit)
+	const bool shootsUnderFire = !damageCache.fightsForHuman && hb->battleCanShoot(activeStack) && std::ranges::any_of(hb->battleAliveUnits(), [&](const battle::Unit * unit)
 		{
 			return hb->battleMatchOwner(activeStack, unit) && unit->canMove() && hb->battleCanShoot(unit);
 		});

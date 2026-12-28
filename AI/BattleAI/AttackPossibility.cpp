@@ -466,6 +466,9 @@ float AttackPossibility::riskOfStaying(
 	const DamageCache & damageCache,
 	std::shared_ptr<CBattleInfoCallback> state)
 {
+	if(damageCache.fightsForHuman)
+		return 0;
+
 	return calculateDamageReduce(unit, estimatePositionRisk(*unit, {}, state), damageCache);
 }
 
@@ -492,7 +495,7 @@ AttackPossibility AttackPossibility::evaluate(
 
 	// enemies left behind strike before the first step, so this happens whatever unit is attacked from the hex
 	OpportunityAttacks strikes;
-	if(!attackInfo.shooting)
+	if(!attackInfo.shooting && !damageCache.fightsForHuman)
 		strikes = state->battleEstimateOpportunityAttacks(attacker, hex);
 
 	const int64_t strikeDamage = std::min<int64_t>(averageDmg(strikes.damage.damage), attacker->getAvailableHealth());
@@ -737,7 +740,7 @@ AttackPossibility AttackPossibility::evaluate(
 		}
 
 		// ending the turn flanked or with the back to an enemy makes a different hex the better choice
-		if(ap.attackerState->alive())
+		if(ap.attackerState->alive() && !damageCache.fightsForHuman)
 		{
 			auto ending = ap.attackerState;
 
@@ -770,7 +773,7 @@ AttackPossibility AttackPossibility::evaluate(
 		bestAp.shootersBlockedDmg = evaluateBlockedShootersDmg(attackInfo, hex, damageCache, state);
 
 		// a unit thinned by a free strike on the way, or killed by the retaliation, does not hold shooters for long
-		if(bestAp.attackerState && (bestAp.opportunityDamageReduce > 0 || !bestAp.attackerState->alive()))
+		if(!damageCache.fightsForHuman && bestAp.attackerState && (bestAp.opportunityDamageReduce > 0 || !bestAp.attackerState->alive()))
 			bestAp.shootersBlockedDmg = bestAp.shootersBlockedDmg * bestAp.attackerState->getAvailableHealth()
 				/ std::max<int64_t>(1, attacker->getAvailableHealth()); // a simulated spell may have killed it
 	}
