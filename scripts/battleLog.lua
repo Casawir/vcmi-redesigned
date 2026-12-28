@@ -56,7 +56,8 @@ function BattleLog.spellDamage(server, battle, spell, victim, damage, killed)
 	local replaceStrings = { spell:getNameTextID() }
 	if victim then
 		textID = "vcmi.battleWindow.log.damageToTarget.1"
-		table.insert(replaceStrings, creatureName(victim, victim:getCount()))
+		-- the casualties are already applied: name the stack by the creatures that were hit
+		table.insert(replaceStrings, creatureName(victim, victim:getCount() + killed))
 	end
 
 	server:appendLog(battle, {

@@ -378,6 +378,30 @@ TEST_F(SpellcastActionTest, heroSpellRemovesDisintegratedUnitAtOnce)
 	EXPECT_TRUE(victim->isGhost());
 }
 
+TEST_F(SpellcastActionTest, spellDamageLineNamesTheUnitsThatWereHit)
+{
+	startGame();
+	startBattle();
+
+	const CStack * ally = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, stackCount);
+	const CreatureID archangel = creatureByName("core:archangel");
+	const CStack * victim = addStack(BattleSide::DEFENDER, archangel, enemyHex, 2);
+	injure(victim, victim->getAvailableHealth() / 2 - 1); // one archangel has 1 health left
+	teachSpell(attackerSideHero, SpellID::MAGIC_ARROW);
+	battle()->activeStack = ally->unitId();
+	server.battleLog.clear();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::MAGIC_ARROW, victim));
+	ASSERT_EQ(victim->getCount(), 1);
+
+	const std::string plural = archangel.toEntity(LIBRARY)->getNamePluralTextID();
+	EXPECT_TRUE(std::ranges::any_of(server.battleLog, [&](const MetaString & line)
+	{
+		const auto textIDs = textIDsOf(line);
+		return vstd::contains(textIDs, std::string("vcmi.battleWindow.log.damageToTarget.1")) && vstd::contains(textIDs, plural);
+	}));
+}
+
 TEST_F(SpellcastActionTest, heroCastsOnlyOncePerRound)
 {
 	startGame();
