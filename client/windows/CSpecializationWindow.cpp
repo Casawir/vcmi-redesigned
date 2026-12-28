@@ -140,9 +140,15 @@ void CSpecializationWindow::addEntry(const std::string & id, const Rect & cell)
 		OBJECT_CONSTRUCTION;
 		description->setText(descriptionOf(id));
 		descriptionIcon = makePicture(id, descriptionIconPosition);
-		redraw();
 		if(!offered)
+		{
+			// the tick must not take another specialization than the one described below
+			selected = -1;
+			selectionFrame.reset();
+			ok->block(owner != nullptr);
+			redraw();
 			return;
+		}
 
 		selected = static_cast<int>(vstd::find_pos(options, id));
 		selectionFrame = std::make_shared<TransparentFilledRectangle>(
