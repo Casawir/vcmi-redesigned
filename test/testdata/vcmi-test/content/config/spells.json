@@ -35,6 +35,107 @@
 			"indifferent" : true
 		}
 	},
+	// A timed effect which adds up when cast again
+	"testStackingHaste" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "testStackingHaste",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 5,
+				"power" : 0,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"effect" : {
+						"type" : "core:timed",
+						"cumulative" : true,
+						"bonus" : {
+							"speed" : { "type" : "STACKS_SPEED", "val" : 3, "duration" : "N_TURNS" }
+						}
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
+	// A timed bonus which a limiter hides from units that do not shoot
+	"testShooterHaste" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "testShooterHaste",
+		"school" : {},
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 5,
+				"power" : 0,
+				"range" : "0",
+				"targetModifier" : { "smart" : true },
+				"battleEffects" : {
+					"effect" : {
+						"type" : "core:timed",
+						"bonus" : {
+							"speed" : { "type" : "STACKS_SPEED", "val" : 3, "duration" : "N_TURNS" },
+							"shooters" : { "type" : "BLOCKS_RANGED_RETALIATION", "duration" : "N_TURNS", "limiters" : [ "SHOOTER_ONLY" ] }
+						}
+					}
+				}
+			},
+			"none" : {},
+			"basic" : {},
+			"advanced" : {},
+			"expert" : {}
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
+	// Slayer in the older config format, with effects instead of battleEffects
+	"testLegacySlayer" :
+	{
+		"type" : "combat",
+		"targetType" : "CREATURE",
+		"name" : "testLegacySlayer",
+		"school" : { "fire" : true },
+		"level" : 1,
+		"power" : 0,
+		"graphics" : {},
+		"levels" : {
+			"base" : {
+				"description" : "",
+				"cost" : 5,
+				"power" : 0,
+				"range" : "0",
+				"targetModifier" : { "smart" : true }
+			},
+			"none" : { "effects" : { "slayer" : { "type" : "SLAYER", "val" : 8, "addInfo" : 2, "duration" : "N_TURNS" } } },
+			// cumulativeEffects beside effects are ignored by the game
+			"basic" : { "effects" : { "slayer" : { "type" : "SLAYER", "val" : 8, "addInfo" : 2, "duration" : "N_TURNS" } },
+				"cumulativeEffects" : { "luck" : { "type" : "LUCK", "val" : 1, "duration" : "N_TURNS" } } },
+			"advanced" : { "effects" : { "slayer" : { "type" : "SLAYER", "val" : 8, "addInfo" : 2, "duration" : "N_TURNS" } } },
+			"expert" : { "effects" : { "slayer" : { "type" : "SLAYER", "val" : 8, "addInfo" : 3, "duration" : "N_TURNS" } } }
+		},
+		"flags" : {
+			"positive" : true
+		}
+	},
 	// Paid in resources instead of mana, which no core spell is
 	"testResourceSpell" :
 	{
