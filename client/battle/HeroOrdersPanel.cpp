@@ -213,7 +213,9 @@ void HeroOrdersPanel::create(bool column)
 		if(armed)
 			hover->hoverText += " (" + LIBRARY->generaltexth->translate("vcmi.battleWindow.heroOrders.armed") + ")";
 		std::vector<std::string> refusal;
-		if(!ready)
+		// loaded arrows are not dimmed, but still need the reason why a click does nothing; an armed counterspell
+		// is refused as used up, which reads as if it was gone
+		if(!castable && !armed)
 			problem.getAll(refusal);
 		const std::string reason = refusal.empty() ? std::string() : refusal.front();
 		if(!reason.empty())
