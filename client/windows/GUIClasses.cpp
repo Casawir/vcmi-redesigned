@@ -520,8 +520,13 @@ public:
 		const int columnWidth = std::min<int>(300, (ENGINE->screenDimensions().x - 2 * margin) / static_cast<int>(levels.size()) - 2 * margin);
 
 		pos.w = margin + static_cast<int>(levels.size()) * (columnWidth + margin);
-		// created first, to lie below the text. Its height follows the longest column
+		// created first, to lie below the text. Its height follows the longest column, as that of the frames
 		backdrop = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(0, 0, pos.w, 1));
+		for(int i = 0; i < static_cast<int>(levels.size()); ++i)
+		{
+			const Rect frame(margin + i * (columnWidth + margin) - padding, margin - padding, columnWidth + 2 * padding, 1);
+			frames.push_back(std::make_shared<TransparentFilledRectangle>(frame, ColorRGBA(0, 0, 0, 60), ColorRGBA(128, 100, 75)));
+		}
 
 		int height = 0;
 		for(const auto & [level, text] : levels)
@@ -532,11 +537,8 @@ public:
 			height = std::max(height, columns.back()->textSize.y);
 		}
 
-		for(int i = 0; i < static_cast<int>(columns.size()); ++i)
-		{
-			const Rect frame(margin + i * (columnWidth + margin) - padding, margin - padding, columnWidth + 2 * padding, textTop - margin + height + 2 * padding);
-			frames.push_back(std::make_shared<TransparentFilledRectangle>(frame, ColorRGBA(0, 0, 0, 0), ColorRGBA(128, 100, 75)));
-		}
+		for(const auto & frame : frames)
+			frame->pos.h = textTop - margin + height + 2 * padding;
 
 		pos.h = backdrop->pos.h = textTop + height + margin;
 		updateShadow();

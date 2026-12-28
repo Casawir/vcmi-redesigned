@@ -153,6 +153,7 @@ BattleFieldController::BattleFieldController(BattleInterface & owner):
 	cellShade = ENGINE->renderHandler().loadImage(ImagePath::builtin("CCELLSHD.BMP"), EImageBlitMode::SIMPLE);
 	cellUnitMovementHighlight = ENGINE->renderHandler().loadImage(ImagePath::builtin("UnitMovementHighlight.PNG"), EImageBlitMode::COLORKEY);
 	cellUnitMaxMovementHighlight = ENGINE->renderHandler().loadImage(ImagePath::builtin("UnitMaxMovementHighlight.PNG"), EImageBlitMode::COLORKEY);
+	warningPlate = ENGINE->renderHandler().loadImage(ImagePath::builtin("DIBOXBCK"), EImageBlitMode::OPAQUE);
 
 	rangedFullDamageLimitImages = ENGINE->renderHandler().loadAnimation(AnimationPath::builtin("battle/rangeHighlights/rangeHighlightsGreen.json"), EImageBlitMode::COLORKEY);
 	shootingRangeLimitImages = ENGINE->renderHandler().loadAnimation(AnimationPath::builtin("battle/rangeHighlights/rangeHighlightsRed.json"), EImageBlitMode::COLORKEY);
@@ -1166,15 +1167,16 @@ void BattleFieldController::showCursorNote(Canvas & canvas) const
 	{
 		// a plate behind the mark, so that it stays readable over the picture of a unit
 		const auto font = ENGINE->renderHandler().loadFont(FONT_BIG);
-		const Point size(24, static_cast<int>(font->getLineHeight()) + 8);
+		const Point size(22, static_cast<int>(font->getLineHeight()) + 2);
 		const Rect image(cursor - ENGINE->cursor().getPivotOffset(), ENGINE->cursor().getCurrentImage()->dimensions());
 		// above the cursor picture, or left of it where the battlefield ends above
 		Point position(image.center().x - size.x / 2, image.y - size.y);
 		if(position.y < pos.y)
 			position = Point(image.x - size.x, image.center().y - size.y / 2);
 		const Rect plate(position, size);
-		canvas.drawColor(plate, ColorRGBA(110, 12, 8));
-		canvas.drawBorder(plate, ColorRGBA(232, 196, 96), 2);
+		canvas.draw(warningPlate, position, Rect(Point(), size));
+		canvas.drawColorBlended(plate, ColorRGBA(140, 0, 0, 170)); // red leather
+		canvas.drawBorder(plate, ColorRGBA(255, 231, 132), 1); // the gold of the stack size box
 		canvas.drawText(plate.center(), FONT_BIG, Colors::YELLOW, ETextAlignment::CENTER, "!");
 		noteBottom = std::min(noteBottom, position.y);
 	}
