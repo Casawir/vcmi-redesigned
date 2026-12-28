@@ -360,6 +360,26 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 {
 	const auto action = chooseStackAction(stack);
 
+	// A war machine's free ability takes no turn. What a script gives for it is missing from the simulation,
+	// where only its price shows, so a computer player casts it as soon as the machine has a target.
+	// The attack chosen above stays cached, and spells of the hero are judged against it
+	if(!damageCache.fightsForHuman && !targets->possibleAttacks.empty() && stack->canCast()
+		&& stack->hasBonusOfType(BonusType::SIEGE_WEAPON))
+	{
+		const auto abilities = stack->getBonusesOfType(BonusType::SPELLCASTER);
+		for(const auto & bonus : *abilities)
+		{
+			const auto spellID = bonus->subtype.as<SpellID>();
+			if(bonus->parameters || !spellID.hasValue())
+				continue;
+
+			const auto * spell = spellID.toSpell();
+			if(spell->canCastWithoutSkip() && spell->getTargetType() == spells::AimType::NOTHING
+				&& spell->canBeCast(cb->getBattle(battleID).get(), spells::Mode::CREATURE_ACTIVE, stack))
+				return BattleAction::makeUnitSpell(stack, battle::Target(), spellID);
+		}
+	}
+
 	const bool wipesOutTarget = action.actionType == BattleActionID::MELEE_ATTACK && cachedAttack.ap && cachedAttack.ap->defenderDead;
 
 	if(action.actionType == BattleActionID::UNIT_SPELL || wipesOutTarget || !waitsInFirstRound(stack))
