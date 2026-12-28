@@ -270,6 +270,37 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroSpecialtyCountsForASkill
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::OFFENCE, SecondarySkill::ARCHERY}), SecondarySkill::ARCHERY);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesFirstAidOnlyWithATent)
+{
+	startGame();
+	ASSERT_EQ(fighter->getArt(ArtifactPosition::MACH3), nullptr);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::AIR_MAGIC);
+
+	NewArtifact tent;
+	tent.artHolder = fighter->id;
+	tent.artId = ArtifactID::FIRST_AID_TENT;
+	tent.pos = ArtifactPosition::MACH3;
+	gameState()->apply(tent);
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::FIRST_AID);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::ARMORER}), SecondarySkill::ARMORER);
+}
+
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, anotherWarMachineInTheTentSlotIsNoReasonForFirstAid)
+{
+	startGame();
+
+	// a mod may give its own war machine the slot of the tent
+	NewArtifact machine;
+	machine.artHolder = fighter->id;
+	machine.artId = ArtifactID::AMMO_CART;
+	machine.pos = ArtifactPosition::MACH3;
+	gameState()->apply(machine);
+	ASSERT_NE(fighter->getArt(ArtifactPosition::MACH3), nullptr);
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::AIR_MAGIC);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aWizardTakesWisdomBeforeOffense)
 {
 	startGame(1, "solmyr");

@@ -52,6 +52,8 @@ namespace
 {
 // left for recruiting and building after a war machine is paid for
 constexpr int GOLD_KEPT_WHEN_BUYING_WAR_MACHINES = 5000;
+/// for the tent of a hero with First Aid, a skill which does nothing without it
+constexpr int GOLD_KEPT_WHEN_A_SKILL_NEEDS_THE_WAR_MACHINE = 1000;
 }
 
 AIGateway::AIGateway()
@@ -1060,7 +1062,10 @@ void AIGateway::buyWarMachines(const CGHeroInstance * hero)
 		if(warMachine == ArtifactID::AMMO_CART && !hasShooters)
 			continue;
 
-		if(nullkiller->getFreeGold() >= warMachine.toArtifact()->getPrice() + GOLD_KEPT_WHEN_BUYING_WAR_MACHINES)
+		const bool neededBySkill = warMachine == ArtifactID::FIRST_AID_TENT && hero->getSecSkillLevel(SecondarySkill::FIRST_AID) > 0;
+		const int goldKept = neededBySkill ? GOLD_KEPT_WHEN_A_SKILL_NEEDS_THE_WAR_MACHINE : GOLD_KEPT_WHEN_BUYING_WAR_MACHINES;
+
+		if(nullkiller->getFreeGold() >= warMachine.toArtifact()->getPrice() + goldKept)
 			cc->buyArtifact(hero, warMachine);
 	}
 }

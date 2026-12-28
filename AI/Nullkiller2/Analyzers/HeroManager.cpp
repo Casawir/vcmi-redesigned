@@ -116,6 +116,7 @@ const SecondarySkillEvaluator HeroManager::fighterLevelUpEvaluator = SecondarySk
 				{SecondarySkill::MYSTICISM, 0}
 			},
 			4),
+		std::make_shared<FirstAidRule>(),
 		std::make_shared<RuneSkillRule>()
 	});
 
@@ -576,6 +577,13 @@ void AtLeastOneMagicRule::evaluateScore(const CGHeroInstance * hero, SecondarySk
 
 	if(!heroHasAnyMagic)
 		score += 1;
+}
+
+void FirstAidRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
+{
+	// with the tent worth a little more than Air Magic and less than Armorer
+	if(skill == SecondarySkill::FIRST_AID)
+		score = hero->hasArt(ArtifactID::FIRST_AID_TENT, true) ? 7.5f : 0.0f;
 }
 
 void RuneSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
