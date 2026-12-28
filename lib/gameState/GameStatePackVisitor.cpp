@@ -272,8 +272,14 @@ void GameStatePackVisitor::visitChangeAlliance(ChangeAlliance & pack)
 			const auto mates = gs.getPlayerTeam(pack.player)->players;
 			gs.leaveAlliance(pack.player);
 			for(const auto mate : mates)
-				if(mate != pack.player)
-					gs.players.at(mate).brokenAlliances.insert(pack.player);
+			{
+				if(mate == pack.player)
+					continue;
+
+				gs.players.at(mate).brokenAlliances.insert(pack.player);
+				gs.players.at(mate).allianceEndDays[pack.player] = gs.day;
+				gs.players.at(pack.player).allianceEndDays[mate] = gs.day;
+			}
 			break;
 		}
 		case ChangeAlliance::EAction::NOTICE_SEEN:

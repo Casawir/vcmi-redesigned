@@ -20,6 +20,8 @@
 #include "../../lib/StartInfo.h"
 #include "../../lib/callback/CGameInfoCallback.h"
 #include "../../lib/gameState/CGameState.h"
+#include "../../lib/mapObjects/CGHeroInstance.h"
+#include "../../lib/mapObjects/CGTownInstance.h"
 
 namespace
 {
@@ -133,6 +135,27 @@ bool DiplomacyActivity::request(CGameHandler & gh, PlayerColor player, PlayerCol
 		tell(gh, player, "vcmi.alliance.offerSent", other);
 	}
 	return true;
+}
+
+std::optional<PlayerColor> DiplomacyActivity::findFormerAlly(const CGameHandler & gh, const CGHeroInstance & attacker, const CGObjectInstance & target)
+{
+	std::vector<const CGObjectInstance *> defenders = {&target};
+
+	// a hero inside a town defends it, whoever owns the town
+	const auto * hero = dynamic_cast<const CGHeroInstance *>(&target);
+	if(const auto * town = hero ? hero->getVisitedTown() : dynamic_cast<const CGTownInstance *>(&target))
+		defenders = {town, town->getVisitingHero(), town->getGarrisonHero()};
+
+	for(const auto * defender : defenders)
+		if(defender && gh.gameState().endedAllianceToday(attacker.getOwner(), defender->getOwner()))
+			return defender->getOwner();
+
+	return std::nullopt;
+}
+
+void DiplomacyActivity::refuseAttack(CGameHandler & gh, PlayerColor player, PlayerColor formerAlly)
+{
+	tell(gh, player, "vcmi.alliance.truce", formerAlly);
 }
 
 void DiplomacyActivity::announceBroken(CGameHandler & gh, PlayerColor player)

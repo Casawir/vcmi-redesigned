@@ -132,9 +132,12 @@ public:
 	CBonusSystemNode & getSpecialTerrainNode(BattleField terrain);
 
 	PlayerRelations getPlayerRelations(PlayerColor color1, PlayerColor color2) const override;
-	/// Returns false if both players are still playing simultaneous turns without contact,
-	/// which means that interaction between them is not allowed yet
+	/// Returns false if both players are still playing simultaneous turns without contact
+	/// or their alliance ended today, which means that interaction between them is not allowed yet
 	bool isContactAllowed(PlayerColor color1, PlayerColor color2) const;
+
+	/// Whether the alliance of the two ended today, which delays attacks between them until the next day
+	bool endedAllianceToday(PlayerColor first, PlayerColor second) const;
 
 	/// Whether the two may become allies: both still play, are not allied yet and neither team has a computer player
 	bool canFormAlliance(PlayerColor first, PlayerColor second) const;

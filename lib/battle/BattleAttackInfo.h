@@ -53,6 +53,7 @@ struct DLL_LINKAGE BattleAttackInfo
 	bool unluckyStrike = false;
 	bool deathBlow     = false;
 	bool doubleDamage  = false;
+	bool spellDoubleDamage = false;
 	bool retaliation   = false;
 
 	BattleAttackInfo(const battle::Unit * Attacker, const battle::Unit * Defender, int chargeDistance, bool Shooting);

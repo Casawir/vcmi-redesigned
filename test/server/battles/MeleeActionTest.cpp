@@ -15,6 +15,8 @@
 #include "../../../lib/battle/BattleInfo.h"
 #include "../../../lib/battle/actions/BattleActionType.h"
 #include "../../../lib/bonuses/Bonus.h"
+#include "../../../lib/bonuses/BonusCustomTypes.h"
+#include "../../../lib/spells/CSpell.h"
 
 namespace
 {
@@ -482,3 +484,60 @@ TEST_F(MeleeOptionTest, breathPreviewNamesUnitBehindTarget)
 	EXPECT_THAT(shown.affectedUnits, ::testing::ElementsAre(behind->unitId()));
 	EXPECT_THAT(shown.shadedHexes, ::testing::UnorderedElementsAre(attackFrom, attackFrom.cloneInDirection(BattleHex::LEFT)));
 }
+
+namespace
+{
+
+struct ReducedAttackCase
+{
+	const char * name;
+	bool shooting;
+	BonusSubtypeID damageType;
+	BonusDuration::Type duration;
+	BonusSource source;
+	bool noted;
+};
+
+}
+
+class ReducedAttackLogTest : public MeleeActionTest, public ::testing::WithParamInterface<ReducedAttackCase>
+{
+public:
+	static constexpr int archer = 2;
+};
+
+/// Evasion casts a spell on the target that weakens one attack, the damage line names that spell
+TEST_P(ReducedAttackLogTest, namesTheSpellThatWeakenedThisAttackOnly)
+{
+	const auto & scenario = GetParam();
+	const SpellID spell(SpellID::SLOW);
+	startGame();
+	startBattle();
+
+	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(scenario.shooting ? archer : pikeman), scenario.shooting ? attackerStart : attackFrom, stackCount);
+	CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), targetHex, stackCount);
+	target->addNewBonus(std::make_shared<Bonus>(scenario.duration, BonusType::GENERAL_DAMAGE_REDUCTION, scenario.source, 40, BonusSourceID(spell), scenario.damageType));
+
+	server.battleLog.clear();
+	if(scenario.shooting)
+		ASSERT_TRUE(act(BattleAction::makeRangedAttack(attacker, target)));
+	else
+		ASSERT_TRUE(attack(attacker, targetHex));
+
+	ASSERT_FALSE(server.battleLog.empty());
+	const auto textIDs = textIDsOf(server.battleLog.front());
+	EXPECT_EQ(textIDs.back() == spell.toEntity(LIBRARY)->getNameTextID(), scenario.noted);
+	// the retaliation is another attack
+	for(size_t line = 1; line < server.battleLog.size(); ++line)
+		EXPECT_FALSE(vstd::contains(textIDsOf(server.battleLog[line]), spell.toEntity(LIBRARY)->getNameTextID()));
+}
+
+INSTANTIATE_TEST_SUITE_P(Scenarios, ReducedAttackLogTest, ::testing::Values(
+	ReducedAttackCase{"evadedBlow", false, BonusCustomSubtype::damageTypeMelee, BonusDuration::UNTIL_BEING_ATTACKED, BonusSource::SPELL_EFFECT, true},
+	ReducedAttackCase{"evadedShot", true, BonusCustomSubtype::damageTypeRanged, BonusDuration::UNTIL_BEING_ATTACKED, BonusSource::SPELL_EFFECT, true},
+	ReducedAttackCase{"blowIsNotEvadedLikeAShot", false, BonusCustomSubtype::damageTypeRanged, BonusDuration::UNTIL_BEING_ATTACKED, BonusSource::SPELL_EFFECT, false},
+	ReducedAttackCase{"shieldSpellLastsLonger", false, BonusCustomSubtype::damageTypeMelee, BonusDuration::N_TURNS, BonusSource::SPELL_EFFECT, false},
+	ReducedAttackCase{"petrifiedTarget", false, BonusCustomSubtype::damageTypeAll, BonusDuration::UNTIL_BEING_ATTACKED, BonusSource::SPELL_EFFECT, false},
+	ReducedAttackCase{"abilityOfTheTarget", false, BonusCustomSubtype::damageTypeMelee, BonusDuration::UNTIL_BEING_ATTACKED, BonusSource::CREATURE_ABILITY, false}
+),
+	[](const ::testing::TestParamInfo<ReducedAttackCase> & info) { return info.param.name; });

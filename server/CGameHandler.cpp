@@ -21,6 +21,7 @@
 #include "processors/PlayerMessageProcessor.h"
 #include "processors/TurnOrderProcessor.h"
 #include "activities/ActivityProcessor.h"
+#include "activities/DiplomacyActivity.h"
 #include "activities/LuaScriptActivity.h"
 #include "activities/MapActivities.h"
 #include "activities/SpellActivities.h"
@@ -944,6 +945,16 @@ bool CGameHandler::moveHero(ObjectInstanceID hid, int3 dst, EMovementMode moveme
 
 	if (transit && !canFly && !(canWalkOnSea && t.isWater()) && !canTransitOverObject)
 		return complainRet("Hero cannot transit over this tile!");
+
+	if(objectToVisit && !transit && !embarking)
+	{
+		if(const auto formerAlly = DiplomacyActivity::findFormerAlly(*this, *h, *objectToVisit))
+		{
+			sendAndApply(tmh);
+			DiplomacyActivity::refuseAttack(*this, h->getOwner(), *formerAlly);
+			return false;
+		}
+	}
 
 	//several generic blocks of code
 

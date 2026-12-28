@@ -15,6 +15,7 @@
 #include "../../../server/battles/BattleProcessor.h"
 #include "../../../lib/GameLibrary.h"
 #include "../../../lib/CCreatureHandler.h"
+#include "../../../lib/battle/BattleAction.h"
 #include "../../../lib/battle/BattleInfo.h"
 #include "../../../lib/networkPacks/PacksForClientBattle.h"
 #include <vcmi/ServerCallback.h>
@@ -143,3 +144,60 @@ TEST_F(BallistaDamageTest, SummonedBallistaScalesToo)
 	EXPECT_EQ(ballista->getMinDamage(true), baseDamage(false) * (heroAttack + 1));
 	EXPECT_EQ(ballista->getMaxDamage(true), baseDamage(true) * (heroAttack + 1));
 }
+
+namespace
+{
+
+struct EnchantedShotCase
+{
+	const char * name;
+	/// chance of the hero's double damage, no such skill if empty
+	std::optional<int> artilleryChance;
+	bool enchanted;
+	int multiplier;
+};
+
+}
+
+class BallistaEnchantedShotTest : public BallistaDamageTest, public ::testing::WithParamInterface<EnchantedShotCase>
+{
+};
+
+/// A spell on the ballista brings its own chance and percentage, next to those that Artillery gives to the hero
+TEST_P(BallistaEnchantedShotTest, SpellAndArtilleryDoubleTheBaseDamageSeparately)
+{
+	const auto & scenario = GetParam();
+	CStack * ballista = setUpBallista(0);
+	ASSERT_NE(ballista, nullptr);
+	CStack * target = addStack(BattleSide::DEFENDER, creatureByName("core:hornedDemon"), BattleHex(rightHex), targetCount);
+
+	const int defenceGap = ballista->getAttack(true) - target->getDefense(false);
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL, BonusSource::OTHER, defenceGap, BonusSourceID(), BonusSubtypeID(PrimarySkill::DEFENSE)));
+	forceMaximumDamage(ballista);
+
+	const auto grant = [](CBonusSystemNode & node, BonusSource source, int chance)
+	{
+		const BonusSubtypeID machine{CreatureID(CreatureID::BALLISTA)};
+		node.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BONUS_DAMAGE_CHANCE, source, chance, BonusSourceID(), machine));
+		node.addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::BONUS_DAMAGE_PERCENTAGE, source, 100, BonusSourceID(), machine));
+	};
+	if(scenario.artilleryChance)
+		grant(*attackerSideHero, BonusSource::SECONDARY_SKILL, *scenario.artilleryChance);
+	if(scenario.enchanted)
+		grant(*ballista, BonusSource::SPELL_EFFECT, 100);
+
+	const auto healthBefore = target->getAvailableHealth();
+	ASSERT_TRUE(act(BattleAction::makeRangedAttack(ballista, target)));
+
+	EXPECT_EQ(healthBefore - target->getAvailableHealth(), baseDamage(true) * scenario.multiplier);
+}
+
+INSTANTIATE_TEST_SUITE_P(Scenarios, BallistaEnchantedShotTest, ::testing::Values(
+	EnchantedShotCase{"plainShot", std::nullopt, false, 1},
+	EnchantedShotCase{"artilleryAlone", 100, false, 2},
+	EnchantedShotCase{"artilleryAloneThatFailsItsRoll", 0, false, 1},
+	EnchantedShotCase{"spellAlone", std::nullopt, true, 2},
+	EnchantedShotCase{"spellAndArtillery", 100, true, 3},
+	EnchantedShotCase{"spellAndArtilleryThatFailsItsRoll", 0, true, 2}
+),
+	[](const ::testing::TestParamInfo<EnchantedShotCase> & info) { return info.param.name; });

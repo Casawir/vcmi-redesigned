@@ -352,7 +352,7 @@ DEPRECATED. Configs and saves convert this bonus to [ADDITIONAL_ATTACK](#additio
 
 ### BONUS_DAMAGE_CHANCE
 
-Gives specific creature in affected army chance to deal additional damage (Artillery)
+Gives specific creature in affected army chance to deal additional damage (Artillery). A spell can also give it to the unit it is cast on, which is a separate chance that adds only the BONUS_DAMAGE_PERCENTAGE from spells
 
 - subtype: creature to give additional damage chance
 - val: chance to deal additional damage, percentage

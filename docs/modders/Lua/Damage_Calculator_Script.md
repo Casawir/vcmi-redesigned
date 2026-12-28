@@ -79,7 +79,7 @@ Each patch implements a single rule, so that a mod can drop or replace one of th
 
 - `attacker`, `defender` - the two units. See [Unit](../Lua_Reference/Unit.md)
 - `attackerHex`, `defenderHex` - positions used for this calculation. Estimated attacks may use positions different from the current unit positions
-- `shooting`, `luckyStrike`, `unluckyStrike`, `deathBlow`, `doubleDamage` - attack flags. Random flags are set only for server-side resolved attacks
+- `shooting`, `luckyStrike`, `unluckyStrike`, `deathBlow`, `doubleDamage`, `spellDoubleDamage` - attack flags. Random flags are set only for server-side resolved attacks
 - `chargeDistance` - hexes crossed to reach the target, used by jousting
 - `positionBonusPercent` - extra damage for backstab and flanking, in percent
 - `sweepReductionPercent` - damage that a unit loses if only `ATTACKS_ALL_ADJACENT` reaches it, in percent

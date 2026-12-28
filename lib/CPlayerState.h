@@ -95,6 +95,8 @@ public:
 	std::set<PlayerColor> brokenAlliances;
 	/// answers to alliance offers that this player is told about at the start of the next turn
 	std::vector<AllianceAnswer> allianceAnswers;
+	/// former allies and the day the alliance with them ended, the two cannot attack each other on that day
+	std::map<PlayerColor, int32_t> allianceEndDays;
 	TurnTimerInfo turnTimer;
 
 	PlayerState(IGameInfoCallback *cb);
@@ -170,6 +172,8 @@ public:
 		}
 		if(h.hasFeature(Handler::Version::ALLIANCE_ANSWERS))
 			h & allianceAnswers;
+		if(h.hasFeature(Handler::Version::ALLIANCE_END_DAYS))
+			h & allianceEndDays;
 	}
 
 	private:

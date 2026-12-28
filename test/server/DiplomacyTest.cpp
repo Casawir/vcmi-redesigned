@@ -21,10 +21,15 @@
 #include "../../lib/CPlayerState.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/StartInfo.h"
+#include "../../lib/bonuses/BonusParameters.h"
+#include "../../lib/bonuses/Limiters.h"
+#include "../../lib/bonuses/Propagators.h"
+#include "../../lib/bonuses/Updaters.h"
 #include "../../lib/mapObjects/CGHeroInstance.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/mapObjects/MiscObjects.h"
 #include "../../lib/mapping/CMap.h"
+#include "../../lib/serializer/CMemorySerializer.h"
 
 namespace
 {
@@ -62,6 +67,8 @@ protected:
 			.town({30, 30, 0}, FactionID::CASTLE, blue)
 			.hero({4, 20, 0}, HeroTypeID(0), red)
 			.hero({20, 30, 0}, HeroTypeID(1), blue)
+			.garrison(blueGarrisonPos, blue, {{CreatureID(0), 10}}, true)
+			.dwelling(blueDwellingPos, MapObjectSubID(0), blue)
 			// an obelisk has no data of its own in the map file
 			.terrainOverlay({18, 18, 0}, Obj::OBELISK);
 		if(withBot)
@@ -149,10 +156,62 @@ protected:
 		return text.find(name) != std::string::npos;
 	}
 
+	CGTownInstance * townOf(PlayerColor color) const
+	{
+		for(auto * town : findAll<CGTownInstance>())
+			if(town->getOwner() == color)
+				return town;
+		return nullptr;
+	}
+
+	void place(const CGHeroInstance * hero, const int3 & tile)
+	{
+		ChangeObjPos pack;
+		pack.objid = hero->id;
+		pack.nPos = tile;
+		pack.initiator = hero->getOwner();
+		gameState()->apply(pack);
+	}
+
+	/// One step of the hero onto the tile, as if ordered by its owner
+	bool step(const CGHeroInstance * hero, const int3 & tile)
+	{
+		return handler->moveHero(hero->id, hero->convertFromVisitablePos(tile), EMovementMode::STANDARD, false, hero->getOwner(), EPathfindingLayer::LAND);
+	}
+
+	/// Stands the hero below the object and orders it to step onto the object
+	bool visitFromBelow(const CGHeroInstance * hero, const CGObjectInstance * object)
+	{
+		place(hero, object->visitablePos() + int3(0, 1, 0));
+		return step(hero, object->visitablePos());
+	}
+
+	/// Red and blue become allies and red leaves the alliance on the same day
+	void breakAlliance()
+	{
+		// distant players share the first turn of the test and may not meet in it
+		startNextTurnOf(red);
+		gameState()->formAlliance(red, blue);
+		request(red, blue, true);
+		ASSERT_EQ(relations(), PlayerRelations::ENEMIES);
+		server->infoWindows.clear();
+	}
+
+	/// The only window of the player tells that the other player cannot be attacked yet
+	void expectRefusal(PlayerColor color, const std::string & formerAlly) const
+	{
+		const auto windows = windowsOf(color);
+		ASSERT_EQ(windows.size(), 1);
+		EXPECT_TRUE(mentions(windows.front(), formerAlly)) << windows.front();
+		EXPECT_EQ(server->infoWindows.front().text.getTextIDs(), std::vector<std::string>{"vcmi.alliance.truce"});
+	}
+
 	std::unique_ptr<GameHandlerTestServer> server;
 	std::unique_ptr<CGameHandler> handler;
 
 	const int3 redTownTile{8, 8, 0};
+	const int3 blueGarrisonPos{26, 18, 0};
+	const int3 blueDwellingPos{14, 26, 0};
 };
 
 }
@@ -385,4 +444,149 @@ TEST_F(DiplomacyTest, declinedOfferIsToldToTheProposerAtTheirTurnStart)
 	ASSERT_EQ(windowsOf(red).size(), 1);
 	EXPECT_TRUE(mentions(windowsOf(red).front(), "Bea")) << windowsOf(red).front();
 	EXPECT_TRUE(player(red).allianceAnswers.empty());
+}
+
+TEST_F(DiplomacyTest, formerAlliesCannotFightOnTheDayTheAllianceWasBroken)
+{
+	start(true);
+	const auto * redHero = findHeroByOwner(red);
+	const auto * blueHero = findHeroByOwner(blue);
+	breakAlliance();
+
+	place(redHero, blueHero->visitablePos() + int3(0, 1, 0));
+	const int3 redTile = redHero->visitablePos();
+	const int movement = redHero->movementPointsRemaining();
+	EXPECT_FALSE(step(redHero, blueHero->visitablePos()));
+
+	EXPECT_EQ(gameState()->getBattle(red), nullptr);
+	EXPECT_EQ(redHero->visitablePos(), redTile);
+	EXPECT_EQ(redHero->movementPointsRemaining(), movement);
+	expectRefusal(red, "Bea");
+
+	// the player that was left cannot strike first either
+	server->infoWindows.clear();
+	EXPECT_FALSE(step(blueHero, redTile));
+	EXPECT_EQ(gameState()->getBattle(blue), nullptr);
+	expectRefusal(blue, "Ada");
+}
+
+TEST_F(DiplomacyTest, formerAlliesMayFightFromTheNextDay)
+{
+	start(true);
+	const auto * redHero = findHeroByOwner(red);
+	const auto * blueHero = findHeroByOwner(blue);
+	breakAlliance();
+	const auto day = gameState()->day;
+
+	startNextTurnOf(red);
+	ASSERT_EQ(gameState()->day, day + 1);
+	server->infoWindows.clear();
+	visitFromBelow(redHero, blueHero);
+
+	EXPECT_NE(gameState()->getBattle(red), nullptr);
+	EXPECT_TRUE(windowsOf(red).empty());
+}
+
+TEST_F(DiplomacyTest, formerAlliesCannotCaptureOnTheDayTheAllianceWasBroken)
+{
+	start(true);
+	const auto * redHero = findHeroByOwner(red);
+	const std::vector<const CGObjectInstance *> targets = {townOf(blue), findFirst<CGGarrison>(), findObjectAt(blueDwellingPos)};
+	breakAlliance();
+
+	for(const auto * target : targets)
+	{
+		ASSERT_NE(target, nullptr);
+		SCOPED_TRACE(target->visitablePos().toString());
+		server->infoWindows.clear();
+
+		EXPECT_FALSE(visitFromBelow(redHero, target));
+
+		EXPECT_EQ(target->getOwner(), blue);
+		EXPECT_EQ(gameState()->getBattle(red), nullptr);
+		expectRefusal(red, "Bea");
+	}
+
+	startNextTurnOf(red);
+	visitFromBelow(redHero, townOf(blue));
+	EXPECT_EQ(townOf(blue), nullptr);
+}
+
+TEST_F(DiplomacyTest, formerAllyInATownOfAThirdPlayerCannotBeAttackedOnTheSameDay)
+{
+	start(true, true);
+	breakAlliance();
+	gameState()->formAlliance(blue, green);
+	auto * town = townOf(green);
+	auto * blueHero = findHeroByOwner(blue);
+	place(blueHero, town->visitablePos());
+	town->setVisitingHero(blueHero);
+
+	EXPECT_FALSE(visitFromBelow(findHeroByOwner(red), town));
+
+	EXPECT_EQ(gameState()->getBattle(red), nullptr);
+	expectRefusal(red, "Bea");
+}
+
+TEST_F(DiplomacyTest, playersThatWereNotAlliedMayFightOnTheDayOfTheBreak)
+{
+	start(true);
+	breakAlliance();
+	const auto * redHero = findHeroByOwner(red);
+
+	visitFromBelow(redHero, townOf(bot));
+
+	EXPECT_EQ(townOf(bot), nullptr);
+}
+
+TEST_F(DiplomacyTest, alliesAgainOnTheSameDayMayMeet)
+{
+	start(true);
+	breakAlliance();
+	gameState()->formAlliance(red, blue);
+
+	EXPECT_TRUE(visitFromBelow(findHeroByOwner(red), townOf(blue)));
+
+	EXPECT_TRUE(windowsOf(red).empty());
+}
+
+/// Computer players ask this before they choose a target
+TEST_F(DiplomacyTest, contactOfFormerAlliesIsNotAllowedUntilTheNextDay)
+{
+	start(true);
+	breakAlliance();
+
+	EXPECT_FALSE(gameState()->isContactAllowed(red, blue));
+	EXPECT_FALSE(gameState()->isContactAllowed(blue, red));
+	EXPECT_TRUE(gameState()->isContactAllowed(red, bot));
+
+	startNextTurnOf(red);
+	EXPECT_TRUE(gameState()->isContactAllowed(red, blue));
+}
+
+TEST_F(DiplomacyTest, formerAlliesCannotFightAfterTheGameIsLoaded)
+{
+	start(true);
+	breakAlliance();
+
+	gameState()->loadFromMemory(gameState()->saveToMemory(), nullptr);
+
+	EXPECT_FALSE(gameState()->isContactAllowed(red, blue));
+	EXPECT_FALSE(gameState()->isContactAllowed(blue, red));
+}
+
+TEST_F(DiplomacyTest, playerOfAnOlderSaveHasNoTruce)
+{
+	start(true);
+	breakAlliance();
+
+	CMemorySerializer serializer;
+	serializer.oser.version = ESerializationVersion::OPENING_DAMAGE_SPELL;
+	serializer.iser.version = ESerializationVersion::OPENING_DAMAGE_SPELL;
+	serializer.oser & player(red);
+	PlayerState loaded(gameState().get());
+	serializer.iser & loaded;
+
+	EXPECT_TRUE(serializer.isFullyRead());
+	EXPECT_TRUE(loaded.allianceEndDays.empty());
 }

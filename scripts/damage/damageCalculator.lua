@@ -283,11 +283,15 @@ function Script:getDeathBlowFactor(info)
 end
 
 function Script:getDoubleDamageFactor(info)
-	if not info.doubleDamage then return 0 end
+	if not info.doubleDamage and not info.spellDoubleDamage then return 0 end
+	if not hasBonusOfType(info.attackerBonuses, "BONUS_DAMAGE_PERCENTAGE") then return 0 end
 
 	local ownKey = info.attacker:getCreature():getJsonKey()
 
-	return getBonusValueOfSubtype(info.attacker, info.attackerBonuses, "BONUS_DAMAGE_PERCENTAGE", ownKey) / 100
+	return info.attacker:getBonuses({type = "BONUS_DAMAGE_PERCENTAGE", subtype = ownKey}):filter(function(bonus)
+		if bonus:getSource() == ENUM.BonusSource.spellEffect then return info.spellDoubleDamage end
+		return info.doubleDamage
+	end):totalValue() / 100
 end
 
 --- Hate of the creature being struck.

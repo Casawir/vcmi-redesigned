@@ -34,6 +34,7 @@
 #include "../gui/WindowHandler.h"
 #include "media/IMusicPlayer.h"
 #include "media/ISoundPlayer.h"
+#include "render/CAnimation.h"
 #include "render/Canvas.h"
 #include "render/IImage.h"
 #include "render/IRenderHandler.h"
@@ -322,7 +323,15 @@ void BattleInterface::stackIsCatapulting(const CatapultAttack & ca)
 
 	// a spell-caused catapult (earthquake, attacker == -1) applied while a hero cast is mid-flight must play
 	// at the caster's climax (HIT stage); otherwise the wall explosions appear before the hero's cast animation
-	if (ca.attacker == -1 && !awaitingEvents.empty())
+	// before the first round the battle window has only just opened, so the undamaged walls are shown for a while first
+	const bool battleOpens = ca.attacker == -1 && round == 0;
+	if (battleOpens && !wallsShownBeforeHit)
+	{
+		wallsShownBeforeHit = true;
+		addToAnimationStage(EAnimationEvents::BEFORE_HIT, [this](){ stacksController->addNewAnim(new DummyAnimation(*this, 45)); });
+	}
+
+	if (battleOpens || (ca.attacker == -1 && !awaitingEvents.empty()))
 		addToAnimationStage(EAnimationEvents::HIT, [this, ca](){ siegeController->stackIsCatapulting(ca); });
 	else
 		siegeController->stackIsCatapulting(ca);
@@ -450,13 +459,15 @@ void BattleInterface::spellCast(const BattleSpellCast * sc)
 		}
 	}
 
-	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile, opacity, countered = sc->countered](){
+	addToAnimationStage(EAnimationEvents::HIT, [this, spell, targetedTile, opacity, countered = sc->countered, side = sc->side](){
 		if(countered)
 		{
 			ENGINE->sound().playSound(AudioPath::builtin("ANTIMAGK"));
-			// a spell without a target hex has no place for the picture
+			const CSpell * antiMagic = SpellID(SpellID::ANTI_MAGIC).toSpell();
 			if(targetedTile.isValid())
-				displaySpellEffect(SpellID(SpellID::ANTI_MAGIC).toSpell(), targetedTile);
+				displaySpellEffect(antiMagic, targetedTile);
+			else
+				displaySpellEffectOverHero(antiMagic, side);
 		}
 		else
 			displaySpellHit(spell, targetedTile, opacity);
@@ -657,6 +668,21 @@ void BattleInterface::displaySpellEffect(const CSpell * spell, const BattleHex &
 {
 	if(spell)
 		displaySpellAnimationQueue(spell, spell->animationInfo.affect, destinationTile, false, opacity);
+}
+
+void BattleInterface::displaySpellEffectOverHero(const CSpell * spell, BattleSide side)
+{
+	const auto hero = side == BattleSide::DEFENDER ? defendingHero : attackingHero;
+	const Point middle = hero->pos.center() - fieldController->pos.topLeft();
+
+	for(const auto & animation : spell->animationInfo.affect)
+	{
+		if(animation.resourceName.empty())
+			continue;
+
+		const auto picture = ENGINE->renderHandler().loadAnimation(animation.resourceName, EImageBlitMode::SIMPLE)->getImage(0);
+		stacksController->addNewAnim(new EffectAnimation(*this, animation.resourceName, middle - picture->dimensions() / 2, EffectAnimation::FORCE_ON_TOP));
+	}
 }
 
 void BattleInterface::displaySpellHit(const CSpell * spell, const BattleHex & destinationTile, float opacity)

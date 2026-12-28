@@ -766,6 +766,11 @@ void BattleActionProcessor::rollAttackFlags(const CBattleInfoCallback & battle, 
 		if (gameHandler->randomizer->rollCombatAbility(ownerArmy, chance))
 			bat.flags |= BattleAttack::BALLISTA_DOUBLE_DMG;
 	}
+
+	// a spell gives the chance to the unit itself, which also carries the bonuses of its hero rolled above
+	const auto chanceFromSpells = Selector::typeSubtype(BonusType::BONUS_DAMAGE_CHANCE, BonusSubtypeID(attacker->creatureId())).And(Selector::sourceTypeSel(BonusSource::SPELL_EFFECT));
+	if(gameHandler->randomizer->rollCombatAbility(ownerArmy, attacker->valOfBonuses(chanceFromSpells)))
+		bat.flags |= BattleAttack::SPELL_DOUBLE_DMG;
 }
 
 void BattleActionProcessor::describeUpcomingAttack(BattleEventPayload & payload, const CStack * defender, const battle::Units & secondaryTargets) const
@@ -906,11 +911,20 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 
 	// read before the attack is applied, while the primary target is still alive and in place; used by the battle log
 	AttackPositionBonus positionBonus;
+	SpellID weakenedBy;
 	if(defender)
 	{
 		BattleAttackInfo bai(attacker, defender, 0, attack.ranged);
 		bai.retaliation = attack.counter;
 		positionBonus = battle.battleGetPositionBonus(bai);
+
+		// Evasion and similar abilities cast a spell on the target that reduces the damage of one attack
+		const auto damageType = attack.ranged ? BonusCustomSubtype::damageTypeRanged : BonusCustomSubtype::damageTypeMelee;
+		const auto oneAttackReduction = Selector::typeSubtype(BonusType::GENERAL_DAMAGE_REDUCTION, damageType)
+			.And(Selector::sourceTypeSel(BonusSource::SPELL_EFFECT))
+			.And(Bonus::UntilBeingAttacked);
+		if(const auto reduction = defender->getFirstBonus(oneAttackReduction); reduction && reduction->val > 0)
+			weakenedBy = reduction->sid.as<SpellWithMasteryID>().getSpellID();
 	}
 
 	{
@@ -957,6 +971,12 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 			addGenericDamageLog(blm, attackerState, totalDamage);
 		}
 		positionBonus.addText(blm.lines.back());
+		if(weakenedBy.hasValue())
+		{
+			blm.lines.back().appendRawString(" ");
+			blm.lines.back().appendName(weakenedBy);
+			blm.lines.back().appendRawString(".");
+		}
 
 		if(defender)
 			addGenericKilledLog(blm, defender, totalKills, multipleTargets);
@@ -1144,6 +1164,7 @@ void BattleActionProcessor::applyBattleEffects(const CBattleInfoCallback & battl
 	BattleAttackInfo bai(attackerState.get(), def, distance, bat.shot());
 	bai.deathBlow = bat.deathBlow();
 	bai.doubleDamage = bat.ballistaDoubleDmg();
+	bai.spellDoubleDamage = bat.spellDoubleDmg();
 	// SoD: lucky strike only affects creature that was directly attacked; HotA: affects every target of a multi-target attack
 	bai.luckyStrike  = bat.lucky() && (!secondary || gameHandler->gameInfo().getSettings().getBoolean(EGameSettings::COMBAT_LUCKY_STRIKE_AFFECTS_ALL_TARGETS));
 	bai.unluckyStrike  = bat.unlucky();

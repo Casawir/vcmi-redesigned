@@ -1346,6 +1346,7 @@ void CGameState::formAlliance(PlayerColor host, PlayerColor joining)
 		{
 			players.at(member).allianceOffers.erase(other);
 			players.at(member).brokenAlliances.erase(other);
+			players.at(member).allianceEndDays.erase(other);
 		}
 
 	recountObelisks(team);
@@ -1403,7 +1404,17 @@ bool CGameState::isContactAllowed(PlayerColor color1, PlayerColor color2) const
 	if (color2 < color1)
 		std::swap(color1, color2);
 
-	return !blockedContacts.count({color1, color2});
+	return !blockedContacts.count({color1, color2}) && !endedAllianceToday(color1, color2);
+}
+
+bool CGameState::endedAllianceToday(PlayerColor first, PlayerColor second) const
+{
+	const auto state = players.find(first);
+	if(state == players.end())
+		return false;
+
+	const auto ended = state->second.allianceEndDays.find(second);
+	return ended != state->second.allianceEndDays.end() && ended->second == day;
 }
 
 void CGameState::apply(CPackForClient & pack)

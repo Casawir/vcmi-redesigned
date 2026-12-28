@@ -26,6 +26,12 @@ public:
 	/// Asks the player about one of the offers made to them, returns false if there is none
 	static bool askOffer(CGameHandler & gh, PlayerColor player);
 
+	/// Former ally that the hero would attack by visiting the object on the day their alliance ended
+	static std::optional<PlayerColor> findFormerAlly(const CGameHandler & gh, const CGHeroInstance & attacker, const CGObjectInstance & target);
+
+	/// Tells the player that the former ally cannot be attacked before the next day
+	static void refuseAttack(CGameHandler & gh, PlayerColor player, PlayerColor formerAlly);
+
 	/// Tells the player who ended their alliance since their last turn
 	static void announceBroken(CGameHandler & gh, PlayerColor player);
 

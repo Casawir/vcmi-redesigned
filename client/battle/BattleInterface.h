@@ -112,6 +112,9 @@ class BattleInterface
 	/// if set to true, battle is still starting and waiting for intro sound to end / key press from player
 	bool battleOpeningDelayActive;
 
+	/// if set to true, undamaged walls were on screen long enough to notice a hit at the start of battle
+	bool wallsShownBeforeHit = false;
+
 	/// ID of ongoing battle
 	BattleID battleID;
 
@@ -217,6 +220,7 @@ public:
 	void displaySpellAnimationQueue(const CSpell * spell, const SpellAnimationQueue & q, const BattleHex & destinationTile, bool isHit, float opacity = 1.f, const std::function<void()> & onMidpoint = {});
 	void displaySpellCast(const CSpell * spell, const BattleHex & destinationTile); //displays spell`s cast animation
 	void displaySpellEffect(const CSpell * spell, const BattleHex & destinationTile, float opacity = 1.f); //displays spell`s affected animation
+	void displaySpellEffectOverHero(const CSpell * spell, BattleSide side); //displays spell`s affected animation in the middle of the hero
 	void displaySpellHit(const CSpell * spell, const BattleHex & destinationTile, float opacity = 1.f); //displays spell`s affected animation
 
 	void endAction(const BattleAction & action);
