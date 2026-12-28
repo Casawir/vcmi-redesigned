@@ -1468,7 +1468,7 @@
 	"vcmi.battle.heroOrder.noTarget": "No unit on the battlefield can be affected by this order.",
 	"vcmi.battle.heroOrder.notEnoughZeal": "Not enough zeal.",
 	"vcmi.battle.heroOrder.usedUp": "Already used up in this battle.",
-	"vcmi.battle.heroOrder.noSpellToLoad": "No spell can be loaded into the arrows now.",
+	"vcmi.battle.heroOrder.noSpellToLoad": "Not enough mana, or no spell to load into the arrows.",
 	"vcmi.battle.heroOrder.tacticsPhase": "Orders can not be given during the tactics phase.",
 	"vcmi.battle.heroOrder.log": "%s: %s!",
 	"vcmi.battle.spellEcho.log": "The spell echoes: %s hits again for half.",
