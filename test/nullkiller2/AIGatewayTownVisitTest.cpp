@@ -336,6 +336,23 @@ TEST_F(Nullkiller2_TownVisit, combinedArtifactStaysOnAfterTheNextLook)
 	EXPECT_TRUE(hero->hasArt(artifact("statueOfLegion"), true));
 }
 
+// a player cannot move a spellbook between heroes either
+TEST_F(Nullkiller2_TownVisit, mainHeroLeavesTheOtherItsSpellbook)
+{
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	auto * other = findHeroAt(SCOUT_POS);
+	give(other, "spellBook", ArtifactPosition::SPELLBOOK);
+	ASSERT_FALSE(hero->hasSpellbook());
+	meetInTown(*hero, *other);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero, other);
+
+	EXPECT_TRUE(other->hasSpellbook());
+	EXPECT_FALSE(hero->hasSpellbook());
+}
+
 TEST_F(Nullkiller2_TownVisit, heroAssemblesBeforeTheOtherHeroTakesTheParts)
 {
 	start(FactionID::CASTLE, "griffin");
