@@ -50,6 +50,9 @@ public:
 	std::vector<InfoWindow> infoWindows;
 	std::vector<BlockingDialog> blockingDialogs;
 
+	/// Chat messages of the server to every player, in order.
+	std::vector<SystemMessage> systemMessages;
+
 	/// Number of battles whose result the server actually applied.
 	int battlesConfirmed = 0;
 

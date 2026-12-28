@@ -78,6 +78,9 @@ void GameHandlerTestServer::applyPack(CPackForClient & pack)
 	if(const auto * dialog = dynamic_cast<const BlockingDialog *>(&pack))
 		blockingDialogs.push_back(*dialog);
 
+	if(const auto * message = dynamic_cast<const SystemMessage *>(&pack))
+		systemMessages.push_back(*message);
+
 	if(dynamic_cast<const BattleResultAccepted *>(&pack))
 		battlesConfirmed++;
 

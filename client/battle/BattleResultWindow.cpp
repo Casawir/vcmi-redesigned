@@ -61,6 +61,14 @@ BattleResultWindow::BattleResultWindow(const BattleResult & br, CPlayerInterface
 		labels.push_back(std::make_shared<CLabel>(232, 520, FONT_MEDIUM, ETextAlignment::CENTER, Colors::WHITE, LIBRARY->generaltexth->translate("vcmi.battleResultsWindow.applyResultsLabel")));
 	}
 
+	// both players of a battle on one computer get a window of their own, one after the other
+	if(isAttackerHuman && isDefenderHuman)
+	{
+		MetaString title = MetaString::createFromTextID("vcmi.battleResultsWindow.resultOfPlayer");
+		title.replaceRawString(owner.cb->getPlayerSettings(owner.playerID)->name);
+		labels.push_back(std::make_shared<CLabel>(235, 24, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, title.toString(&GAME->translator()), 420));
+	}
+
 	if(br.winner == BattleSide::ATTACKER)
 	{
 		labels.push_back(std::make_shared<CLabel>(59, 124, FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE, LIBRARY->generaltexth->allTexts[410]));

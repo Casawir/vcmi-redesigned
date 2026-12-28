@@ -29,6 +29,7 @@
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/mapObjects/MiscObjects.h"
 #include "../../lib/mapping/CMap.h"
+#include "../../lib/networkPacks/PacksForServer.h"
 #include "../../lib/serializer/CMemorySerializer.h"
 
 namespace
@@ -77,7 +78,7 @@ protected:
 			builder.playerActive(green).town({20, 8, 0}, FactionID::CASTLE, green);
 		startWithMap(std::move(builder));
 
-		server = std::make_unique<GameHandlerTestServer>(gameState());
+		server = std::make_unique<GameHandlerTestServer>(gameState(), red);
 		handler = std::make_unique<CGameHandler>(*server, gameState());
 		handler->turnOrder->addPlayer(red);
 		handler->turnOrder->addPlayer(blue);
@@ -456,7 +457,7 @@ TEST_F(DiplomacyTest, formerAlliesCannotFightOnTheDayTheAllianceWasBroken)
 	place(redHero, blueHero->visitablePos() + int3(0, 1, 0));
 	const int3 redTile = redHero->visitablePos();
 	const int movement = redHero->movementPointsRemaining();
-	EXPECT_FALSE(step(redHero, blueHero->visitablePos()));
+	EXPECT_TRUE(step(redHero, blueHero->visitablePos()));
 
 	EXPECT_EQ(gameState()->getBattle(red), nullptr);
 	EXPECT_EQ(redHero->visitablePos(), redTile);
@@ -465,9 +466,30 @@ TEST_F(DiplomacyTest, formerAlliesCannotFightOnTheDayTheAllianceWasBroken)
 
 	// the player that was left cannot strike first either
 	server->infoWindows.clear();
-	EXPECT_FALSE(step(blueHero, redTile));
+	EXPECT_TRUE(step(blueHero, redTile));
 	EXPECT_EQ(gameState()->getBattle(blue), nullptr);
 	expectRefusal(blue, "Ada");
+}
+
+TEST_F(DiplomacyTest, refusedAttackOfAPlayerIsNoErrorButASpellLearnsThatTheHeroDidNotMove)
+{
+	start(true);
+	const auto * redHero = findHeroByOwner(red);
+	const auto * blueHero = findHeroByOwner(blue);
+	breakAlliance();
+	place(redHero, blueHero->visitablePos() + int3(0, 1, 0));
+	const int3 target = redHero->convertFromVisitablePos(blueHero->visitablePos());
+
+	EXPECT_FALSE(handler->moveHero(redHero->id, target, EMovementMode::DIMENSION_DOOR));
+
+	server->infoWindows.clear();
+	server->systemMessages.clear();
+	MoveHero request({target}, EPathfindingLayer::LAND, redHero->id, false);
+	request.player = red;
+	handler->handleReceivedPack(GameConnectionID::FIRST_CONNECTION, request);
+
+	expectRefusal(red, "Bea");
+	EXPECT_TRUE(server->systemMessages.empty());
 }
 
 TEST_F(DiplomacyTest, formerAlliesMayFightFromTheNextDay)
@@ -500,7 +522,7 @@ TEST_F(DiplomacyTest, formerAlliesCannotCaptureOnTheDayTheAllianceWasBroken)
 		SCOPED_TRACE(target->visitablePos().toString());
 		server->infoWindows.clear();
 
-		EXPECT_FALSE(visitFromBelow(redHero, target));
+		EXPECT_TRUE(visitFromBelow(redHero, target));
 
 		EXPECT_EQ(target->getOwner(), blue);
 		EXPECT_EQ(gameState()->getBattle(red), nullptr);
@@ -522,7 +544,7 @@ TEST_F(DiplomacyTest, formerAllyInATownOfAThirdPlayerCannotBeAttackedOnTheSameDa
 	place(blueHero, town->visitablePos());
 	town->setVisitingHero(blueHero);
 
-	EXPECT_FALSE(visitFromBelow(findHeroByOwner(red), town));
+	EXPECT_TRUE(visitFromBelow(findHeroByOwner(red), town));
 
 	EXPECT_EQ(gameState()->getBattle(red), nullptr);
 	expectRefusal(red, "Bea");

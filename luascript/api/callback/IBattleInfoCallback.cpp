@@ -203,11 +203,11 @@ void IBattleInfoCallbackProxy::registerMethods(MethodRegistrar & R)
 			{"defender",        "Unit that is attacked."},
 			{"attackerHex",     "Hex the attacker strikes from, or nil for its position. A melee attacker that moves there first deals the damage of the distance it moves."},
 			{"ranged",          "True for a shot, false for a melee strike."},
-			{"withRetaliation", "True to also estimate the retaliation."},
-			{"mainTarget",      "Unit the attack is aimed at, if the defender is another unit that it also hits."}
+			{"withRetaliation", "True to also estimate the retaliation, which weakens the later blows of the attacker."},
+			{"mainTarget",      "Unit the attack is aimed at, and which retaliates, if the defender is another unit that it also hits."}
 		},
 		{"Estimated outcome of the attack, with at most every creature of the defender killed, and of the retaliation."},
-		"Estimates the damage of one attack, and of the retaliation to it.");
+		"Estimates the damage of all blows or shots of one attack, and of the retaliation to it. Later blows are counted only while the unit the attack is aimed at survives. Leaves out the blows that FEROCITY adds once enough creatures are killed.");
 	R.function<&IBattleInfoCallbackProxy::estimateSpellLikeAttack>("estimateSpellLikeAttack",
 		{
 			{"shooter", "Unit whose shot is an area attack."},
@@ -400,13 +400,81 @@ AttackEstimationPayload IBattleInfoCallbackProxy::estimateAttack(const IBattleIn
 	if(!ranged && attackerHex)
 		distance = cb.battleGetDistances(&attacker, attacker.getPosition())[attackerHex->toInt()];
 
-	BattleAttackInfo attackInfo(&attacker, &defender, distance, ranged);
-	if(attackerHex)
-		attackInfo.attackerPos = *attackerHex;
-	attackInfo.mainTarget = mainTarget.value_or(nullptr);
+	const auto blow = [&](const battle::Unit & striker, const battle::Unit & struck, int chargeDistance)
+	{
+		BattleAttackInfo info(&striker, &struck, chargeDistance, ranged);
+		if(attackerHex)
+			info.attackerPos = *attackerHex;
+		info.mainTarget = mainTarget.value_or(nullptr);
+		return info;
+	};
+
+	const battle::Unit & aimedAt = *mainTarget.value_or(&defender);
 
 	DamageEstimation retaliation{};
-	DamageEstimation estimation = cb.battleEstimateDamage(attackInfo, withRetaliation ? &retaliation : nullptr);
+	const DamageEstimation firstAtAimed = cb.battleEstimateDamage(blow(attacker, aimedAt, distance), withRetaliation ? &retaliation : nullptr);
+
+	DamageEstimation estimation = &defender == &aimedAt ? firstAtAimed : cb.battleEstimateDamage(blow(attacker, defender, distance));
+
+	int laterBlows = attacker.getTotalAttacks(ranged) - 1;
+	if(ranged)
+	{
+		// the condition of the server: an ammo cart lets a shooter without shots left shoot again
+		const auto shooter = attacker.acquireState();
+		while(laterBlows > 0 && !shooter->shots.canUse(laterBlows + 1))
+			--laterBlows;
+	}
+
+	if(laterBlows > 0)
+	{
+		// the target retaliates after the first blow, so the later ones are made by the creatures that are left
+		const auto estimateLaterBlow = [&](const battle::Unit & struck, int64_t damageTaken)
+		{
+			const auto striker = attacker.acquireState();
+			striker->damage(damageTaken);
+			return striker->alive() ? cb.battleEstimateDamage(blow(*striker, struck, 0)) : DamageEstimation();
+		};
+		// number of later blows that find the unit alive
+		const auto countBlows = [&](const battle::Unit & struck, int64_t firstDamage, int64_t laterDamage)
+		{
+			// damaged as a unit state, since a clone dies from any damage, however much health it has
+			const auto state = struck.acquireState();
+			state->damage(firstDamage);
+
+			int count = 0;
+			while(count < laterBlows && state->alive())
+			{
+				int64_t damage = laterDamage;
+				state->damage(damage);
+				++count;
+			}
+			return count;
+		};
+		const auto countKills = [&](int64_t damage)
+		{
+			const auto struck = defender.acquireState();
+			struck->damage(damage);
+			return defender.getCount() - struck->getCount();
+		};
+
+		const DamageEstimation weakest = estimateLaterBlow(defender, retaliation.damage.max);
+		const DamageEstimation strongest = estimateLaterBlow(defender, retaliation.damage.min);
+
+		// the server makes a later blow only while the unit that the attack is aimed at is alive,
+		// and it strikes only the units that are still alive beside it
+		const int ownBlows = countBlows(defender, estimation.damage.min, weakest.damage.min);
+		const int possibleBlows = std::min(ownBlows, countBlows(aimedAt, firstAtAimed.damage.min, estimateLaterBlow(aimedAt, retaliation.damage.max).damage.min));
+		// a unit hit beside the target may get no later blow, if the strongest rolls kill the target first.
+		// For the target itself the damage beyond its health does not matter, so both ends count the same blows
+		const int certainBlows = &defender == &aimedAt
+			? possibleBlows
+			: std::min(ownBlows, countBlows(aimedAt, firstAtAimed.damage.max, estimateLaterBlow(aimedAt, retaliation.damage.min).damage.max));
+
+		estimation.damage.min += certainBlows * weakest.damage.min;
+		estimation.damage.max += possibleBlows * strongest.damage.max;
+		estimation.kills.min = countKills(estimation.damage.min);
+		estimation.kills.max = countKills(estimation.damage.max);
+	}
 	vstd::amin(estimation.kills.min, defender.getCount());
 	vstd::amin(estimation.kills.max, defender.getCount());
 

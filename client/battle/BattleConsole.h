@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include "../render/EFont.h"
 #include "../windows/CWindowObject.h"
 
 class BattleInterface;
@@ -55,8 +56,8 @@ private:
 	/// splits text into individual strings for battle log
 	std::vector<std::string> splitText(const std::string & text) const;
 
-	/// select line(s) that will be visible in UI
-	std::vector<std::string> getVisibleText() const;
+	/// select line(s) that will be visible in UI and the font they fit in
+	std::pair<std::vector<std::string>, EFonts> getVisibleText() const;
 
 public:
 	BattleConsole(const BattleInterface & owner, const std::shared_ptr<CPicture> & backgroundSource, const Point & objectPos, const Point & imagePos, const Point & size);

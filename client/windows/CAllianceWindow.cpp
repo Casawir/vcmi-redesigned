@@ -92,10 +92,6 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 	const bool offersUs = cb->getPlayerState(player)->allianceOffers.contains(other);
 	const bool offeredByUs = !ally && cb->hasOfferedAlliance(other);
 
-	std::string name = cb->getPlayerSettings(other)->name;
-	if(!human)
-		name = LIBRARY->generaltexth->translate("vcmi.capitalColors", other.getNum()) + " (" + LIBRARY->generaltexth->translate("vcmi.alliance.computer") + ")";
-
 	std::string status = "vcmi.alliance.status.enemy";
 	ColorRGBA statusColor = Colors::ORANGE;
 	if(ally)
@@ -114,11 +110,32 @@ void CAllianceWindow::addRow(PlayerColor other, int top)
 		statusColor = Colors::YELLOW;
 	}
 
+	// the allies of an enemy are shown as flags: a list of their names does not fit the row
+	std::vector<PlayerColor> alliesOfOther;
+	if(!ally)
+		for(const auto color : cb->getAllies(other))
+			alliesOfOther.push_back(color);
+
+	std::string name = cb->getPlayerSettings(other)->name;
+	if(!human)
+		name = LIBRARY->generaltexth->translate("vcmi.capitalColors", other.getNum()) + " (" + LIBRARY->generaltexth->translate("vcmi.alliance.computer") + ")";
+
+	std::string statusText = LIBRARY->generaltexth->translate(status);
+	if(!alliesOfOther.empty())
+		statusText += ", " + LIBRARY->generaltexth->translate("vcmi.alliance.status.alliedWith");
+
 	// created first, to lie below the row
 	items.push_back(std::make_shared<TransparentFilledRectangle>(Rect(16, top - 3, WIDTH - 32, 70), ColorRGBA(0, 0, 0, 70), ColorRGBA(128, 100, 60)));
 	items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), other.getNum(), 0, 20, top));
 	items.push_back(std::make_shared<CLabel>(90, top + 20, FONT_MEDIUM, ETextAlignment::CENTERLEFT, Colors::WHITE, name, 250));
-	items.push_back(std::make_shared<CLabel>(90, top + 44, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate(status), 250));
+	const auto statusLabel = std::make_shared<CLabel>(90, top + 44, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, statusText, 250);
+	items.push_back(statusLabel);
+	int flagLeft = 90 + static_cast<int>(statusLabel->getWidth()) + 4;
+	for(const auto color : alliesOfOther)
+	{
+		items.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("ITGFLAGS"), color.getNum(), 0, flagLeft, top + 37));
+		flagLeft += items.back()->pos.w;
+	}
 	if(!human)
 		items.push_back(std::make_shared<CLabel>(WIDTH - 28, top + 32, FONT_SMALL, ETextAlignment::CENTERRIGHT, ColorRGBA(170, 160, 140),
 			LIBRARY->generaltexth->translate("vcmi.alliance.noDealWithComputer")));

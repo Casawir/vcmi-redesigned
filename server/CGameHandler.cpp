@@ -952,7 +952,9 @@ bool CGameHandler::moveHero(ObjectInstanceID hid, int3 dst, EMovementMode moveme
 		{
 			sendAndApply(tmh);
 			DiplomacyActivity::refuseAttack(*this, h->getOwner(), *formerAlly);
-			return false;
+			// the window explains the refusal, and false for a STANDARD move would also log a complaint.
+			// Spells take true to mean that the hero has moved
+			return movementMode == EMovementMode::STANDARD;
 		}
 	}
 

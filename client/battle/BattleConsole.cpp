@@ -53,19 +53,15 @@ void BattleConsole::showAll(Canvas & to)
 {
 	CIntObject::showAll(to);
 
-	Point line1(pos.x + pos.w / 2, pos.y + 8);
-	Point line2(pos.x + pos.w / 2, pos.y + 24);
+	const auto [visibleText, font] = getVisibleText();
+	const int lineHeight = font == FONT_TINY ? 11 : 16;
+	const int firstLine = pos.y + 16 - lineHeight * (std::max<int>(visibleText.size(), 2) - 1) / 2;
 
-	auto visibleText = getVisibleText();
-
-	if(visibleText.size() > 0)
-		to.drawText(line1, FONT_SMALL, Colors::WHITE, ETextAlignment::CENTER, visibleText[0]);
-
-	if(visibleText.size() > 1)
-		to.drawText(line2, FONT_SMALL, Colors::WHITE, ETextAlignment::CENTER, visibleText[1]);
+	for(size_t i = 0; i < visibleText.size(); ++i)
+		to.drawText(Point(pos.x + pos.w / 2, firstLine + lineHeight * static_cast<int>(i)), font, Colors::WHITE, ETextAlignment::CENTER, visibleText[i]);
 }
 
-std::vector<std::string> BattleConsole::getVisibleText() const
+std::pair<std::vector<std::string>, EFonts> BattleConsole::getVisibleText() const
 {
 	// high priority texts that hide battle log entries
 	for(const auto & text : {consoleText, hoverText})
@@ -74,24 +70,26 @@ std::vector<std::string> BattleConsole::getVisibleText() const
 			continue;
 
 		auto result = CMessage::breakText(text, pos.w, FONT_SMALL);
+		if(result.size() <= 2)
+			return {result, FONT_SMALL};
 
-		if(result.size() > 2 && text.find('\n') != std::string::npos)
-		{
-			// Text has too many lines to fit into console, but has line breaks. Try ignore them and fit text that way
-			std::string cleanText = boost::algorithm::replace_all_copy(text, "\n", " ");
-			result = CMessage::breakText(cleanText, pos.w, FONT_SMALL);
-		}
+		// Text has too many lines to fit into console. Try to fit it without its line breaks, then in three lines of the smaller font
+		const std::string cleanText = boost::algorithm::replace_all_copy(text, "\n", " ");
+		result = CMessage::breakText(cleanText, pos.w, FONT_SMALL);
+		if(result.size() <= 2)
+			return {result, FONT_SMALL};
 
-		if(result.size() > 2)
-			result.resize(2);
-		return result;
+		result = CMessage::breakText(cleanText, pos.w, FONT_TINY);
+		if(result.size() > 3)
+			result.resize(3);
+		return {result, FONT_TINY};
 	}
 
 	// log is small enough to fit entirely - display it as such
 	if(logEntries.size() < 3)
-		return logEntries;
+		return {logEntries, FONT_SMALL};
 
-	return {logEntries[scrollPosition - 1], logEntries[scrollPosition]};
+	return {{logEntries[scrollPosition - 1], logEntries[scrollPosition]}, FONT_SMALL};
 }
 
 std::vector<std::string> BattleConsole::splitText(const std::string & text) const
