@@ -163,6 +163,13 @@ std::string CBonusTypeHandler::bonusToString(const std::shared_ptr<Bonus> & bonu
 		text = LIBRARY->generaltexth->translate(fullTextID);
 	}
 
+	// below zero spells hit harder; only the text for all spells has a variant that says so, the school texts keep the sign
+	if(bonus->type == BonusType::SPELL_DAMAGE_REDUCTION && bonusValue < 0 && !bt.subtypeDescriptions.count(subtype))
+	{
+		text = LIBRARY->generaltexth->translate(textID + ".negative");
+		bonusValue = -bonusValue;
+	}
+
 	if (text.find("${val}") != std::string::npos)
 		boost::algorithm::replace_all(text, "${val}", std::to_string(bonusValue));
 

@@ -81,6 +81,7 @@
 	"core.bonus.SPELL_AFTER_ATTACK.description": "{Cast After Attack}\nHas a ${val}% chance to cast ${subtype.spell} after it attacks.",
 	"core.bonus.SPELL_BEFORE_ATTACK.description": "{Cast Before Attack}\nHas a ${val}% chance to cast ${subtype.spell} before it attacks.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description": "{Spell Damage Reduction}\nReduces damage from all spells by ${val}%.",
+	"core.bonus.SPELL_DAMAGE_REDUCTION.description.negative": "{Spell Vulnerability}\nDamage from all spells is increased by ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.air": "{Air Spells Resistance}\nDamage from Air Magic spells reduced by ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.earth": "{Earth Spells Resistance}\nDamage from Earth Magic spells reduced by ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.fire": "{Fire Spells Resistance}\nDamage from Fire Magic spells reduced by ${val}%.",

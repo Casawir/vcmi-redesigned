@@ -73,6 +73,7 @@
 	"core.bonus.SPELL_AFTER_ATTACK.description": "{Zaklęcie po ataku}\n${val}% szans na zaklęcie ${subtype.spell} po wykonaniu ataku.",
 	"core.bonus.SPELL_BEFORE_ATTACK.description": "{Zaklęcie przed atakiem}\n${val}% szans na zaklęcie ${subtype.spell} przed wykonaniem ataku.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description": "{Tłumienie zaklęć}\nObrażenia od wszystkich zaklęć są zmniejszone o ${val}%.",
+	"core.bonus.SPELL_DAMAGE_REDUCTION.description.negative": "{Podatność na zaklęcia}\nObrażenia od wszystkich zaklęć są zwiększone o ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.air": "{Opór: magia powietrza}\nObrażenia od zaklęć magii powietrza są zmniejszone o ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.earth": "{Opór: Magia ziemi}\nObrażenia od zaklęć magii ziemi są zmniejszone o ${val}%.",
 	"core.bonus.SPELL_DAMAGE_REDUCTION.description.spellSchool.fire": "{Opór: Magia ognia}\nObrażenia od zaklęć magii ognia są zmniejszone o ${val}%.",
