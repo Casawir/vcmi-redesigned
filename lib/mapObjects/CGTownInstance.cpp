@@ -345,7 +345,7 @@ void CGTownInstance::onHeroVisit(IGameEventCallback & gameEvents, const CGHeroIn
 			dialog.player = h->tempOwner;
 			dialog.text.appendTextID("vcmi.commander.resurrectionOffer");
 			dialog.components.emplace_back(ComponentType::CREATURE, h->getCommander()->getId(), h->getCommander()->getCount());
-			const auto & resurrectionPrice = LIBRARY->creh->getCommanderResurrectionPrice(h->getCommander()->getCreature());
+			const auto resurrectionPrice = LIBRARY->creh->getCommanderResurrectionPrice(h->getCommander()->getCreature(), h->getCommander()->getLevel());
 			for(const auto & resource : LIBRARY->resourceTypeHandler->getAllObjects())
 			{
 				if(resurrectionPrice[resource] > 0)
@@ -361,7 +361,7 @@ void CGTownInstance::blockingDialogAnswered(IGameEventCallback & gameEvents, con
 	if(!answer || !hero->getCommander() || hero->getCommander()->alive)
 		return;
 
-	const auto & resurrectionPrice = LIBRARY->creh->getCommanderResurrectionPrice(hero->getCommander()->getCreature());
+	const auto resurrectionPrice = LIBRARY->creh->getCommanderResurrectionPrice(hero->getCommander()->getCreature(), hero->getCommander()->getLevel());
 	if(!cb->getPlayerState(hero->tempOwner)->resources.canAfford(resurrectionPrice))
 	{
 		InfoWindow dialog;

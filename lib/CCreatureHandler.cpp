@@ -418,6 +418,7 @@ void CCreatureHandler::loadCommanders(LibraryLoadContext & context)
 	const JsonNode & config = data; // switch to const data accessors
 
 	commanderResurrectionPrice.resolveFromJson(config["resurrectionPrice"], context.resolver);
+	commanderResurrectionPricePerLevel.resolveFromJson(config["resurrectionPricePerLevel"], context.resolver);
 
 	for (auto bonus : config["bonusPerLevel"].Vector())
 	{
@@ -904,12 +905,15 @@ const CombatValue & CCreatureHandler::getCombatValue() const
 	return *combatValues;
 }
 
-const ResourceSet & CCreatureHandler::getCommanderResurrectionPrice(const CCreature * commander) const
+ResourceSet CCreatureHandler::getCommanderResurrectionPrice(const CCreature * commander, int level) const
 {
 	if(commander && commander->commanderResurrectionPrice)
 		return *commander->commanderResurrectionPrice;
 
-	return commanderResurrectionPrice;
+	ResourceSet price = commanderResurrectionPrice;
+	for(const auto & [resource, amount] : commanderResurrectionPricePerLevel)
+		vstd::amin(price[resource], amount * level);
+	return price;
 }
 
 void CCreatureHandler::afterLoadFinalization(LibraryLoadContext & context)

@@ -216,6 +216,7 @@ public:
 
 	//Commanders
 	ResourceSet commanderResurrectionPrice; // fallback resources paid to resurrect a commander in town
+	ResourceSet commanderResurrectionPricePerLevel; // resources listed here cost this much per commander level, up to the price above
 	BonusList commanderLevelPremy; //bonus values added with each level-up
 	std::vector< std::vector <ui8> > skillLevels; //how much of a bonus will be given to commander with every level. SPELL_POWER also gives CASTS and RESISTANCE
 	std::vector <std::pair <std::vector<std::shared_ptr<Bonus> >, std::pair <ui8, ui8> > > skillRequirements; // first - Bonus, second - which two skills are needed to use it
@@ -224,7 +225,8 @@ public:
 	explicit CCreatureHandler(LibraryLoadContext & context);
 	~CCreatureHandler();
 
-	const ResourceSet & getCommanderResurrectionPrice(const CCreature * commander) const;
+	/// Price of resurrecting a commander of given level. A price set for the creature itself does not depend on the level
+	ResourceSet getCommanderResurrectionPrice(const CCreature * commander, int level) const;
 
 	/// Builds the combat value model. Reads creature stats and resolves script identifiers,
 	/// so it can only be called once all mods are loaded

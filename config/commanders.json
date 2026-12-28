@@ -1,7 +1,9 @@
 
 {
-	// Resources paid to resurrect a commander in town
+	// The most that resurrecting a commander in town can cost
 	"resurrectionPrice": { "gold": 1500 },
+	// Price per commander level: 250 gold at level 1, 750 at level 3, 1500 from level 6. Resources not listed here cost the full price above
+	"resurrectionPricePerLevel": { "gold": 250 },
 	//Commander receives these bonuses on level-up
 	"bonusPerLevel":
 	[

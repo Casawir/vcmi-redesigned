@@ -180,6 +180,7 @@ set(test_SRCS
 		server/activities/ActivityProcessorTest.cpp
 		mapObjects/CGCreatureJoiningTest.cpp
 		server/ArmyManagementTest.cpp
+		server/CommanderResurrectionTest.cpp
 		server/NeutralTownEventsTest.cpp
 		server/DiplomacyTest.cpp
 		server/TavernRumorsTest.cpp

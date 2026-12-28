@@ -62,7 +62,8 @@ In order to make functional creature you also need:
 	},
 	
 	// Optional. Cost to resurrect this creature when it is used as a commander.
-	// If omitted, the global resurrectionPrice from config/commanders.json is used.
+	// If omitted, resurrectionPricePerLevel from config/commanders.json times the commander level is used,
+	// up to the global resurrectionPrice from the same file. A price set here does not depend on the level.
 	// Set to an empty object to make resurrection free.
 	"resurrectionPrice" :
 	{
