@@ -475,7 +475,8 @@ BattleEvaluator * BAI::getBattleAIEvaluator(const CStack * stack, const BattleID
 {
 	if(battleAIEvaluator)
 		return battleAIEvaluator.get();
-	const auto ratio = CBattleAI::getStrengthRatio(battle, battle->battleGetMySide());
+	const bool human = BattleEvaluator::playedByHuman(*env, cb->getPlayerID().value());
+	const auto ratio = CBattleAI::getStrengthRatio(battle, battle->battleGetMySide(), !human);
 	battleAIEvaluator = std::make_unique<BattleEvaluator>(env, cb, stack, cb->getPlayerID().value(), bid, battle->battleGetMySide(), ratio, 2);
 	return battleAIEvaluator.get();
 }

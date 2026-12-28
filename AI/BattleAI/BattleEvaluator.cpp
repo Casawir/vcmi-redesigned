@@ -33,6 +33,8 @@
 #include "../../lib/battle/actions/BattleActionType.h"
 #include "../../lib/CRandomGenerator.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/battle/CombatValue.h"
+#include "../../lib/CCreatureHandler.h"
 #include "../../lib/CPlayerState.h"
 #include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/modding/IdentifierStorage.h"
@@ -166,10 +168,15 @@ bool BattleEvaluator::hasWorkingTowers() const
 
 bool BattleEvaluator::fightsForHuman() const
 {
-	const auto & players = env->game()->getStartInfo()->playerInfos;
-	const auto player = players.find(playerID); // neutral creatures have no entry
+	return playedByHuman(*env, playerID);
+}
 
-	return player != players.end() && player->second.isControlledByHuman();
+bool BattleEvaluator::playedByHuman(const Environment & env, PlayerColor player)
+{
+	const auto & players = env.game()->getStartInfo()->playerInfos;
+	const auto settings = players.find(player); // neutral creatures have no entry
+
+	return settings != players.end() && settings->second.isControlledByHuman();
 }
 
 bool BattleEvaluator::enemyHasToApproach(const CStack * stack) const
@@ -895,6 +902,9 @@ float BattleEvaluator::breachValue() const
 	if(side != BattleSide::ATTACKER || battle->getAttackableWallParts().empty() || wallsBreached(*battle))
 		return 0;
 
+	auto context = LIBRARY->creh->getCombatValue().averageBattle();
+	context.expiringByAttack = !damageCache.fightsForHuman;
+
 	uint64_t ourArmy = 0;
 	uint64_t walkers = 0;
 	float enemyArmy = 0;
@@ -907,7 +917,7 @@ float BattleEvaluator::breachValue() const
 			continue;
 		}
 
-		const auto value = unit->estimateCombatValue();
+		const auto value = unit->estimateCombatValue(context);
 		ourArmy += value;
 		if(!unit->isShooter() && !unit->hasBonusOfType(BonusType::FLYING))
 			walkers += value;
