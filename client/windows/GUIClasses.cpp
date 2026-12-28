@@ -493,6 +493,72 @@ void CSplitWindow::sliderMoved(int to)
 /// how much taller the level-up window gets when it shows the grid of skills
 static constexpr int GRID_EXTRA_HEIGHT = 66;
 
+namespace
+{
+
+/// Right click popup with the descriptions of the levels of a skill side by side.
+/// One below another, the longest of them do not fit on the screen
+class CSkillLevelsPopup : public CWindowObject
+{
+	std::shared_ptr<CFilledTexture> backdrop;
+	std::vector<std::shared_ptr<CMultiLineLabel>> columns;
+
+public:
+	explicit CSkillLevelsPopup(const std::vector<std::string> & texts)
+		: CWindowObject(BORDERED | RCLICK_POPUP)
+	{
+		OBJECT_CONSTRUCTION;
+
+		constexpr int margin = 20;
+		// narrower columns on a small screen, to keep the window and its frame on it
+		const int columnWidth = std::min<int>(300, (ENGINE->screenDimensions().x - 2 * margin) / static_cast<int>(texts.size()) - 2 * margin);
+
+		pos.w = margin + static_cast<int>(texts.size()) * (columnWidth + margin);
+		// created first, to lie below the text. Its height follows the longest column
+		backdrop = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), Rect(0, 0, pos.w, 1));
+
+		int height = 0;
+		for(const auto & text : texts)
+		{
+			const int left = margin + static_cast<int>(columns.size()) * (columnWidth + margin);
+			columns.push_back(std::make_shared<CMultiLineLabel>(Rect(left, margin, columnWidth, ENGINE->screenDimensions().y), FONT_MEDIUM, ETextAlignment::TOPCENTER, Colors::WHITE, text));
+			height = std::max(height, columns.back()->textSize.y);
+		}
+
+		pos.h = backdrop->pos.h = height + 2 * margin;
+		updateShadow();
+		center();
+	}
+};
+
+/// Secondary skill offered on level up. Its right click popup shows the skill at every level, not only at the offered one
+class CLevelUpSkill : public CSelectableComponent
+{
+	SecondarySkill skill;
+
+public:
+	CLevelUpSkill(SecondarySkill skill, int level, ESize imageSize)
+		: CSelectableComponent(ComponentType::SEC_SKILL, skill, level, imageSize)
+		, skill(skill)
+	{
+	}
+
+	void showPopupWindow(const Point & cursorPosition) override
+	{
+		std::vector<std::string> texts;
+		for(int level = MasteryLevel::BASIC; level < MasteryLevel::LEVELS_SIZE; ++level)
+		{
+			const std::string text = LIBRARY->skillh->getByIndex(skill.getNum())->getDescriptionTranslated(level);
+			if(!text.empty())
+				texts.push_back(text);
+		}
+		if(!texts.empty())
+			ENGINE->windows().createAndPushWindow<CSkillLevelsPopup>(texts);
+	}
+};
+
+}
+
 CLevelWindow::CLevelWindow(CPlayerInterface * askedInterface, const CGHeroInstance * hero, PrimarySkill pskill, const std::vector<SecondarySkill> & skills, bool moreLevels, QuestionID question)
 	: CWindowObject(PLAYER_COLORED, ImagePath::builtin("LVLUPBKG"))
 {
@@ -662,7 +728,7 @@ void CLevelWindow::createSkillBox()
 		std::vector<std::shared_ptr<CSelectableComponent>> comps;
 		for(auto & skill : sortedSkills)
 		{
-			auto comp = std::make_shared<CSelectableComponent>(ComponentType::SEC_SKILL, skill, hero->getSecSkillLevel(SecondarySkill(skill))+1, CComponent::medium);
+			auto comp = std::make_shared<CLevelUpSkill>(skill, hero->getSecSkillLevel(SecondarySkill(skill))+1, CComponent::medium);
 			comp->onChoose = std::bind(&CLevelWindow::submitSelection, this);
 			comps.push_back(comp);
 		}
@@ -704,7 +770,7 @@ void CLevelWindow::createSkillGrid()
 	for(int i = 0; i < static_cast<int>(sortedSkills.size()); ++i)
 	{
 		const SecondarySkill skill = sortedSkills[i];
-		auto comp = std::make_shared<CSelectableComponent>(ComponentType::SEC_SKILL, skill, hero->getSecSkillLevel(skill) + 1, CComponent::small);
+		auto comp = std::make_shared<CLevelUpSkill>(skill, hero->getSecSkillLevel(skill) + 1, CComponent::small);
 
 		const int level = hero->getSecSkillLevel(skill) + 1;
 		MetaString nameText;
