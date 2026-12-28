@@ -149,26 +149,23 @@ std::string CBonusTypeHandler::bonusToString(const std::shared_ptr<Bonus> & bonu
 		return "";
 
 	std::string textID = bt.getDescriptionTextID();
-	std::string text = LIBRARY->generaltexth->translate(textID);
 
 	auto subtype = bonus->subtype.getNum();
 	if (bt.subtypeDescriptions.count(subtype))
-	{
-		std::string fullTextID = textID + '.' + bt.subtypeDescriptions.at(subtype);
-		text = LIBRARY->generaltexth->translate(fullTextID);
-	}
+		textID += '.' + bt.subtypeDescriptions.at(subtype);
 	else if (bt.valueDescriptions.count(bonusValue))
-	{
-		std::string fullTextID = textID + '.' + bt.valueDescriptions.at(bonusValue);
-		text = LIBRARY->generaltexth->translate(fullTextID);
-	}
+		textID += '.' + bt.valueDescriptions.at(bonusValue);
 
-	// below zero spells hit harder; only the text for all spells has a variant that says so, the school texts keep the sign
-	if(bonus->type == BonusType::SPELL_DAMAGE_REDUCTION && bonusValue < 0 && !bt.subtypeDescriptions.count(subtype))
+	// below zero the damage grows: every text for attacks has a variant that says so, for spells only the text for all of them
+	const bool hasNegativeText = bonus->type == BonusType::GENERAL_DAMAGE_REDUCTION
+		|| (bonus->type == BonusType::SPELL_DAMAGE_REDUCTION && !bt.subtypeDescriptions.count(subtype));
+	if(hasNegativeText && bonusValue < 0)
 	{
-		text = LIBRARY->generaltexth->translate(textID + ".negative");
+		textID += ".negative";
 		bonusValue = -bonusValue;
 	}
+
+	std::string text = LIBRARY->generaltexth->translate(textID);
 
 	if (text.find("${val}") != std::string::npos)
 		boost::algorithm::replace_all(text, "${val}", std::to_string(bonusValue));
