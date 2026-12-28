@@ -39,6 +39,7 @@
 #include "../windows/CMarketWindow.h"
 #include "../windows/CMessage.h"
 #include "../windows/CSpellWindow.h"
+#include "../windows/InfoWindows.h"
 #include "../windows/settings/SettingsMainWindow.h"
 
 #include "../../lib/CConfigHandler.h"
@@ -671,7 +672,7 @@ void BattleWindow::bSurrenderf()
 
 	if(ownHeroLossEndsScenario())
 	{
-		owner.curInt->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.battle.escapeImpossibleCritical"));
+		showEscapeRefusal(LIBRARY->generaltexth->translate("vcmi.battle.escapeImpossibleCritical"));
 		return;
 	}
 
@@ -720,7 +721,7 @@ void BattleWindow::bFleef()
 
 	if(ownHeroLossEndsScenario())
 	{
-		owner.curInt->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.battle.escapeImpossibleCritical"));
+		showEscapeRefusal(LIBRARY->generaltexth->translate("vcmi.battle.escapeImpossibleCritical"));
 		return;
 	}
 
@@ -731,7 +732,7 @@ void BattleWindow::bFleef()
 	}
 	else if(owner.getBattle()->battleSpellForbidsRetreat(owner.getBattle()->battleGetMySide()))
 	{
-		owner.curInt->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.battle.retreatAfterSpell"));
+		showEscapeRefusal(LIBRARY->generaltexth->translate("vcmi.battle.retreatAfterSpell"));
 	}
 	else
 	{
@@ -749,8 +750,16 @@ void BattleWindow::bFleef()
 		txt.replaceTextID(heroNameTextID);
 
 		//printing message
-		owner.curInt->showInfoDialog(txt.toString(&GAME->translator()), comps);
+		showEscapeRefusal(txt.toString(&GAME->translator()), comps);
 	}
+}
+
+void BattleWindow::showEscapeRefusal(const std::string & text, const std::vector<std::shared_ptr<CComponent>> & components)
+{
+	// showInfoDialog of a player who is not the current interface queues the window until the battle is over,
+	// as happens to the second player in hot seat; this shows it the way showYesNoDialog does
+	GAME->interface()->showingDialog->setBusy();
+	ENGINE->windows().pushWindow(CInfoWindow::create(text, owner.curInt->playerID, components));
 }
 
 void BattleWindow::reallyFlee()
@@ -783,7 +792,7 @@ void BattleWindow::offerMarketplaceForSurrender()
 	const CGTownInstance * townWithMarket = findTownWithMarketplace();
 	if(!townWithMarket)
 	{
-		owner.curInt->showInfoDialog(LIBRARY->generaltexth->allTexts[29]); //You don't have enough gold!
+		showEscapeRefusal(LIBRARY->generaltexth->allTexts[29]); //You don't have enough gold!
 		return;
 	}
 
@@ -816,9 +825,9 @@ void BattleWindow::reallySurrender(bool allowMarketplaceOffer, bool marketplaceS
 		if(allowMarketplaceOffer && canOfferMarketplaceForSurrender())
 			offerMarketplaceForSurrender();
 		else if(marketplaceSaleFailed)
-			owner.curInt->showInfoDialog(LIBRARY->generaltexth->translate("vcmi.battle.surrender.marketplaceFailed"));
+			showEscapeRefusal(LIBRARY->generaltexth->translate("vcmi.battle.surrender.marketplaceFailed"));
 		else
-			owner.curInt->showInfoDialog(LIBRARY->generaltexth->allTexts[29]); //You don't have enough gold!
+			showEscapeRefusal(LIBRARY->generaltexth->allTexts[29]); //You don't have enough gold!
 	}
 	else
 	{

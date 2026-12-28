@@ -19,6 +19,7 @@ class CStack;
 class CGTownInstance;
 
 class CButton;
+class CComponent;
 class BattleInterface;
 class BattleConsole;
 class BattleRenderer;
@@ -56,6 +57,8 @@ class BattleWindow : public InterfaceObjectConfigurable
 
 	/// true if the player's hero in this battle is essential to the scenario, so losing it (retreat/surrender) ends the game
 	bool ownHeroLossEndsScenario() const;
+	/// shows why the hero cannot retreat or surrender at once, also when it is not this player's turn on the map
+	void showEscapeRefusal(const std::string & text, const std::vector<std::shared_ptr<CComponent>> & components = {});
 	void bAutofightf();
 	void bSpellf();
 	void bWaitf();
