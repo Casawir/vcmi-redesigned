@@ -11,8 +11,10 @@
 #include "AttackPossibility.h"
 
 bool hasWorkingTowers(const CBattleInfoCallback & battle);
-/// Town defenders stay behind the walls while a tower works and the attackers have a unit without ranged attack
-bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit);
+/// Town defenders stay behind the walls while a tower works and the attackers have a unit without ranged attack.
+/// Those of a computer player which are inside standing walls stay there without towers too,
+/// while the units without ranged attack are two thirds of the attacker's army or more
+bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit, bool forHuman);
 
 class PotentialTargets
 {

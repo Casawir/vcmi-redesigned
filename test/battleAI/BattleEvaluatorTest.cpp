@@ -1928,6 +1928,14 @@ public:
 		teachSpell(attackerSideHero, SpellID::EARTHQUAKE);
 	}
 
+	BattleAction actionOfDefender(const CStack * stack)
+	{
+		battle()->activeStack = stack->unitId();
+		evaluateAsDefender();
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, stack,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+		return evaluator.selectStackAction(stack);
+	}
 };
 
 TEST_F(BattleEvaluatorSiegeTest, BreachesIntactWallsForWalkingUnits)
@@ -2071,6 +2079,54 @@ TEST_F(BattleEvaluatorSiegeTest, BlockedShooterHitsItsBlockerInsteadOfWithdrawin
 
 	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
 	EXPECT_EQ(action.getTarget(callback->getBattle(BattleID(0)).get()).back().hexValue, blocker->getPosition());
+}
+
+TEST_F(BattleEvaluatorSiegeTest, ComputerDefendersDoNotLeaveStandingWallsToStrike)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+
+	EXPECT_EQ(actionOfDefender(swordsmen).actionType, BattleActionID::WAIT);
+
+	// no walls left to hold
+	const auto setWalls = [this](EWallState state)
+	{
+		for(auto part : {EWallPart::BOTTOM_WALL, EWallPart::BELOW_GATE, EWallPart::OVER_GATE, EWallPart::UPPER_WALL, EWallPart::GATE})
+			battle()->setWallState(part, state);
+	};
+	setWalls(EWallState::DESTROYED);
+	EXPECT_EQ(actionOfDefender(swordsmen).actionType, BattleActionID::MELEE_ATTACK);
+	setWalls(EWallState::INTACT);
+
+	// quick combat of a human player charges out of a fort without towers
+	playedByHuman(defenderSideHero);
+	EXPECT_EQ(actionOfDefender(swordsmen).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorSiegeTest, ComputerDefendersWalkOutOfAFortOnlyAgainstShooters)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(2, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(1, 1), 20);
+	ASSERT_TRUE(act(BattleAction::makeWait(swordsmen)));
+
+	const auto endsInsideWalls = [&]
+	{
+		const auto action = actionOfDefender(swordsmen);
+		EXPECT_EQ(action.actionType, BattleActionID::MOVE);
+		return battle()->battleIsInsideWalls(action.getTarget(battle()).at(0).hexValue);
+	};
+
+	EXPECT_TRUE(endsInsideWalls());
+
+	// the walking units are now little more than half of the army
+	addStack(BattleSide::ATTACKER, creatureByName("core:archer"), BattleHex(1, 9), 30);
+	EXPECT_FALSE(endsInsideWalls());
+
+	// blocked shooters still do not have to walk in
+	addStack(BattleSide::DEFENDER, creatureByName("core:griffin"), BattleHex(2, 1), 20);
+	addStack(BattleSide::DEFENDER, creatureByName("core:griffin"), BattleHex(2, 9), 20);
+	EXPECT_FALSE(endsInsideWalls());
 }
 
 TEST_F(BattleEvaluatorTest, CastsASecondSpellBeforeTheSameUnit)

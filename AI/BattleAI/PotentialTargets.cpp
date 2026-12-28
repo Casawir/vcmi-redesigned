@@ -14,26 +14,53 @@
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/spells/ISpellMechanics.h"
 
-bool hasWorkingTowers(const CBattleInfoCallback & battle)
+static bool isStanding(const CBattleInfoCallback & battle, EWallPart part)
 {
-	const auto intact = [&battle](EWallPart part)
-	{
-		const auto state = battle.battleGetWallState(part);
-		return state != EWallState::NONE && state != EWallState::DESTROYED;
-	};
-
-	return intact(EWallPart::KEEP) || intact(EWallPart::UPPER_TOWER) || intact(EWallPart::BOTTOM_TOWER);
+	const auto state = battle.battleGetWallState(part);
+	return state != EWallState::NONE && state != EWallState::DESTROYED;
 }
 
-bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit)
+bool hasWorkingTowers(const CBattleInfoCallback & battle)
 {
-	if(unit.unitSide() != BattleSide::DEFENDER || !hasWorkingTowers(battle))
+	return isStanding(battle, EWallPart::KEEP) || isStanding(battle, EWallPart::UPPER_TOWER) || isStanding(battle, EWallPart::BOTTOM_TOWER);
+}
+
+bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit & unit, bool forHuman)
+{
+	if(unit.unitSide() != BattleSide::DEFENDER)
 		return false;
 
-	return !battle.battleGetUnitsIf([&battle](const battle::Unit * other)
+	const auto walks = [&battle](const battle::Unit * other)
+	{
+		return other->unitSide() == BattleSide::ATTACKER && !battle.battleCanShoot(other);
+	};
+
+	if(hasWorkingTowers(battle))
+		return !battle.battleGetUnitsIf(walks).empty();
+
+	const bool wallsLeft = std::ranges::any_of(std::array{EWallPart::BOTTOM_WALL, EWallPart::BELOW_GATE, EWallPart::OVER_GATE,
+		EWallPart::UPPER_WALL, EWallPart::GATE}, [&battle](EWallPart part){ return isStanding(battle, part); });
+
+	if(forHuman || !wallsLeft || !battle.battleIsInsideWalls(unit.getPosition()))
+		return false;
+
+	// without towers the walls are worth holding only against an army which mostly has to walk in:
+	// a smaller walking part can be held back while the shooters outside shoot the defenders down
+	int64_t walking = 0;
+	int64_t total = 0;
+	for(const auto * other : battle.battleGetUnitsIf([](const battle::Unit * u)
 		{
-			return other->unitSide() == BattleSide::ATTACKER && !battle.battleCanShoot(other);
-		}).empty();
+			return u->alive() && u->unitSide() == BattleSide::ATTACKER && !u->hasBonusOfType(BonusType::SIEGE_WEAPON);
+		}))
+	{
+		const int64_t worth = static_cast<int64_t>(other->getCount()) * other->unitType()->getAIValue();
+		total += worth;
+		// a blocked shooter is not one which has to walk in
+		if(!other->canShoot())
+			walking += worth;
+	}
+
+	return walking > 0 && walking * 3 >= total * 2;
 }
 
 /// The shot of an area shooter at the hex without a unit where it gains the most, if it gains anything
@@ -241,7 +268,7 @@ PotentialTargets::PotentialTargets(
 	// that provokes no strike.
 	const auto provokes = [](const AttackPossibility & ap) { return ap.opportunityDamageReduce > 0; };
 	// an attack the unit is not allowed to make cannot stand in for the others
-	const bool insideOnly = !attackerInfo->canShoot() && mustStayInsideWalls(*state, *attackerInfo); // as findBestTarget does
+	const bool insideOnly = !attackerInfo->canShoot() && mustStayInsideWalls(*state, *attackerInfo, damageCache.fightsForHuman); // as findBestTarget does
 	const auto bestWithoutStrike = std::ranges::find_if(possibleAttacks, [&](const AttackPossibility & ap)
 	{
 		return !provokes(ap) && (!insideOnly || ap.attack.shooting || state->battleIsInsideWalls(ap.from));
