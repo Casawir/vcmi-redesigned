@@ -1466,6 +1466,7 @@
 	"vcmi.wiki.town.heroes": "Bohaterowie",
 
 	"vcmi.battle.heroOrder.alreadyActed": "Bohater już działał w tej rundzie.",
+	"vcmi.battle.heroOrder.noTarget": "Na polu bitwy nie ma oddziału, na który ten rozkaz by zadziałał.",
 	"vcmi.battle.heroOrder.notEnoughZeal": "Za mało zapału.",
 	"vcmi.battle.heroOrder.usedUp": "Wykorzystane już w tej bitwie.",
 	"vcmi.battle.heroOrder.noSpellToLoad": "Nie ma teraz czaru, który można zakląć w strzałach.",

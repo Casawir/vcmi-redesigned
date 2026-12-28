@@ -393,8 +393,14 @@ bool BattleSpellMechanics::canBeCast(Problem & problem) const
 	if(getSpellLevel() > 0 && (battle()->battleMaxSpellLevel(side) < getSpellLevel() || battle()->battleMinSpellLevel(side) > getSpellLevel()))
 		return adaptProblem(ESpellCastProblem::SPELL_LEVEL_LIMIT_EXCEEDED, problem);
 
-	if(owner->isHeroOrder() && owner->getHeroOrder()->hasNoEffects())
-		return true;
+	if(owner->isHeroOrder())
+	{
+		// the problem the effects record says that a spell will affect no one
+		detail::ProblemImpl effectProblem;
+		return owner->getHeroOrder()->hasNoEffects()
+			|| effects->applicable(effectProblem, this)
+			|| refuseOrder(problem, "vcmi.battle.heroOrder.noTarget");
+	}
 
 	return effects->applicable(problem, this);
 }
