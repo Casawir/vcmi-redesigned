@@ -72,15 +72,15 @@ void CBattleAI::actionFinished(const BattleID & battleID, const BattleAction & a
 	battles.at(battleID).tacticsHandler->onActionFinished(action);
 }
 
-float CBattleAI::getStrengthRatio(std::shared_ptr<CBattleInfoCallback> cb, BattleSide side)
+float CBattleAI::getStrengthRatio(std::shared_ptr<CBattleInfoCallback> cb, BattleSide side, bool expiringByAttack)
 {
 	auto stacks = cb->battleGetAllStacks();
 	uint64_t our = 0;
 	uint64_t enemy = 0;
 
 	// evaluate each side against its actual opponent, to account for bonuses useful only against that opponent
-	const auto ourEnemy = CombatValueContext::against(*cb, side);
-	const auto theirEnemy = CombatValueContext::against(*cb, CBattleInfoEssentials::otherSide(side));
+	const auto ourEnemy = CombatValueContext::against(*cb, side, expiringByAttack);
+	const auto theirEnemy = CombatValueContext::against(*cb, CBattleInfoEssentials::otherSide(side), expiringByAttack);
 
 	for(auto stack : stacks)
 	{
@@ -128,7 +128,7 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 
 	BattleEvaluator evaluator(
 		env, cb, stack, playerID, battleID, state.side,
-		getStrengthRatio(cb->getBattle(battleID), state.side),
+		getStrengthRatio(cb->getBattle(battleID), state.side, !BattleEvaluator::playedByHuman(*env, playerID)),
 		SIMULATION_TURNS_COUNT);
 
 	result = evaluator.selectStackAction(stack);

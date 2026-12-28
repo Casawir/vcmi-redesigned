@@ -67,6 +67,8 @@ public:
 	bool hasWorkingTowers() const;
 	/// Whether this AI fights for a human player (quick combat, auto-fight), which gets fewer tactics
 	bool fightsForHuman() const;
+	/// Whether BattleAI of this player fights for a human, in quick combat or auto-fight
+	static bool playedByHuman(const Environment & env, PlayerColor player);
 	/// Whether the enemy has to walk up to shooters of this side, so a melee unit gains by waiting for it.
 	/// Always false for a human player, so that quick combat stays weaker than a computer player
 	bool enemyHasToApproach(const CStack * stack) const;

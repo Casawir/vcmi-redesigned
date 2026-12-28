@@ -49,9 +49,12 @@ public:
 	MasteryShares kingShare = {};
 	/// Chance that an allied stack other than the attacker is present and can be hit
 	double allyCrowding = 0;
+	/// Whether an expiring skill bonus of melee or ranged attacks only is taken back from those alone. Off for a
+	/// human player, whose quick combat and auto-fight take it back from both, as before
+	bool expiringByAttack = false;
 
 	/// Data of units opposing the given side
-	static CombatValueContext against(const CBattleInfoCallback & battle, BattleSide side);
+	static CombatValueContext against(const CBattleInfoCallback & battle, BattleSide side, bool expiringByAttack = false);
 };
 
 /// Computes AI value of provided unit or creature. All computation is done at runtime and accounts

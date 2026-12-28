@@ -86,5 +86,6 @@ public:
 	void actionFinished(const BattleID & battleID, const BattleAction & action) override;
 	void battleEnd(const BattleID & battleID, const BattleResult * br, QuestionID queryID) override;
 	AutocombatPreferences autobattlePreferences = AutocombatPreferences();
-	static float getStrengthRatio(std::shared_ptr<CBattleInfoCallback> cb, BattleSide side);
+	/// Strength of the side divided by that of its enemy. See CombatValueContext for expiringByAttack
+	static float getStrengthRatio(std::shared_ptr<CBattleInfoCallback> cb, BattleSide side, bool expiringByAttack);
 };

@@ -12,6 +12,9 @@
 #include "BattleStateInfoForRetreat.h"
 #include "Unit.h"
 #include "CBattleInfoCallback.h"
+#include "CombatValue.h"
+#include "../CCreatureHandler.h"
+#include "../GameLibrary.h"
 #include "../mapObjects/CGHeroInstance.h"
 
 BattleStateInfoForRetreat::BattleStateInfoForRetreat():
@@ -35,9 +38,13 @@ uint64_t getFightingStrength(const battle::Units & stacks, const CGHeroInstance 
 {
 	uint64_t result = 0;
 
+	// only a computer player decides on a retreat from these values
+	auto context = LIBRARY->creh->getCombatValue().averageBattle();
+	context.expiringByAttack = true;
+
 	for(const battle::Unit * stack : stacks)
 	{
-		result += stack->estimateCombatValue();
+		result += stack->estimateCombatValue(context);
 	}
 
 	// unit values already include attack and defense of their hero, so only its magic is left to account for
