@@ -41,7 +41,9 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 	std::map<SpellID, int> schoolLevels;
 	std::set<SpellID> castByThisAttack;
 
-	for(const auto & bonus : *attacker->getBonusesOfType(BonusType::SPELL_BEFORE_ATTACK))
+	// the range of a for loop does not keep a list alive which only a temporary pointer owns
+	const auto castsBeforeAttack = attacker->getBonusesOfType(BonusType::SPELL_BEFORE_ATTACK);
+	for(const auto & bonus : *castsBeforeAttack)
 	{
 		int level = 0;
 		int onlyFor = 0; // 1 for shots, 2 for melee, as BattleActionProcessor::attackCasting reads it

@@ -272,7 +272,8 @@ void BattleSpellMechanics::markSpellSchool(ServerCallback * server, const std::v
 			continue;
 
 		std::vector<Bonus> old;
-		for(const auto & bonus : *unit->getBonusesOfType(BonusType::SPELL_SCHOOL_MARK))
+		const auto marks = unit->getBonusesOfType(BonusType::SPELL_SCHOOL_MARK);
+		for(const auto & bonus : *marks)
 			if(bonus->val == side)
 				old.push_back(*bonus);
 		if(!old.empty())
