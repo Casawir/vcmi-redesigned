@@ -516,7 +516,9 @@ TEST_P(ReducedAttackLogTest, namesTheSpellThatWeakenedThisAttackOnly)
 
 	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(scenario.shooting ? archer : pikeman), scenario.shooting ? attackerStart : attackFrom, stackCount);
 	CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), targetHex, stackCount);
-	target->addNewBonus(std::make_shared<Bonus>(scenario.duration, BonusType::GENERAL_DAMAGE_REDUCTION, scenario.source, 40, BonusSourceID(spell), scenario.damageType));
+	auto reduction = std::make_shared<Bonus>(scenario.duration, BonusType::GENERAL_DAMAGE_REDUCTION, scenario.source, 40, BonusSourceID(spell), scenario.damageType);
+	reduction->turnsRemain = 1; // addNewBonus asserts that a N_TURNS bonus has turns left
+	target->addNewBonus(reduction);
 
 	server.battleLog.clear();
 	if(scenario.shooting)
