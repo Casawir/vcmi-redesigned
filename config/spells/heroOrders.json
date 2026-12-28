@@ -59,7 +59,7 @@
 			"advanced" : {},
 			"expert" : {},
 			"base" : {
-				"description" : "{Charge}\n\nAll your units gain +2 speed and deal 15% more damage hand to hand, this round and the next. Costs 6 zeal. It takes the place of a spell this turn.",
+				"description" : "{Charge}\n\nAll your units gain +2 speed and deal 15% more damage hand to hand, this round and the next. War machines gain nothing. Costs 6 zeal. It takes the place of a spell this turn.",
 				"cost" : 6,
 				"power" : 0,
 				"range" : "X",
