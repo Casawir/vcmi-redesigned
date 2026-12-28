@@ -337,7 +337,7 @@ void Rewardable::Info::replaceTextPlaceholders(MetaString & target, const Variab
 		{
 			if (info.reward.resources[it] != 0)
 			{
-				loot.appendRawString("%d %s");
+				loot.appendTextID("vcmi.list.amount");
 				loot.replaceNumber(info.reward.resources[it]);
 				loot.replaceName(it);
 			}

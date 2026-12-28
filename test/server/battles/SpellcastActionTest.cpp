@@ -55,6 +55,22 @@ public:
 		unit->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::NO_MORALE, BonusSource::OTHER, 0, BonusSourceID()));
 	}
 
+	/// 100% would make the unit immune, so the spell would not try to affect it. The seed of the fixture makes the roll repeatable
+	static void resistMagic(CStack * unit)
+	{
+		unit->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MAGIC_RESISTANCE, BonusSource::OTHER, 99, BonusSourceID()));
+	}
+
+	std::vector<MetaString> resistedLines() const
+	{
+		std::vector<MetaString> result;
+		std::ranges::copy_if(server.battleLog, std::back_inserter(result), [](const MetaString & line)
+		{
+			return vstd::contains(textIDsOf(line), std::string("vcmi.battle.spellResisted.log"));
+		});
+		return result;
+	}
+
 	static BattleAction randomSpell(const CStack * genie, const BattleHex & targetHex)
 	{
 		return BattleAction::makeRandomSpell(genie, targetHex);
@@ -400,6 +416,72 @@ TEST_F(SpellcastActionTest, spellDamageLineNamesTheUnitsThatWereHit)
 		const auto textIDs = textIDsOf(line);
 		return vstd::contains(textIDs, std::string("vcmi.battleWindow.log.damageToTarget.1")) && vstd::contains(textIDs, plural);
 	}));
+}
+
+TEST_F(SpellcastActionTest, resistedSpellIsLoggedOnceWithAllUnitsThatResisted)
+{
+	startGame();
+	setMagicMastery(attackerSideHero, 3);
+	startBattle();
+
+	const CreatureID archangel = creatureByName("core:archangel");
+	const CStack * ally = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, stackCount);
+	const CStack * affected = addStack(BattleSide::DEFENDER, CreatureID(masterGenie), enemyHex, stackCount);
+	CStack * resisting = addStack(BattleSide::DEFENDER, CreatureID(pikeman), BattleHex(12, 2), stackCount);
+	CStack * resistingAlone = addStack(BattleSide::DEFENDER, archangel, BattleHex(12, 8), 1);
+	resistMagic(resisting);
+	resistMagic(resistingAlone);
+	teachSpell(attackerSideHero, SpellID::SLOW);
+	battle()->activeStack = ally->unitId();
+	server.battleLog.clear();
+
+	ASSERT_TRUE(castAsHero(attackerSideHero, SpellID::SLOW, affected));
+	ASSERT_TRUE(isAffectedBy(affected, SpellID::SLOW));
+	ASSERT_FALSE(isAffectedBy(resisting, SpellID::SLOW));
+
+	const auto lines = resistedLines();
+	ASSERT_EQ(lines.size(), 1);
+	EXPECT_EQ(textIDsOf(lines.front()), (std::vector<std::string>{
+		"vcmi.battle.spellResisted.log",
+		SpellID(SpellID::SLOW).toSpell()->getNameTextID(),
+		CreatureID(pikeman).toEntity(LIBRARY)->getNamePluralTextID(),
+		archangel.toEntity(LIBRARY)->getNameSingularTextID()
+	}));
+	EXPECT_EQ(lines.front().toString(LIBRARY->staticTexts()).find("%s"), std::string::npos);
+}
+
+TEST_F(SpellcastActionTest, resistedAbilityOfAnAttackIsNotLogged)
+{
+	startGame();
+	startBattle();
+
+	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(pikeman), BattleHex(11, 5), stackCount);
+	CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), enemyHex, stackCount);
+	attacker->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_AFTER_ATTACK, BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::SLOW))));
+	resistMagic(target);
+	battle()->activeStack = attacker->unitId();
+	server.battleLog.clear();
+
+	ASSERT_TRUE(attack(attacker, target->getPosition()));
+	ASSERT_TRUE(std::ranges::any_of(server.casts, [](const auto & cast)
+	{
+		return cast.announcement.spellID == SpellID::SLOW && !cast.announcement.resistedCres.empty();
+	}));
+	EXPECT_TRUE(resistedLines().empty());
+}
+
+TEST_F(SpellcastActionTest, resistedOpeningSpellIsLogged)
+{
+	startGame();
+	const auto skill = BonusSourceID(SecondarySkill(SecondarySkill::SORCERY));
+	attackerSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::OPENING_BATTLE_SPELL, BonusSource::SECONDARY_SKILL, 1, skill, BonusSubtypeID(SpellID(SpellID::SLOW))));
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MAGIC_RESISTANCE, BonusSource::OTHER, 99, BonusSourceID()));
+	server.battleLog.clear();
+
+	startBattle();
+	beginCombat();
+
+	EXPECT_EQ(resistedLines().size(), 1u);
 }
 
 TEST_F(SpellcastActionTest, heroCastsOnlyOncePerRound)

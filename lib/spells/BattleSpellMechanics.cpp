@@ -630,6 +630,23 @@ void BattleSpellMechanics::cast(ServerCallback * server, const Target & target)
 		break;
 	}
 
+	// an ability cast on every hit would fill the log; the other passive casts, the opening spells of
+	// an artifact or a skill, happen once a battle
+	const bool castOnEveryHit = mode == Mode::PASSIVE && !dynamic_cast<const BonusCaster *>(caster);
+	if(!castOnEveryHit && !sc.resistedCres.empty())
+	{
+		MetaString line;
+		line.appendTextID("vcmi.battle.spellResisted.log");
+		line.replaceName(getSpellId());
+		line.replaceRawString(boost::algorithm::join(std::vector<std::string>(sc.resistedCres.size(), "%s"), ", "));
+		for(const auto id : sc.resistedCres)
+		{
+			const auto * unit = battle()->battleGetUnitByID(id);
+			line.replaceName(unit->creatureId(), unit->getCount());
+		}
+		castDescription.lines.push_back(line);
+	}
+
 	// Capture target states before applying effects for the SPELL_HIT payload.
 	std::vector<std::shared_ptr<const battle::CUnitState>> unitsBeforeCast;
 	if(sc.activeCast)

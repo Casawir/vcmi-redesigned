@@ -39,6 +39,7 @@
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/GameConstants.h"
 #include "../../lib/GameLibrary.h"
+#include "../../lib/IGameSettings.h"
 #include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/callback/CCallback.h"
@@ -848,6 +849,15 @@ void CSpellWindow::SpellArea::showPopupWindow(const Point & cursorPosition)
 			MetaString dmgText = MetaString::createFromTextID("core.genrltxt.343");
 			dmgText.replaceNumber(causedDmg);
 			dmgInfo = dmgText.toString(&GAME->translator());
+		}
+
+		const int firstRoundPercent = owner->myInt->cb->getSettings().getInteger(EGameSettings::COMBAT_HERO_SPELL_FIRST_ROUND_DAMAGE);
+		if(firstRoundPercent != 100 && mySpell->isDamage() && mySpell->isMagical())
+		{
+			// ahead of the estimate, which already includes it in the first round
+			MetaString firstRound = MetaString::createFromTextID("vcmi.spellBook.firstRoundDamage");
+			firstRound.replaceNumber(firstRoundPercent);
+			dmgInfo = "\n" + firstRound.toString(&GAME->translator()) + dmgInfo;
 		}
 
 		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
