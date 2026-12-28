@@ -61,6 +61,26 @@ public:
 	}
 };
 
+TEST_F(SpellcastActionTest, castOfOneCreatureNamesItInSingular)
+{
+	startGame();
+	startBattle();
+
+	CStack * caster = addStack(BattleSide::ATTACKER, CreatureID(stormElemental), casterHex, 1);
+	CStack * ally = addStack(BattleSide::ATTACKER, CreatureID(pikeman), allyHex, stackCount);
+
+	server.battleLog.clear();
+	battle::Target target;
+	target.emplace_back(ally);
+	ASSERT_TRUE(act(BattleAction::makeUnitSpell(caster, target, SpellID::PROTECTION_FROM_AIR)));
+
+	const std::string singular = CreatureID(stormElemental).toEntity(LIBRARY)->getNameSingularTextID();
+	EXPECT_TRUE(std::ranges::any_of(server.battleLog, [&](const MetaString & line)
+	{
+		return vstd::contains(textIDsOf(line), singular);
+	}));
+}
+
 TEST_F(SpellcastActionTest, creatureCastsSpellOnTarget)
 {
 	startGame();

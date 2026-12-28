@@ -52,6 +52,24 @@ TEST_F(MeleeActionTest, targetRetaliatesAfterBeingHit)
 	EXPECT_LT(attacker->getAvailableHealth(), attackerHealth);
 }
 
+TEST_F(MeleeActionTest, logNamesKilledSingleTargetInSingular)
+{
+	startGame();
+	startBattle();
+
+	CStack * attacker = addStack(BattleSide::ATTACKER, CreatureID(pikeman), attackFrom, stackCount);
+	CStack * target = addStack(BattleSide::DEFENDER, CreatureID(pikeman), targetHex, 1);
+
+	server.battleLog.clear();
+	ASSERT_TRUE(attack(attacker, targetHex));
+	ASSERT_FALSE(target->alive());
+
+	const auto * creature = CreatureID(pikeman).toEntity(LIBRARY);
+	ASSERT_FALSE(server.battleLog.empty());
+	// the damage line names the attackers first and then the target
+	EXPECT_EQ(textIDsOf(server.battleLog.front()).back(), creature->getNameSingularTextID());
+}
+
 TEST_F(MeleeActionTest, targetWithFirstStrikeHitsBeforeAttacker)
 {
 	startGame();

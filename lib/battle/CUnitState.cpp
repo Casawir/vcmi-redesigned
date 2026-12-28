@@ -484,7 +484,7 @@ PlayerColor CUnitState::getCasterOwner() const
 std::string CUnitState::getCasterNameTextID() const
 {
 	const auto * creature = creatureId().toEntity(LIBRARY);
-	return creature->getNamePluralTextID();
+	return getCount() == 1 ? creature->getNameSingularTextID() : creature->getNamePluralTextID();
 }
 
 void CUnitState::getCastDescription(const spells::Spell * spell, const battle::Units & attacked, MetaString & text) const

@@ -948,7 +948,8 @@ void BattleActionProcessor::makeAttack(const CBattleInfoCallback & battle, const
 			MetaString damageToTarget = MetaString::createFromTextID(textID);
 			damageToTarget.replaceName(attackerState->creatureId(), attackerState->getCount());
 			damageToTarget.replaceNumber(totalDamage);
-			damageToTarget.replaceName(defender->unitType()->getId(), defender->getCount());
+			// the attack is applied by now, so the units it killed are added back to name the target that was hit
+			damageToTarget.replaceName(defender->unitType()->getId(), defender->getCount() + totalKills);
 			blm.lines.push_back(std::move(damageToTarget));
 		}
 		else
