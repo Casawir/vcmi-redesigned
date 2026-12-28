@@ -77,7 +77,26 @@ TEST_F(Nullkiller2_AIUtility, trackedSeerWithoutActiveQuestIsNotVisitable)
 	EXPECT_FALSE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, seer));
 }
 
-// quest objects are never remembered as visited, so a known but unmet guard would be revisited every pass
+/// A hut emptied before the player ever visited it gets no quest log entry from the visit
+TEST_F(Nullkiller2_AIUtility, untrackedSeerWithoutActiveQuestIsVisitedOnlyOnce)
+{
+	startWithMap(makeQuestlessSeerMap());
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto * hero = findHeroByOwner(PLAYER);
+	const auto * seer = findObjectAt(SEER_POS);
+	ASSERT_NE(hero, nullptr);
+	ASSERT_NE(seer, nullptr);
+	ASSERT_TRUE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, seer));
+
+	gateway->heroVisit(hero, seer, true);
+	gateway->heroVisit(hero, seer, false);
+
+	EXPECT_FALSE(NK2AI::shouldVisit(gateway->nullkiller.get(), hero, seer));
+}
+
+// an object with an active quest is never remembered as visited, so a known but unmet guard would be revisited every pass
 TEST_F(Nullkiller2_AIUtility, knownUnmetQuestGuardIsNotVisitable)
 {
 	ASSERT_NO_FATAL_FAILURE(startWithMap(makeQuestGuardMap()));

@@ -12,6 +12,7 @@
 #include "AIMemory.h"
 
 #include "../../../lib/json/JsonNode.h"
+#include "../../../lib/mapObjects/Quest.h"
 
 namespace NK2AI
 {
@@ -75,6 +76,15 @@ void AIMemory::markObjectVisited(const CGObjectInstance * obj)
 	if(!obj)
 		return;
 
+	// first visit only reveals the quest, the object stays a target until the quest is completed.
+	// With no quest left to offer, the visit adds nothing to the quest log, so it is remembered here
+	if(const auto * source = obj->asQuestSource())
+	{
+		if(!source->getActiveQuest())
+			alreadyVisited.insert(obj->id);
+		return;
+	}
+
 	// TODO: maybe this logic belongs to CaptureObjects::shouldVisit
 	if(const auto * rewardable = dynamic_cast<const CRewardableObject *>(obj))
 	{
@@ -86,10 +96,6 @@ void AIMemory::markObjectVisited(const CGObjectInstance * obj)
 	}
 
 	if(obj->ID == Obj::MONSTER)
-		return;
-
-	// first visit only reveals the quest, the object stays a target until the quest is completed
-	if(obj->asQuestSource())
 		return;
 
 	alreadyVisited.insert(obj->id);

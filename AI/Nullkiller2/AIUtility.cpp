@@ -705,6 +705,10 @@ bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGO
 	case Obj::QUEST_GUARD:
 	case Obj::SEER_HUT:
 	{
+		// only a quest object visited with no quest left to offer is in the memory
+		if(aiNk->memory->wasVisited(obj))
+			return false;
+
 		const auto * source = obj->asQuestSource();
 		for(auto q : aiNk->cc->getMyQuests())
 		{
