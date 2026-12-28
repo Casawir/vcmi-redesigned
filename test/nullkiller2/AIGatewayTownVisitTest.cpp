@@ -380,6 +380,25 @@ TEST_F(Nullkiller2_TownVisit, mainHeroBuysTheWarMachineOfTheSmithy)
 	EXPECT_TRUE(hero->hasArt(ArtifactID::BALLISTA));
 }
 
+TEST_F(Nullkiller2_TownVisit, heroWithFirstAidBuysTheTentWithLessGoldToSpare)
+{
+	start(FactionID::RAMPART, "angel");
+	findHeroAt(MAIN_POS)->setSecSkillLevel(SecondarySkill::FIRST_AID, MasteryLevel::BASIC, ChangeValueMode::ABSOLUTE);
+
+	const auto * hero = visitTownWith(MAIN_POS, 3000);
+
+	EXPECT_TRUE(hero->hasArt(ArtifactID::FIRST_AID_TENT));
+}
+
+TEST_F(Nullkiller2_TownVisit, heroWithoutFirstAidDoesNotBuyATentShortOfGold)
+{
+	start(FactionID::RAMPART, "angel");
+
+	const auto * hero = visitTownWith(MAIN_POS, 3000);
+
+	EXPECT_FALSE(hero->hasArt(ArtifactID::FIRST_AID_TENT));
+}
+
 TEST_F(Nullkiller2_TownVisit, scoutDoesNotBuyWarMachines)
 {
 	start(FactionID::CASTLE, "angel");

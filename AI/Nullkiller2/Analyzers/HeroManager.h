@@ -127,6 +127,13 @@ public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
+// First Aid does nothing without a First Aid Tent
+class FirstAidRule : public ISecondarySkillRule
+{
+public:
+	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
+};
+
 // A helper takes Estates before raising its first skill, unless that one is its specialty
 class EstatesSecondRule : public ISecondarySkillRule
 {
