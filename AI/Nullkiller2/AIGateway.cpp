@@ -2331,7 +2331,7 @@ void AIGateway::pickBestArtifacts(const std::shared_ptr<CCallback> & cc, const C
 				if(location.artHolder == target->id && ArtifactUtils::isSlotEquipment(location.slot))
 					continue; //don't reequip artifact we already wear
 
-				if(location.slot == ArtifactPosition::MACH4) // don't attempt to move catapult
+				if(vstd::contains(ArtifactUtils::unmovableSlots(), location.slot)) // a player cannot move these either
 					continue;
 
 				auto artHolder = cc->getHero(location.artHolder);
