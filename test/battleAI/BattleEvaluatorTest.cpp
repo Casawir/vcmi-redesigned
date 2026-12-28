@@ -17,6 +17,7 @@
 #include "lib/GameLibrary.h"
 #include "lib/GameSettings.h"
 #include "lib/bonuses/BonusParameters.h"
+#include "lib/bonuses/Limiters.h"
 #include "lib/modding/IdentifierStorage.h"
 #include "lib/modding/ModScope.h"
 #include "lib/CPlayerState.h"
@@ -2586,5 +2587,235 @@ TEST_F(BattleEvaluatorSpellTest, TheFreeAbilityDoesNotMakeAUselessSpellWorthCast
 	battle()->activeStack = ballista->unitId();
 
 	EXPECT_FALSE(decideSpell(ballista).has_value());
+}
+
+// casting it again only refreshes its turns, which costs mana and the cast of the round
+TEST_F(BattleEvaluatorSpellTest, DoesNotCastAShieldWhichStillHasTurnsLeft)
+{
+	teachDefender(SpellID::SHIELD);
+	addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(13, 5), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 100);
+
+	const auto first = decideSpell(ours);
+	ASSERT_TRUE(first.has_value());
+	ASSERT_EQ(first->spell, SpellID(SpellID::SHIELD));
+
+	auto shield = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::GENERAL_DAMAGE_REDUCTION,
+		BonusSource::SPELL_EFFECT, 15, BonusSourceID(SpellID(SpellID::SHIELD)), BonusCustomSubtype::damageTypeMelee);
+	shield->turnsRemain = 6;
+	ours->addNewBonus(shield);
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+// Haste removes Slow, so casting it again does more than refresh its turns
+TEST_F(BattleEvaluatorSpellTest, CastsAgainASpellWhichRemovesAnEnemyEffect)
+{
+	teachDefender(SpellID::HASTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:zombie"), BattleHex(15, 5), 40);
+
+	auto haste = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED,
+		BonusSource::SPELL_EFFECT, 3, BonusSourceID(SpellID(SpellID::HASTE)));
+	haste->turnsRemain = 10;
+	ours->addNewBonus(haste);
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	auto slow = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED,
+		BonusSource::SPELL_EFFECT, -5, BonusSourceID(SpellID(SpellID::SLOW)));
+	slow->turnsRemain = 10;
+	ours->addNewBonus(slow);
+	const auto action = decideSpell(ours);
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::HASTE));
+}
+
+TEST_F(BattleEvaluatorSpellTest, CastsAStrongerVersionOfASpellWhichStillLasts)
+{
+	teachDefender(SpellID::HASTE);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::AIR_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:zombie"), BattleHex(15, 5), 40);
+
+	// as a creature casts it, at the lowest level
+	auto haste = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED, BonusSource::SPELL_EFFECT, 1,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::HASTE))));
+	haste->turnsRemain = 10;
+	ours->addNewBonus(haste);
+
+	const auto action = decideSpell(ours);
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::HASTE));
+}
+
+// Slow does the same at no skill and at basic Earth Magic
+TEST_F(BattleEvaluatorSpellTest, DoesNotCastAHigherLevelWhichDoesTheSame)
+{
+	teachDefender(SpellID::SLOW);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::EARTH_MAGIC, 1, ChangeValueMode::ABSOLUTE);
+	auto * angels = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(1, 3), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 5), 30);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	auto slow = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED, BonusSource::SPELL_EFFECT, -25,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::SLOW))));
+	slow->valType = BonusValueType::PERCENT_TO_ALL;
+	slow->turnsRemain = 10;
+	angels->addNewBonus(slow);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	// one which the first attack would end is replaced by the level cast now
+	angels->removeBonus(slow);
+	auto ending = std::make_shared<Bonus>(*slow);
+	ending->duration = BonusDuration::N_TURNS | BonusDuration::UNTIL_BEING_ATTACKED;
+	angels->addNewBonus(ending);
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+// after a mass cast, a part which reaches the whole battle is held by one unit alone
+TEST_F(BattleEvaluatorSpellTest, DoesNotRefreshAnEffectWhichAUnitGetsFromAbove)
+{
+	teachDefender(SpellID::SHIELD);
+	addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(13, 5), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 100);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	auto shield = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::GENERAL_DAMAGE_REDUCTION, BonusSource::SPELL_EFFECT, 15,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::SHIELD))), BonusCustomSubtype::damageTypeMelee);
+	shield->turnsRemain = 6;
+	defenderSideHero->addNewBonus(shield);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	// the same from a higher level than the one cast now
+	defenderSideHero->removeBonus(shield);
+	auto advanced = std::make_shared<Bonus>(*shield);
+	advanced->sid = BonusSourceID(SpellWithMasteryID(MasteryLevel::ADVANCED, SpellID(SpellID::SHIELD)));
+	advanced->val = 30;
+	defenderSideHero->addNewBonus(advanced);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+}
+
+// the levels of Slayer give the same value and differ in the units it works on
+TEST_F(BattleEvaluatorSpellTest, CastsAHigherLevelWhichWorksOnMoreUnits)
+{
+	teachDefender(SpellID::SLAYER);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::FIRE_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:titan"), BattleHex(13, 5), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 100);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	auto slayer = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::SLAYER, BonusSource::SPELL_EFFECT, 8,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::SLAYER))));
+	slayer->parameters = std::make_shared<BonusParameters>(0);
+	slayer->turnsRemain = 10;
+	ours->addNewBonus(slayer);
+
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+// in the older config format a level lists its effects outside battleEffects. Here only the expert level differs
+TEST_F(BattleEvaluatorSpellTest, CastsAHigherLevelOfASpellInTheOlderFormat)
+{
+	const SpellID spell = spellByName("vcmi-test:testLegacySlayer");
+	teachDefender(spell);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::FIRE_MAGIC, 1, ChangeValueMode::ABSOLUTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(13, 5), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 100);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	auto slayer = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::SLAYER, BonusSource::SPELL_EFFECT, 8,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, spell)));
+	slayer->parameters = std::make_shared<BonusParameters>(2);
+	slayer->turnsRemain = 10;
+	ours->addNewBonus(slayer);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	defenderSideHero->setSecSkillLevel(SecondarySkill::FIRE_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+// the game ignores a lower level only below a higher one which reaches the unit
+TEST_F(BattleEvaluatorSpellTest, CastsASpellWhoseHigherLevelALimiterHides)
+{
+	teachDefender(SpellID::PRAYER);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::WATER_MAGIC, 1, ChangeValueMode::ABSOLUTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 5), 40);
+
+	auto speed = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED, BonusSource::SPELL_EFFECT, 2,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::PRAYER))));
+	speed->turnsRemain = 10;
+	ours->addNewBonus(speed);
+	auto hidden = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::PRIMARY_SKILL, BonusSource::SPELL_EFFECT, 4,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::ADVANCED, SpellID(SpellID::PRAYER))), BonusSubtypeID(PrimarySkill::ATTACK));
+	hidden->limiter = std::make_shared<HasAnotherBonusLimiter>(BonusType::SHOOTER);
+	hidden->turnsRemain = 10;
+	ours->addNewBonus(hidden);
+
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+// the specialty lowers attack further only on units of low tier, so on an angel the recast changes nothing
+TEST_F(BattleEvaluatorSpellTest, ASpecialistDoesNotCastASpellWhichHisSpecialtyDoesNotStrengthen)
+{
+	teachDefender(SpellID::WEAKNESS);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::WATER_MAGIC, 1, ChangeValueMode::ABSOLUTE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPECIAL_PECULIAR_ENCHANT,
+		BonusSource::HERO_SPECIAL, 0, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::WEAKNESS))));
+	auto * angels = addStack(BattleSide::ATTACKER, creatureByName("core:angel"), BattleHex(1, 3), 10);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 5), 30);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	auto weakness = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::PRIMARY_SKILL, BonusSource::SPELL_EFFECT, -3,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::WEAKNESS))), BonusSubtypeID(PrimarySkill::ATTACK));
+	weakness->turnsRemain = 10;
+	angels->addNewBonus(weakness);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+}
+
+TEST_F(BattleEvaluatorSpellTest, CastsAgainASpellWhoseEffectAddsUp)
+{
+	teachDefender(spellByName("vcmi-test:testStackingHaste"));
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:zombie"), BattleHex(15, 5), 40);
+
+	auto haste = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED, BonusSource::SPELL_EFFECT, 3,
+		BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, spellByName("vcmi-test:testStackingHaste"))));
+	haste->turnsRemain = 10;
+	ours->addNewBonus(haste);
+
+	EXPECT_TRUE(decideSpell(ours).has_value());
+}
+
+TEST_F(BattleEvaluatorSpellTest, DoesNotRefreshASpellPartOfWhichALimiterHides)
+{
+	const SpellID spell = spellByName("vcmi-test:testShooterHaste");
+	teachDefender(spell);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:zombie"), BattleHex(15, 5), 40);
+	ASSERT_TRUE(decideSpell(ours).has_value());
+
+	const BonusSourceID source(SpellWithMasteryID(MasteryLevel::NONE, spell));
+	auto speed = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED, BonusSource::SPELL_EFFECT, 3, source);
+	auto shooters = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::BLOCKS_RANGED_RETALIATION,
+		BonusSource::SPELL_EFFECT, 0, source);
+	shooters->limiter = std::make_shared<HasAnotherBonusLimiter>(BonusType::SHOOTER);
+	// hidden too, but of another spell, which the cast does not add again
+	auto other = std::make_shared<Bonus>(*shooters);
+	other->sid = BonusSourceID(SpellWithMasteryID(MasteryLevel::NONE, SpellID(SpellID::BLOODLUST)));
+	for(const auto & bonus : {speed, shooters, other})
+	{
+		bonus->turnsRemain = 10;
+		ours->addNewBonus(bonus);
+	}
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
 }
 }

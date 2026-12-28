@@ -280,6 +280,75 @@ static bool hasLongerLastingEffect(const battle::Unit * unit, const CSpell * spe
 	});
 }
 
+/// Whether the changes a simulated cast recorded for the unit only refresh turns of effects it has
+static bool onlyRefreshes(const CStack * unit, const StackWithBonuses & changes)
+{
+	// a cumulative effect is added to the unit, a countered one removed
+	if(!changes.bonusesToAdd.empty() || !changes.bonusesToRemove.empty())
+		return false;
+
+	// every effect as it was cast, also those which a limiter or stacking hide or an updater copies
+	const auto & held = unit->getExportedBonusList();
+
+	return std::ranges::all_of(changes.bonusesToUpdate, [&](const Bonus & update)
+	{
+		const auto cast = update.sid.as<SpellWithMasteryID>();
+		// those which the unit has now, also from elsewhere
+		const auto visible = unit->getBonuses(Selector::source(BonusSource::SPELL_EFFECT, BonusSourceID(cast.getSpellID())));
+
+		// as the game applies it, the cast is ignored below a higher level which reaches the unit
+		if(std::any_of(visible->begin(), visible->end(), [&](const auto & effect){ return effect->sid.template as<SpellWithMasteryID>().getMastery() > cast.getMastery(); }))
+			return true;
+
+		const auto covers = [&](const std::shared_ptr<Bonus> & effect)
+		{
+			if(effect->source != BonusSource::SPELL_EFFECT)
+				return false;
+
+			const auto old = effect->sid.as<SpellWithMasteryID>();
+			const bool sameKind = effect->type == update.type && effect->subtype == update.subtype && effect->valType == update.valType;
+
+			if(old.getSpellID() != cast.getSpellID() || !sameKind || old.getMastery() > cast.getMastery())
+				return false;
+			// at the same level the game only changes the turns
+			if(old.getMastery() == cast.getMastery())
+				return true;
+
+			// a lower level does the same when the values agree and the spell's config gives both levels the same effects
+			const auto * spell = cast.getSpellID().toSpell();
+			const auto & lower = spell->getLevelInfo(old.getMastery());
+			const auto & higher = spell->getLevelInfo(cast.getMastery());
+			return effect->val == update.val && effect->duration == update.duration && lower.battleEffects == higher.battleEffects
+				&& lower.effects == higher.effects; // the older format
+		};
+
+		return std::any_of(held.begin(), held.end(), covers) || std::any_of(visible->begin(), visible->end(), covers);
+	});
+}
+
+bool BattleEvaluator::castOnlyRefreshes(const CGHeroInstance * hero, const CSpell * spell, const battle::Target & target) const
+{
+	spells::BattleCast preview(cb->getBattle(battleID).get(), hero, spells::Mode::HERO, spell);
+	const auto mechanics = spell->battleMechanics(&preview);
+	const auto affected = mechanics->getAffectedStacks(target);
+	const auto & effects = spell->getLevelInfo(mechanics->getEffectLevel()).battleEffects.Struct();
+
+	// a heal or a teleport changes a unit without changing its bonuses
+	if(affected.empty()
+		|| !std::ranges::all_of(affected, [spell](const CStack * unit){ return hasLongerLastingEffect(unit, spell); })
+		|| !std::ranges::all_of(effects, [](const auto & effect){ return effect.second["type"].String().ends_with("timed"); }))
+		return false;
+
+	const auto state = std::make_shared<HypotheticBattle>(env.get(), cb->getBattle(battleID));
+	spells::BattleCast cast(state.get(), hero, spells::Mode::HERO, spell);
+	cast.castEval(state->getServerCallback(), target);
+
+	return std::ranges::all_of(affected, [&state](const CStack * unit)
+	{
+		return onlyRefreshes(unit, *state->getForUpdate(unit->unitId()));
+	});
+}
+
 std::optional<PossibleSpellcast> BattleEvaluator::findBestCreatureSpell(const CStack * stack)
 {
 	if(!stack->canCast())
@@ -995,6 +1064,10 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 		for(const auto & target : SpellTargetEvaluator::getViableTargets(spell->battleMechanics(&temp).get()))
 		{
+			// the simulation rates the turns a recast adds as a gain, even when the battle will end before them
+			if(!damageCache.fightsForHuman && !spell->isDamage() && castOnlyRefreshes(hero, spell, target))
+				continue;
+
 			PossibleSpellcast ps;
 			ps.dest = target;
 			ps.spell = spell;

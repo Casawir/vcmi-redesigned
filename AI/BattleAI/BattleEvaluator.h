@@ -91,6 +91,8 @@ public:
 	/// Value that bonuses of a simulated cast add to our army and take away from the enemy. Health that
 	/// the same cast changed is scored separately, so only what the bonuses are worth is counted here
 	float scoreBonusEffects(const battle::Units & units, const DamageCache & cache) const;
+	/// Whether casting the spell at the target would change nothing but the turns of effects its units already have
+	bool castOnlyRefreshes(const CGHeroInstance * hero, const CSpell * spell, const battle::Target & target) const;
 	void print(const std::string & text) const;
 	BattleAction moveOrAttack(
 		const CStack * stack,
