@@ -326,7 +326,10 @@ public:
 	bool calculateHeroChain();
 	bool calculateHeroChainFinal();
 
-	uint64_t evaluateArmyLoss(const CGHeroInstance * hero, uint64_t armyValue, uint64_t danger) const;
+	/// Loss of the army value in the fight against the danger of the tile. army is the composition behind armyValue,
+	/// the path search passes nullptr once earlier fights have taken creatures from it. targetObjectArmyLoss is still
+	/// computed from the whole army: armyLoss often holds the loss against the same guard, computed that way
+	uint64_t evaluateArmyLoss(const CGHeroInstance * hero, const CCreatureSet * army, uint64_t armyValue, uint64_t danger, const int3 & tile) const;
 	/// True if the hero can not cast spells of this level on the tile, e.g. due to cursed ground covering it
 	bool isSpellLevelBlockedAt(const CGHeroInstance * hero, const spells::Spell * spell, const int3 & tile) const;
 
@@ -383,6 +386,9 @@ public:
 
 
 private:
+	/// The wandering monster whose strength is the danger of the tile, nullptr when the danger comes from anything else
+	const CArmedInstance * findNeutralGuard(const int3 & tile, uint64_t danger) const;
+
 	struct DimensionDoorCapability
 	{
 		const CSpell * spell = nullptr;

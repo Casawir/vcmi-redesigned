@@ -156,6 +156,7 @@ void Nullkiller::init(const std::shared_ptr<CCallback> & cbInput, AIGateway * ai
 	buildAnalyzer.reset(new BuildAnalyzer(this));
 	objectClusterizer.reset(new ObjectClusterizer(this));
 	dangerEvaluator.reset(new FuzzyHelper(this));
+	fightOracle = std::make_unique<FightOracle>();
 	pathfinder.reset(new AIPathfinder(this));
 	armyManager.reset(new ArmyManager(cc.get(), this));
 	heroManager.reset(new HeroManager(cc.get(), this));

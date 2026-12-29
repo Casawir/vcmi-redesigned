@@ -90,7 +90,8 @@ protected:
 			.playerActive(PLAYER)
 			.hero({15, 5, 0}, HeroTypeID(0), PLAYER)
 			.heroGarrison({{CreatureID::ARCHER, 30}})
-			.monster({20, 5, 0}, CreatureID(0), 30);
+			// stronger against the army than the fight model covers, so the loss is the pessimistic formula's
+			.monster({20, 5, 0}, CreatureID(0), 32);
 		for(int y = 0; y < scene.size; ++y)
 			if(y != 5)
 				builder.terrain({20, y, 0}, TerrainId::ROCK);

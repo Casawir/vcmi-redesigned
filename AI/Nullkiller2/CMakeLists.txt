@@ -24,6 +24,7 @@ set(Nullkiller2_SRCS
 		Analyzers/HeroManager.cpp
 		Engine/Settings.cpp
 		Engine/FuzzyHelper.cpp
+		Engine/Strategy/FightOracle.cpp
 		Engine/AIMemory.cpp
 		Goals/AbstractGoal.cpp
 		Goals/Composition.cpp
@@ -102,6 +103,8 @@ set(Nullkiller2_HEADERS
 		Analyzers/HeroManager.h
 		Engine/Settings.h
 		Engine/FuzzyHelper.h
+		Engine/Strategy/FightOracle.h
+		Engine/Strategy/FightOracleData.h
 		Engine/AIMemory.h
 		Goals/AbstractGoal.h
 		Goals/CGoal.h
