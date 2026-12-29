@@ -161,6 +161,8 @@ private:
 	std::shared_ptr<CPicture> bg;
 	std::shared_ptr<CCreatureAnim> anim; //displayed animation
 	std::shared_ptr<CLabel> amount;
+	/// black copies of amount around it, so that the count shows on a white background
+	std::vector<std::shared_ptr<CLabel>> amountOutline;
 
 	void show(Canvas & to) override;
 public:

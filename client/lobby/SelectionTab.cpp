@@ -341,7 +341,7 @@ SelectionTab::SelectionTab(ESelectionScreen Type)
 		searchWidgetBackground = std::make_shared<FilledTexturePlayerColored>(searchWidgetArea);
 		searchWidgetBackground->setPlayerColor(PlayerColor(1));
 
-		searchBoxLabel = std::make_shared<CLabel>(55, 128, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, "Filter:");
+		searchBoxLabel = std::make_shared<CLabel>(55, 128, FONT_MEDIUM, ETextAlignment::CENTER, Colors::YELLOW, LIBRARY->generaltexth->translate("vcmi.lobby.filter"));
 		searchInputRectangle = std::make_shared<TransparentFilledRectangle>(searchTextInputArea, ColorRGBA(0, 0, 0, 128));
 
 		searchInput = std::make_shared<CTextInput>(searchTextInputArea, FONT_SMALL, ETextAlignment::CENTER, true);

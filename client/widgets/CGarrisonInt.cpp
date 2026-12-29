@@ -442,6 +442,11 @@ void CGarrisonSlot::update()
 			artifactImage->disable();
 		}
 
+		for(auto & label : stackCountOutline)
+		{
+			label->enable();
+			label->setText(TextOperations::formatMetric(myStack->getCount(), 4));
+		}
 		stackCount->enable();
 		stackCount->setText(TextOperations::formatMetric(myStack->getCount(), 4));
 	}
@@ -450,6 +455,8 @@ void CGarrisonSlot::update()
 		creatureImage->disable();
 		artifactBackgroundImage->disable();
 		artifactImage->disable();
+		for(auto & label : stackCountOutline)
+			label->disable();
 		stackCount->disable();
 	}
 }
@@ -520,7 +527,17 @@ CGarrisonSlot::CGarrisonSlot(CGarrisonInt * Owner, int x, int y, SlotID IID, EGa
 	if(owner->smallIcons && Owner->layout != CGarrisonInt::ESlotsLayout::REVERSED_TWO_ROWS)
 		stackCount = std::make_shared<CCornerLabel>(labelPosW - 2, labelPosH - 1, FONT_TINY); // inside the selection outline
 	else
+	{
+		if(!owner->smallIcons)
+		{
+			// one pixel in, so that the outline stays off the frame around the icon
+			labelPosW -= 1;
+			labelPosH -= 1;
+			for(const Point & shift : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1)})
+				stackCountOutline.push_back(std::make_shared<CLabel>(labelPosW + shift.x, labelPosH + shift.y, FONT_MEDIUM, labelAlignment, Colors::BLACK));
+		}
 		stackCount = std::make_shared<CLabel>(labelPosW, labelPosH, owner->smallIcons ? FONT_TINY : FONT_MEDIUM, labelAlignment, Colors::WHITE);
+	}
 
 	// slot frames in the info bar background are drawn around the icon, so clicks on the frame should hit the slot
 	if(Owner->layout == CGarrisonInt::ESlotsLayout::REVERSED_TWO_ROWS)

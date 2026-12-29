@@ -90,6 +90,8 @@ class CStackWindow : public CWindowObject
 		std::array<std::shared_ptr<CMultiLineLabel>, 2> description;
 		std::array<std::shared_ptr<GraphicalPrimitiveCanvas>, 2> frame;
 		std::array<std::vector<std::shared_ptr<CLabel>>, 2> bonusSource;
+		/// right click shows the whole description, which the box cuts after a few lines
+		std::array<std::shared_ptr<LRClickableAreaWText>, 2> help;
 	public:
 		BonusLineSection(CStackWindow * owner, size_t lineIndex);
 	};

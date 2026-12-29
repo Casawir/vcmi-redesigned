@@ -727,7 +727,10 @@ CCreaturePic::CCreaturePic(int x, int y, const CCreature * cre, bool Big, bool A
 	if(Big || !cre->hasBonusOfType(BonusType::FLYING))
 		anim->startPreview(cre->hasBonusOfType(BonusType::SIEGE_WEAPON));
 
-	amount = std::make_shared<CLabel>(bg->pos.w, bg->pos.h, FONT_MEDIUM, ETextAlignment::BOTTOMRIGHT, Colors::WHITE);
+	for(const Point & shift : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1)})
+		amountOutline.push_back(std::make_shared<CLabel>(bg->pos.w - 1 + shift.x, bg->pos.h - 1 + shift.y, FONT_MEDIUM, ETextAlignment::BOTTOMRIGHT, Colors::BLACK));
+	// one pixel in, so that the outline stays off the frame around the picture
+	amount = std::make_shared<CLabel>(bg->pos.w - 1, bg->pos.h - 1, FONT_MEDIUM, ETextAlignment::BOTTOMRIGHT, Colors::WHITE);
 
 	pos.w = bg->pos.w;
 	pos.h = bg->pos.h;
@@ -738,15 +741,17 @@ void CCreaturePic::show(Canvas & to)
 	// redraw everything in a proper order
 	bg->showAll(to);
 	anim->show(to);
+	for(const auto & label : amountOutline)
+		label->showAll(to);
 	amount->showAll(to);
 }
 
 void CCreaturePic::setAmount(int newAmount)
 {
-	if(newAmount != 0)
-		amount->setText(std::to_string(newAmount));
-	else
-		amount->setText("");
+	const std::string text = newAmount != 0 ? std::to_string(newAmount) : "";
+	for(const auto & label : amountOutline)
+		label->setText(text);
+	amount->setText(text);
 }
 
 SelectableSlot::SelectableSlot(Rect area, Point oversize, const int width)

@@ -40,6 +40,8 @@ class CGarrisonSlot : public CIntObject
 	std::shared_ptr<CAnimImage> artifactImage;
 	std::shared_ptr<CIntObject> selectionImage; // image for selection, not always visible
 	std::shared_ptr<CLabel> stackCount;
+	/// black copies of stackCount around it on large icons, so that the count shows on a white portrait
+	std::vector<std::shared_ptr<CLabel>> stackCountOutline;
 
 public:
 	bool viewInfo();

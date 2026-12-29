@@ -333,6 +333,9 @@ CStackWindow::BonusLineSection::BonusLineSection(CStackWindow * owner, size_t li
 
 			description[leftRight] = std::make_shared<CMultiLineLabel>(Rect(position.x + 60, position.y, 137, 50), FONT_TINY, ETextAlignment::TOPLEFT, Colors::WHITE, bi.description);
 			drawBonusSource(leftRight, Point(position.x - 1, position.y - 1), bi);
+			help[leftRight] = std::make_shared<LRClickableAreaWText>(Rect(position.x, position.y, 197, 52), "", bi.description);
+			// right click only: this window also opens in the lobby, without a player interface, and while the level-up question holds back dialogs
+			help[leftRight]->removeUsedEvents(LCLICK);
 		}
 	}
 }

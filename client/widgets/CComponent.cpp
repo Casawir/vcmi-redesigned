@@ -105,11 +105,14 @@ void CComponent::init(ComponentType Type, ComponentSubType Subtype, std::optiona
 		// remove closing braces "}"
 		s.erase(std::remove(s.begin(), s.end(), '}'), s.end());
 
-		size_t longestWordLen = 0;
-		for(std::istringstream iss(s); iss >> s; )
-			longestWordLen = std::max(longestWordLen, fontPtr->getStringWidth(s));
+		int longestWordLen = 0;
+		std::string word;
+		for(std::istringstream iss(s); iss >> word; )
+			vstd::amax(longestWordLen, static_cast<int>(fontPtr->getStringWidth(word)));
 
-		max = std::min<int>(max, longestWordLen + 8);
+		max = std::min<int>(max, fontPtr->getStringWidth(s) + 8);
+		// a word wider than the limit would be split in the middle
+		vstd::amax(max, longestWordLen);
 	}
 
 	std::vector<std::string> textLines = CMessage::breakText(getSubtitle(), std::max<int>(max, pos.w), font);
