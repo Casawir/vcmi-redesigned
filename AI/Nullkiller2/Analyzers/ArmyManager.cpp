@@ -172,17 +172,6 @@ std::vector<SlotInfo>::iterator ArmyManager::getBestUnitForScout(std::vector<Slo
 	return fastest;
 }
 
-class TemporaryArmy : public CArmedInstance
-{
-public:
-	void armyChanged() override {}
-	TemporaryArmy()
-		// an army node, so that bonuses of its creatures for the whole army reach all of them, e.g. of angels
-		:CArmedInstance(nullptr, BonusNodeType::ARMY, true)
-	{
-	}
-};
-
 // leadership, artifacts and the like; army penalties and bonuses of creatures come from the units in the army
 static void addCarriedMorale(CArmedInstance & army, const IBonusBearer & carrier)
 {

@@ -13,11 +13,18 @@
 #include "../AIUtility.h"
 #include "../Goals/BuyArmy.h"
 #include "../Engine/Nullkiller.h"
+#include "../Engine/Strategy/DefenceAllocator.h"
 
 namespace NK2AI
 {
 
 using namespace Goals;
+
+namespace
+{
+/// Above every other task of the priority pass: the creatures which hold a town are bought before other spending
+constexpr float DEFENCE_PURCHASE_PRIORITY = 1e9f;
+}
 
 std::string BuyArmyBehavior::toString() const
 {
@@ -27,6 +34,13 @@ std::string BuyArmyBehavior::toString() const
 Goals::TGoalVec BuyArmyBehavior::decompose(const Nullkiller * aiNk) const
 {
 	Goals::TGoalVec tasks;
+
+	for(const auto & defence : assignTownDefenders(*aiNk).towns)
+	{
+		if(defence.purchase)
+			tasks.push_back(Goals::sptr(Goals::BuyArmy(defence.town, defence.purchase).setpriority(DEFENCE_PURCHASE_PRIORITY)));
+	}
+
 	const auto heroes = aiNk->cc->getHeroesInfo();
 	if(heroes.empty())
 		return tasks;

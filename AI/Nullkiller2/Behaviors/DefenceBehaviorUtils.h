@@ -24,13 +24,11 @@ struct HitMapInfo;
 
 namespace Goals
 {
-	uint64_t estimateTownFortificationDefence(const CGTownInstance & town, bool hasDefenders);
+	/// Attacker army value which one value of defender army behind the walls of this town holds against
+	double getTownWallAdvantage(const CGTownInstance & town);
 	uint64_t estimateTownDefence(const CGTownInstance & town, const CGHeroInstance * committedDefender);
+	float requiredTownDefence(const HitMapInfo & threat, float safeAttackRatio);
 	bool isTownDefenceSufficient(uint64_t defenceStrength, const HitMapInfo & threat, float safeAttackRatio);
-	int countTownThreatsCoveredByDefender(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio);
-	bool isHeroRequiredForTownDefence(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio);
-	bool shouldReserveTownDefender(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio);
-	bool shouldLockTownDefender(const CGTownInstance & town, const CGHeroInstance & defender, const HitMapInfo & threat, float safeAttackRatio);
 	bool isDefenderReleaseAllowedForTownCapture(
 		const CGHeroInstance & defender,
 		const CGObjectInstance & target,
