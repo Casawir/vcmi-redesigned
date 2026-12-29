@@ -138,8 +138,10 @@ TEST_F(SpellTargetEvaluatorTest, ReturnSingleEmptyDestinationIfTargetIsNone)
 {
 	spellTargetTypes({AimType::NOTHING});
 	std::vector<Target> result = SpellTargetEvaluator::getViableTargets(&mechMock);
-	EXPECT_EQ(result.size(), 1);
-	EXPECT_TRUE(result.front().empty());
+	ASSERT_EQ(result.size(), 1);
+	ASSERT_EQ(result.front().size(), 1);
+	EXPECT_EQ(result.front().front().unitValue, nullptr);
+	EXPECT_FALSE(result.front().front().hexValue.isValid());
 }
 
 TEST_F(SpellTargetEvaluatorTest, ReturnsSuspectibleCreaturePositionsIfSpellTargetsCreatures)
