@@ -2889,6 +2889,51 @@ TEST_F(BattleEvaluatorSpellTest, CastsAgainASpellWhichRemovesAnEnemyEffect)
 	EXPECT_EQ(action->spell, SpellID(SpellID::HASTE));
 }
 
+// a shooter fires from where it stands, so the speed which Cure gives back is of no use to it
+TEST_F(BattleEvaluatorSpellTest, DoesNotCureShootersOnlyToGiveThemSpeedBack)
+{
+	teachDefender(SpellID::CURE);
+	auto * enemy = addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 3), 30);
+	auto * moreElves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 7), 30);
+
+	auto slow = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED,
+		BonusSource::SPELL_EFFECT, -25, BonusSourceID(SpellID(SpellID::SLOW)));
+	slow->valType = BonusValueType::PERCENT_TO_ALL;
+	slow->turnsRemain = 3;
+	elves->addNewBonus(slow);
+	moreElves->addNewBonus(std::make_shared<Bonus>(*slow));
+	ASSERT_LT(elves->getMovementRange(), moreElves->unitType()->getMovementRange());
+
+	EXPECT_FALSE(decideSpell(elves).has_value());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_FALSE(decideSpell(elves).has_value());
+	useComputerPlayers();
+
+	// out of its range a shooter has to walk, so there the speed counts
+	auto range = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::LIMITED_SHOOTING_RANGE,
+		BonusSource::CREATURE_ABILITY, 10, BonusSourceID());
+	elves->addNewBonus(range);
+	EXPECT_TRUE(decideSpell(elves).has_value());
+	elves->removeBonus(range);
+
+	// near the enemy the exchange scored for a change of speed differs from the baseline
+	enemy->position = BattleHex(10, 5);
+	EXPECT_FALSE(decideSpell(elves).has_value());
+
+	// Cure also removes Curse, which lowers the damage of the shots
+	auto curse = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::ALWAYS_MINIMUM_DAMAGE,
+		BonusSource::SPELL_EFFECT, 0, BonusSourceID(SpellID(SpellID::CURSE)));
+	curse->turnsRemain = 3;
+	elves->addNewBonus(curse);
+
+	const auto action = decideSpell(elves);
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::CURE));
+	EXPECT_EQ(targetOf(*action), elves);
+}
+
 TEST_F(BattleEvaluatorSpellTest, CastsAStrongerVersionOfASpellWhichStillLasts)
 {
 	teachDefender(SpellID::HASTE);
