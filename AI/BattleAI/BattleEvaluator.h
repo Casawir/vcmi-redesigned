@@ -66,6 +66,8 @@ public:
 	BattleAction chooseStackAction(const CStack * stack);
 	std::vector<BattleHex> getBrokenWallMoatHexes() const;
 	bool hasWorkingTowers() const;
+	/// Whether towers or standing walls keep a melee unit of the defenders inside while the attacker has walking units
+	bool wallsKeepInside(const CStack * stack) const;
 	/// Whether this AI fights for a human player (quick combat, auto-fight), which gets fewer tactics
 	bool fightsForHuman() const;
 	/// Whether BattleAI of this player fights for a human, in quick combat or auto-fight
