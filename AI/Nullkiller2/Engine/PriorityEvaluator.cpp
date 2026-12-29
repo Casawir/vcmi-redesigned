@@ -1619,6 +1619,11 @@ float PriorityEvaluator::evaluateConquestValue(float score, const float conquest
 	return score;
 }
 
+/// the dearest step on the map, a diagonal one on swamp takes no more than what a hero has left
+constexpr int MAX_COST_OF_A_STEP = 175;
+/// puts the march on the chosen town before every other attack
+constexpr float CONQUEST_PRIORITY = 1000.0f;
+
 float PriorityEvaluator::evaluate(Goals::TSubgoal task, int priorityTier)
 {
 	auto evaluationContext = buildEvaluationContext(task);
@@ -1762,12 +1767,23 @@ float PriorityEvaluator::evaluate(
 					// return 0;
 				if (evaluationContext.turn > 0 && evaluationContext.isHero)
 					return 0;
-				if (arriveNextWeek && evaluationContext.isEnemy)
+				const bool isConquest = aiNk->isConquestTask(*task->asTask());
+				// the march on the chosen town goes on over the change of the week
+				if (arriveNextWeek && evaluationContext.isEnemy && !isConquest)
+					return 0;
+				// a march which cannot take a step fails, and a turn whose only task fails ends early
+				if (isConquest && evaluationContext.turn > 0 && task->asTask()->getHeroExchangeCount() <= 1
+					&& task->asTask()->getHero()->movementPointsRemaining() < MAX_COST_OF_A_STEP)
 					return 0;
 				score = evaluateConquestValue(score, evaluationContext.conquestValue, evaluationContext.armyInvolvement);
+				// an enemy hero near the chosen town does not stop an army which beats him,
+				// whatever share of the player's creatures it holds. Never stricter than for other attacks
+				const float dangerLimit = isConquest
+					? std::max(maxEnemyDangerRatio, 1.0f / aiNk->settings->getSafeAttackRatio())
+					: maxEnemyDangerRatio;
 				// a target taken this turn still has to be held against enemy heroes that reach it during their turn
 				if(vstd::isAlmostZero(score)
-				   || (evaluationContext.enemyHeroDangerRatio > maxEnemyDangerRatio && !amIWithoutCastle))
+				   || (evaluationContext.enemyHeroDangerRatio > dangerLimit && !amIWithoutCastle))
 					return 0;
 				if (maxWillingToLoseForTask - evaluationContext.armyLossRatio < 0)
 					return 0;
@@ -1776,6 +1792,8 @@ float PriorityEvaluator::evaluate(
 
 				score *= evaluationContext.closestWayRatio;
 				score = evaluateMovement(score, evaluationContext.movementCost);
+				if (isConquest)
+					score *= CONQUEST_PRIORITY;
 				break;
 			}
 			case EXPLORE_AND_GATHER:
