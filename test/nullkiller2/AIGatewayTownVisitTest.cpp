@@ -408,6 +408,19 @@ TEST_F(Nullkiller2_TownVisit, scoutDoesNotBuyWarMachines)
 	EXPECT_FALSE(hero->hasArt(ArtifactID::BALLISTA));
 }
 
+TEST_F(Nullkiller2_TownVisit, heroWithTheBiggestArmyBuysTheWarMachineAlsoWhenNotTheMainOne)
+{
+	start(FactionID::CASTLE, "angel");
+	// his skills keep the first hero the main one, although the other now has a bigger army
+	findHeroAt(MAIN_POS)->setPrimarySkill(PrimarySkill::ATTACK, 40, ChangeValueMode::ABSOLUTE);
+	findHeroAt(SCOUT_POS)->setCreature(SlotID(0), CreatureID(CreatureID::decode("angel")), 220);
+
+	const auto * hero = visitTownWith(SCOUT_POS, 20000);
+
+	ASSERT_EQ(gateway->nullkiller->heroManager->getHeroRoleOrDefault(NK2AI::HeroPtr(hero, gateway->cc.get())), NK2AI::HeroRole::SCOUT);
+	EXPECT_TRUE(hero->hasArt(ArtifactID::BALLISTA));
+}
+
 TEST_F(Nullkiller2_TownVisit, warMachineDoesNotTakeTheGoldNeededForTheArmy)
 {
 	start(FactionID::CASTLE, "angel");

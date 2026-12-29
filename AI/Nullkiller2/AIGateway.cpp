@@ -1021,7 +1021,9 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 			if(!heroPtr->getVisitedTown()->getGarrisonHero() || !nullkiller->isHeroLocked(heroPtr->getVisitedTown()->getGarrisonHero()))
 				moveCreaturesToHero(heroPtr->getVisitedTown());
 
-			if(nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN)
+			const bool mainHero = nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN;
+
+			if(mainHero)
 			{
 				if(!heroPtr->hasSpellbook()
 					&& nullkiller->getFreeGold() >= GameConstants::SPELLBOOK_GOLD_COST
@@ -1029,9 +1031,11 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 				{
 					cc->buyArtifact(heroPtr.get(), ArtifactID::SPELLBOOK);
 				}
-
-				buyWarMachines(heroPtr.get());
 			}
+
+			// the hero with the biggest army fights without being a main one, and takes First Aid for the tent
+			if(mainHero || nullkiller->heroManager->isFighter(heroPtr))
+				buyWarMachines(heroPtr.get());
 		}
 		break;
 	case Obj::HILL_FORT:
