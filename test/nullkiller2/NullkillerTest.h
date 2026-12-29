@@ -31,6 +31,12 @@ public:
 		ai.updateState();
 	}
 
+	static void updateConquest(Nullkiller & ai, const Goals::TGoalVec & tasks)
+	{
+		std::shared_lock gameStateLock(CGameState::mutex);
+		ai.updateConquest(tasks);
+	}
+
 	static void reserveTownDefenders(Nullkiller & ai)
 	{
 		std::shared_lock gameStateLock(CGameState::mutex);

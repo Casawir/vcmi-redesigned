@@ -16,6 +16,9 @@
 
 namespace NK2AI
 {
+/// A town of an enemy player
+bool isEnemyTownCaptureTarget(const CGObjectInstance * object, const Nullkiller * nullkiller);
+
 namespace Goals
 {
 	class CaptureObjectsBehavior : public CGoal<CaptureObjectsBehavior>

@@ -624,6 +624,8 @@ void AIGateway::initGameInterface(std::shared_ptr<Environment> env, std::shared_
 	nullkiller->memory->loadOneWayPortalState(
 		(*cc->getPlayerState(playerID)->playerLocalSettings)["nullkiller2"]["oneWayPortals"]);
 	nullkiller->memory->removeStaleOneWayPortalJourneys(*cc);
+	// read once: the server applies saveLocalState to its own game state only, so this copy goes stale
+	nullkiller->conquest = Conquest::fromJson((*cc->getPlayerState(playerID)->playerLocalSettings)["nullkiller2"]["conquest"]);
 	memorizeVisitableObjs(nullkiller->memory, nullkiller->dangerHitMap, playerID, cc);
 }
 
@@ -632,6 +634,7 @@ void AIGateway::saveOneWayPortalState()
 	const JsonNode & storedState = *cc->getPlayerState(playerID)->playerLocalSettings;
 	JsonNode localState = storedState;
 	nullkiller->memory->saveOneWayPortalState(localState["nullkiller2"]["oneWayPortals"]);
+	localState["nullkiller2"]["conquest"] = nullkiller->conquest.toJson();
 	if(localState != storedState)
 		cc->saveLocalState(localState);
 }

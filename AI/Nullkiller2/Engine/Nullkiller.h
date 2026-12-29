@@ -14,6 +14,7 @@
 #include "Settings.h"
 #include "AIMemory.h"
 #include "DeepDecomposer.h"
+#include "Strategy/Conquest.h"
 #include "../Analyzers/DangerHitMapAnalyzer.h"
 #include "../Analyzers/BuildAnalyzer.h"
 #include "../Analyzers/ArmyManager.h"
@@ -139,6 +140,7 @@ public:
 	std::unique_ptr<DeepDecomposer> decomposer;
 	std::unique_ptr<ArmyFormation> armyFormation;
 	std::unique_ptr<Settings> settings;
+	Conquest conquest; ///< the enemy town the strongest hero marches on
 	/// Same value as AIGateway->playerID
 	PlayerColor playerID;
 	AIGateway * aiGw;
@@ -156,6 +158,8 @@ public:
 	bool updateStateAndExecutePriorityPass(Goals::TGoalVec& tempResults, int passIndex);
 	bool isActive(const CGHeroInstance * hero) const { return activeHero == hero; }
 	bool isHeroLocked(const CGHeroInstance * hero) const;
+	/// Whether the task takes the hero of the conquest to its town
+	bool isConquestTask(const Goals::ITask & task) const;
 	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row
 	/// that such an enemy no longer keeps the hero there
 	bool isDefenderInStandoff(const CGHeroInstance * hero) const;
@@ -205,6 +209,7 @@ public:
 
 private:
 	void resetState();
+	void updateConquest(const Goals::TGoalVec & tasks);
 	void updateState();
 	void reserveRequiredTownDefenders();
 	const CGHeroInstance * findRequiredTownDefender(const CGTownInstance * town) const;

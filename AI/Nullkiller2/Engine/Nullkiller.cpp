@@ -28,6 +28,7 @@
 #include "../Behaviors/DefenceBehaviorUtils.h"
 #include "../Behaviors/EscapeBehavior.h"
 #include "../Behaviors/ExplorationBehavior.h"
+#include "../Goals/ExecuteHeroChain.h"
 #include "../Behaviors/GatherArmyBehavior.h"
 #include "../Behaviors/RecruitHeroBehavior.h"
 #include "../Behaviors/StayAtTownBehavior.h"
@@ -761,6 +762,7 @@ void Nullkiller::makeTurn()
 		// decompose(tasks, sptr(StayAtTownBehavior()), MAX_DEPTH);
 
 		decompose(tasks, sptr(ExplorationBehavior()), MAX_DEPTH);
+		updateConquest(tasks);
 
 		const auto evaluationContexts = buildEvaluationContexts(tasks);
 		TTaskVec selectedTasks;
@@ -937,6 +939,72 @@ void Nullkiller::makeTurn()
 		if(pass == settings->getMaxPass())
 			logAi->warn("MaxPass reached. Terminating AI turn.");
 	}
+}
+
+void Nullkiller::updateConquest(const Goals::TGoalVec & tasks)
+{
+	const CGHeroInstance * strongest = nullptr;
+	const CGHeroInstance * marching = nullptr;
+	uint64_t bestStrength = 0;
+	uint64_t marchingStrength = 0;
+
+	for(const auto * hero : cc->getHeroesInfo())
+	{
+		if(heroManager->getHeroRoleOrDefaultInefficient(hero) != HeroRole::MAIN)
+			continue;
+
+		const uint64_t strength = getHeroArmyStrengthWithCommander(hero, hero);
+
+		if(!strongest || strength > bestStrength)
+		{
+			strongest = hero;
+			bestStrength = strength;
+		}
+
+		if(hero->id == conquest.hero)
+		{
+			marching = hero;
+			marchingStrength = strength;
+		}
+	}
+
+	// the hero on the way keeps the town while he is about as strong, so two equal heroes do not take turns
+	if(marching && marchingStrength >= bestStrength * 4 / 5)
+		strongest = marching;
+
+	std::vector<ConquestCandidate> candidates;
+
+	for(const auto & task : tasks)
+	{
+		const auto * chain = dynamic_cast<const Goals::ExecuteHeroChain *>(task.get());
+
+		if(!chain || !isEnemyTownCaptureTarget(cc->tryGetObj(ObjectInstanceID(chain->objid)), this))
+			continue;
+
+		const AIPath & path = chain->getPath();
+		candidates.push_back({ObjectInstanceID(chain->objid), path.targetHero->id, static_cast<int>(path.turn()), path.movementCost()});
+	}
+
+	const ObjectInstanceID previous = conquest.town;
+
+	conquest.update(
+		candidates,
+		strongest ? strongest->id : ObjectInstanceID(),
+		[this](ObjectInstanceID town)
+		{
+			return isEnemyTownCaptureTarget(cc->tryGetObj(town), this);
+		},
+		cc->getCalendar().getCurrentDay());
+
+	if(conquest.town != previous)
+		logAi->info("Conquest of town %d by hero %d, was town %d", conquest.town.getNum(), conquest.hero.getNum(), previous.getNum());
+}
+
+bool Nullkiller::isConquestTask(const Goals::ITask & task) const
+{
+	const auto * hero = task.getHero();
+
+	return conquest.isActive() && hero && hero->id == conquest.hero && task.isObjectAffected(conquest.town);
 }
 
 bool Nullkiller::updateStateAndExecutePriorityPass(Goals::TGoalVec & tempResults, const int passIndex)
