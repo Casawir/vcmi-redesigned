@@ -107,6 +107,7 @@ private:
 	HeroMap<HeroLockedReason> lockedHeroes;
 	/// garrison heroes whom the defence plan of this pass replaces with another hero
 	std::set<const CGHeroInstance *> replacedGarrisonHeroes;
+	std::map<ObjectInstanceID, ObjectInstanceID> defendersNeedingRoom; ///< town to the hero who has to merge with its army
 	/// Days in a row on which a hero was needed against an enemy which could not attack that turn, kept across turns
 	struct DefenderDays
 	{
@@ -163,6 +164,8 @@ public:
 	bool isActive(const CGHeroInstance * hero) const { return activeHero == hero; }
 	bool isHeroLocked(const CGHeroInstance * hero) const;
 	bool isReplacedGarrisonHero(const CGHeroInstance * hero) const { return replacedGarrisonHeroes.contains(hero); }
+	/// The defender for whom purchases into `army` from the dwelling have to leave slots, nullptr if there is none
+	const CGHeroInstance * getDefenderNeedingRoom(const CCreatureSet * army, const CGDwelling * dwelling) const;
 	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row
 	/// that such an enemy no longer keeps the hero there
 	bool isDefenderInStandoff(const CGHeroInstance * hero) const;
@@ -214,6 +217,7 @@ private:
 	void resetState();
 	void updateState();
 	void reserveRequiredTownDefenders();
+	void updateDefendersNeedingRoom();
 	void decompose(Goals::TGoalVec & results, const Goals::TSubgoal& behavior, int decompositionMaxDepth) const;
 	Goals::TTask choseBestTask(Goals::TGoalVec & tasks) const;
 	using EvaluationContextMap = std::map<const Goals::AbstractGoal *, EvaluationContext>;

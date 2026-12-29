@@ -74,12 +74,15 @@ public:
 	virtual std::vector<SlotInfo> getSortedSlots(const CCreatureSet * target, const CCreatureSet * source) const = 0;
 	virtual std::vector<SlotInfo> toSlotInfo(std::vector<creInfo> creatures) const = 0;
 
+	/// In a town which awaits a defender only what leaves him slots for the town army
 	virtual std::vector<creInfo> getArmyAvailableToBuy(const CCreatureSet * hero, const CGDwelling * dwelling) const = 0;
+	/// With `roomFor` only creatures which leave that hero able to merge with `hero`, the army which gets them
 	virtual std::vector<creInfo> getArmyAvailableToBuy(
 		const CCreatureSet * hero,
 		const CGDwelling * dwelling,
 		TResources availableRes,
-		uint8_t turn = 0) const = 0;
+		uint8_t turn = 0,
+		const CGHeroInstance * roomFor = nullptr) const = 0;
 
 	virtual uint64_t evaluateStackPower(const Creature * creature, int count) const = 0;
 	virtual SlotInfo getTotalCreaturesAvailable(CreatureID creatureID) const = 0;
@@ -122,7 +125,8 @@ public:
 		const CCreatureSet * hero,
 		const CGDwelling * dwelling,
 		TResources availableRes,
-		uint8_t turn = 0) const override;
+		uint8_t turn = 0,
+		const CGHeroInstance * roomFor = nullptr) const override;
 
 	std::shared_ptr<CCreatureSet> getArmyAvailableToBuyAsCCreatureSet(const CGDwelling * dwelling, TResources availableRes) const override;
 	uint64_t evaluateStackPower(const Creature * creature, int count) const override;

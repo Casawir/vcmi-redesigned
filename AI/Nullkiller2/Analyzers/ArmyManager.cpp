@@ -198,6 +198,29 @@ static void addCarriedMorale(CArmedInstance & army, const IBonusBearer & carrier
 	}
 }
 
+namespace
+{
+void copySlots(const CCreatureSet & from, CCreatureSet & to)
+{
+	for(const auto & [slot, stack] : from.Slots())
+		to.setCreature(slot, stack->getCreatureID(), stack->getCount());
+}
+
+/// Whether `army` has a slot for the creature and `hero` can still merge with it afterwards
+bool leavesRoom(const CGHeroInstance & hero, const CCreatureSet & army, CreatureID creature)
+{
+	TemporaryArmy joined;
+	copySlots(army, joined);
+	const auto slot = joined.getSlotFor(creature);
+
+	if(!slot.validSlot())
+		return false;
+
+	joined.addToSlot(slot, creature, 1);
+	return hero.canBeMergedWith(joined);
+}
+}
+
 std::vector<int> ArmyManager::purchaseOrder(const CGDwelling & dwelling)
 {
 	std::vector<int> order;
@@ -447,7 +470,7 @@ ui64 ArmyManager::howManyReinforcementsCanBuy(
 	uint8_t turn) const
 {
 	ui64 aivalue = 0;
-	auto army = getArmyAvailableToBuy(targetArmy, dwelling, availableResources);
+	auto army = getArmyAvailableToBuy(targetArmy, dwelling, availableResources, 0, aiNk->getDefenderNeedingRoom(targetArmy, dwelling));
 
 	for(const creInfo & ci : army)
 	{
@@ -459,16 +482,22 @@ ui64 ArmyManager::howManyReinforcementsCanBuy(
 
 std::vector<creInfo> ArmyManager::getArmyAvailableToBuy(const CCreatureSet * hero, const CGDwelling * dwelling) const
 {
-	return getArmyAvailableToBuy(hero, dwelling, aiNk->getFreeResources());
+	return getArmyAvailableToBuy(hero, dwelling, aiNk->getFreeResources(), 0, aiNk->getDefenderNeedingRoom(hero, dwelling));
 }
 
 std::vector<creInfo> ArmyManager::getArmyAvailableToBuy(
 	const CCreatureSet * hero,
 	const CGDwelling * dwelling,
 	TResources availableRes,
-	uint8_t turn) const
+	uint8_t turn,
+	const CGHeroInstance * roomFor) const
 {
 	std::vector<creInfo> creaturesInDwellings;
+	TemporaryArmy joined; // the army of `hero` with what is listed so far, kept only for `roomFor`
+
+	if(roomFor)
+		copySlots(*hero, joined);
+
 	int freeHeroSlots = GameConstants::ARMY_SIZE - hero->stacksCount();
 	auto calendar = cpsic->getCalendar();
 	bool countGrowth = (calendar.getDayOfWeek() + turn) > calendar.getDaysInWeek();
@@ -491,6 +520,9 @@ std::vector<creInfo> ArmyManager::getArmyAvailableToBuy(
 		}
 
 		if(!ci.count) continue;
+
+		if(roomFor && !leavesRoom(*roomFor, joined, ci.creID))
+			continue;
 
 		// Calculate the market value of the new stack
 		TResources newStackValue = ci.creID.toCreature()->getFullRecruitCost() * ci.count;
@@ -557,6 +589,9 @@ std::vector<creInfo> ArmyManager::getArmyAvailableToBuy(
 
 		if(ci.count <= 0)
 			continue;
+
+		if(roomFor)
+			joined.addToSlot(joined.getSlotFor(ci.creID), ci.creID, 1);
 
 		ci.level = i; //this is important for Dungeon Summoning Portal
 		creaturesInDwellings.push_back(ci);

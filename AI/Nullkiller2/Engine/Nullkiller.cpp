@@ -359,6 +359,7 @@ void Nullkiller::resetState()
 	scanDepth = ScanDepth::MAIN_FULL;
 	lockedHeroes.clear();
 	replacedGarrisonHeroes.clear();
+	defendersNeedingRoom.clear();
 	failedHeroPaths.clear();
 	idleInteractions.clear();
 	resetTaskExecutionContext();
@@ -458,6 +459,12 @@ void Nullkiller::updateState()
 	startMethod = std::chrono::high_resolution_clock::now();
 	armyManager->update();
 	methodToElapsedMs.emplace("armyManager->update()", timeElapsed(startMethod));
+	lockGuard.unlock();
+
+	// before anything is bought: the first purchase of a turn comes before the defenders are locked
+	startMethod = std::chrono::high_resolution_clock::now();
+	updateDefendersNeedingRoom();
+	methodToElapsedMs.emplace("updateDefendersNeedingRoom()", timeElapsed(startMethod));
 
 	if(const auto timeElapsedMs = timeElapsed(start); timeElapsedMs > 250)
 	{
@@ -475,6 +482,32 @@ void Nullkiller::updateState()
 	{
 		logAi->info("PERFORMANCE: NK2 updateState took %ld ms", timeElapsedMs);
 	}
+}
+
+void Nullkiller::updateDefendersNeedingRoom()
+{
+	defendersNeedingRoom.clear();
+
+	for(const auto & defence : assignTownDefenders(*this).towns)
+	{
+		if(defence.roomFor)
+			defendersNeedingRoom[defence.town->id] = defence.roomFor->id;
+	}
+}
+
+const CGHeroInstance * Nullkiller::getDefenderNeedingRoom(const CCreatureSet * army, const CGDwelling * dwelling) const
+{
+	const auto found = defendersNeedingRoom.find(dwelling->id);
+	const auto * town = dynamic_cast<const CGTownInstance *>(dwelling);
+
+	// behind a garrison hero the town army is his own
+	if(found == defendersNeedingRoom.end() || !town || town->getGarrisonHero() || army != town->getUpperArmy())
+		return nullptr;
+
+	const auto * hero = cc->getHero(found->second);
+
+	// once he has no slot for the town army there is nothing left to keep free
+	return hero && hero->canBeMergedWith(*army) ? hero : nullptr;
 }
 
 void Nullkiller::reserveRequiredTownDefenders()

@@ -61,8 +61,9 @@ struct Purchase
 	TResources cost;
 };
 
-/// Buys strongest first until `wanted` AI value is bought, as BuyArmy does
-Purchase planPurchase(const CGTownInstance & town, const TResources & resources, uint64_t wanted, const Nullkiller & aiNk)
+/// Buys strongest first until `wanted` AI value is bought, as BuyArmy does.
+/// With `roomFor` only creatures which leave that hero able to merge with the town army
+Purchase planPurchase(const CGTownInstance & town, const TResources & resources, uint64_t wanted, const Nullkiller & aiNk, const CGHeroInstance * roomFor = nullptr)
 {
 	const auto * target = town.getUpperArmy();
 	auto army = std::make_shared<TemporaryArmy>();
@@ -72,7 +73,7 @@ Purchase planPurchase(const CGTownInstance & town, const TResources & resources,
 
 	Purchase result{army, 0, {}};
 
-	for(const auto & creature : aiNk.armyManager->getArmyAvailableToBuy(target, &town, resources))
+	for(const auto & creature : aiNk.armyManager->getArmyAvailableToBuy(target, &town, resources, 0, roomFor))
 	{
 		if(result.value >= wanted)
 			break;
@@ -190,6 +191,9 @@ struct Force
 	uint64_t purchase;
 	std::vector<const CGHeroInstance *> heroes; ///< the defender and the heroes who bring him their armies
 	std::shared_ptr<const AIPath> reinforcement; ///< see TownDefence
+	const CGHeroInstance * roomFor; ///< see TownDefence
+	std::shared_ptr<const CCreatureSet> bought; ///< see TownDefence
+	TResources cost; ///< of what is bought
 };
 
 /// The weakest hero who holds the town against the threat, alone or with what can be bought there
@@ -197,6 +201,7 @@ std::optional<Force> findCheapestDefender(
 	const CGTownInstance & town,
 	const HitMapInfo & threat,
 	const Purchase & everything,
+	const TResources & resources,
 	const CGHeroInstance * lockedDefender,
 	const std::set<const CGHeroInstance *> & assigned,
 	const Nullkiller & aiNk)
@@ -212,19 +217,26 @@ std::optional<Force> findCheapestDefender(
 	{
 		const double heroStrength = normalizeHeroStrength(hero->getHeroStrength());
 		const uint64_t brought = reinforcement ? getBroughtArmy(town, hero, army, *reinforcement, aiNk) : 0;
-		Force force{hero, static_cast<uint64_t>(heroStrength * (getHeroArmyStrengthWithCommander(hero, army) + brought)), 0, std::move(heroes), nullptr};
+		// without a garrison hero the purchase joins the town army first, a hero who is sent there or helped
+		// has to have a slot for all of it
+		const bool mustMerge = !town.getGarrisonHero() && (reinforcement || hero != town.getVisitingHero());
+		Force force{hero, static_cast<uint64_t>(heroStrength * (getHeroArmyStrengthWithCommander(hero, army) + brought)), 0, std::move(heroes),
+			nullptr, mustMerge ? hero : nullptr, nullptr, {}};
 
 		if(!canHold(town, hero, army, armyLoss, nullptr, reinforcement, threat, aiNk))
 		{
-			// without a garrison hero the purchase joins the town army first: a hero who has no slot for it then is
-			// neither sent nor helped
-			const bool mustMerge = !town.getGarrisonHero() && (reinforcement || hero != town.getVisitingHero());
+			Purchase purchase = everything;
 
-			if(!everything.value || (mustMerge && !hero->canBeMergedWith(*everything.army))
-				|| !canHold(town, hero, army, armyLoss, everything.army.get(), reinforcement, threat, aiNk))
+			// what he has no slot for stays for sale
+			if(mustMerge && everything.value && !hero->canBeMergedWith(*everything.army))
+				purchase = planPurchase(town, resources, std::numeric_limits<uint64_t>::max(), aiNk, hero);
+
+			if(!purchase.value || !canHold(town, hero, army, armyLoss, purchase.army.get(), reinforcement, threat, aiNk))
 				return;
 
-			force.purchase = everything.value;
+			force.purchase = purchase.value;
+			force.bought = purchase.army;
+			force.cost = purchase.cost;
 		}
 
 		if(!result || force.strength < result->strength)
@@ -404,16 +416,14 @@ DefencePlan assignTownDefenders(const Nullkiller & aiNk)
 		const auto everything = canBuy
 			? planPurchase(*town, resources, std::numeric_limits<uint64_t>::max(), aiNk)
 			: Purchase{};
-		const auto force = findCheapestDefender(*town, strongest->threat, everything, lockedDefender, assigned, aiNk);
+		const auto force = findCheapestDefender(*town, strongest->threat, everything, resources, lockedDefender, assigned, aiNk);
 
 		if(!force)
 			continue;
 
-		plan.towns.push_back({town, force->hero, strongest->threat, force->purchase, force->purchase ? everything.army : nullptr, force->heroes, force->reinforcement});
+		plan.towns.push_back({town, force->hero, strongest->threat, force->purchase, force->bought, force->heroes, force->reinforcement, force->roomFor});
 		assigned.insert(force->heroes.begin(), force->heroes.end());
-
-		if(force->purchase)
-			resources -= everything.cost;
+		resources -= force->cost;
 	}
 
 	return plan;

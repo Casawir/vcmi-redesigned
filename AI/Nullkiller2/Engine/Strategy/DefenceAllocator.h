@@ -28,6 +28,7 @@ struct TownDefence
 	std::shared_ptr<const CCreatureSet> bought; ///< the army of the town after the purchase the defender needs
 	std::vector<const CGHeroInstance *> heroes; ///< the defender and the heroes who bring him their armies
 	std::shared_ptr<const AIPath> reinforcement; ///< the path of the hero who hands his army to a defender in the town
+	const CGHeroInstance * roomFor = nullptr; ///< the defender who has to merge with the town army, purchases leave him slots
 };
 
 struct DefencePlan

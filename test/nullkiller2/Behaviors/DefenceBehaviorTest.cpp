@@ -504,13 +504,19 @@ protected:
 		return hero;
 	}
 
-	/// The lock step and the defence tasks of a first pass
-	std::vector<std::string> planDefence(const CGHeroInstance * lockedBefore = nullptr, NK2AI::HeroLockedReason reason = NK2AI::HeroLockedReason::DEFENCE)
+	/// The state of a turn before its first purchase, no defender is locked yet
+	void startTurn()
 	{
 		client = std::make_unique<GameHandlerTestClient>(gameState(), PLAYER);
 		gateway = makeGateway(PLAYER, client.get());
+		NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller);
+	}
+
+	/// The lock step and the defence tasks of a first pass
+	std::vector<std::string> planDefence(const CGHeroInstance * lockedBefore = nullptr, NK2AI::HeroLockedReason reason = NK2AI::HeroLockedReason::DEFENCE)
+	{
+		startTurn();
 		auto & ai = *gateway->nullkiller;
-		NK2AI::NullkillerTestAccess::prepareState(ai);
 		if(lockedBefore)
 			ai.lockHero(lockedBefore, reason);
 		NK2AI::NullkillerTestAccess::reserveTownDefenders(ai);
@@ -670,14 +676,54 @@ protected:
 		grantResources(PLAYER, GameResID(GameResID::GOLD), 1000000);
 	}
 
-	/// Adds halberdiers to what the town has for hire
-	void offerHalberdiers(const CGTownInstance & town, uint32_t count)
+	/// Adds creatures to what the town has for hire
+	void offer(const CGTownInstance & town, int level, CreatureID creature, uint32_t count)
 	{
 		SetAvailableCreatures available;
 		available.tid = town.id;
 		available.creatures = town.creatures;
-		available.creatures.at(0) = {count, {CreatureID(1)}};
+		available.creatures.at(level) = {count, {creature}};
 		gameState()->apply(available);
+	}
+
+	void offerHalberdiers(const CGTownInstance & town, uint32_t count)
+	{
+		offer(town, 0, CreatureID(1), count);
+	}
+
+	/// Runs the purchase which the defence plan asks for, as the first pass of a turn does
+	void buyTheDefence()
+	{
+		NK2AI::Goals::TGoalVec purchases;
+		{
+			std::shared_lock gameStateLock(CGameState::mutex);
+			purchases = NK2AI::Goals::BuyArmyBehavior().decompose(gateway->nullkiller.get());
+		}
+		ASSERT_FALSE(purchases.empty());
+		// not executeTask: the test client does not report sent requests, so it would call the task a failure
+		NK2AI::Goals::taskptr(*purchases.front())->accept(gateway.get());
+	}
+
+	/// The archers for sale are bought for `hero` and no halberdier joins the town army, not even by a later purchase
+	void expectOnlyArchersBought(const CGTownInstance & town, const CGHeroInstance * hero)
+	{
+		startTurn();
+		{
+			std::shared_lock gameStateLock(CGameState::mutex);
+			const auto plan = NK2AI::assignTownDefenders(*gateway->nullkiller);
+			ASSERT_EQ(plan.towns.size(), 1);
+			ASSERT_NE(plan.towns.front().bought, nullptr);
+			EXPECT_TRUE(std::ranges::none_of(plan.towns.front().bought->Slots(), [](const auto & slot) { return slot.second->getCreatureID() == CreatureID(1); }));
+		}
+
+		buyTheDefence();
+
+		// a visiting hero takes the new creatures at once, so count what is left for sale
+		EXPECT_LT(town.creatures.at(1).first, 300) << "archers are bought";
+		EXPECT_EQ(town.creatures.at(0).first, 10) << "the halberdiers stay for sale";
+		EXPECT_TRUE(hero->canBeMergedWith(town));
+		std::shared_lock gameStateLock(CGameState::mutex);
+		EXPECT_EQ(gateway->nullkiller->armyManager->howManyReinforcementsCanBuy(&town, &town), 0) << "no other purchase takes the place";
 	}
 
 	std::unique_ptr<GameHandlerTestClient> client;
@@ -1282,35 +1328,72 @@ TEST_F(Nullkiller2_Behaviors_DefenceAssignment, theDefenderKeepsHisCreaturesWhic
 	EXPECT_FALSE(plannedGoals<NK2AI::Goals::ExecuteHeroChain>().empty()) << "the helper hands over his army";
 }
 
-TEST_F(Nullkiller2_Behaviors_DefenceAssignment, nothingIsBoughtWhichWouldLeaveTheHelpedDefenderWithoutASlot)
+TEST_F(Nullkiller2_Behaviors_DefenceAssignment, theHelpedDefenderGetsWhatHeHasASlotForOfAPurchase)
 {
 	// the visitor needs both the archers for sale and the helper, and has no slot for the halberdiers
 	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 400}, {{14, 14, 0}, 300}}, 1800);
 	auto * town = townAt(PLAIN_TOWN);
 	town->addBuilding(BuildingID::CITADEL);
-	fillSlots(*station({10, 13, 0}, *town), 0, 14000);
+	auto * visitor = station({10, 13, 0}, *town);
+	fillSlots(*visitor, 0, 14000);
 	offerArchers(*town, 300);
 	offerHalberdiers(*town, 10);
 
 	planDefence();
 
-	std::shared_lock gameStateLock(CGameState::mutex);
-	EXPECT_TRUE(NK2AI::assignTownDefenders(*gateway->nullkiller).towns.empty()) << "neither a purchase nor a handover";
+	EXPECT_TRUE(locked(visitor));
+	expectOnlyArchersBought(*town, visitor);
 }
 
-TEST_F(Nullkiller2_Behaviors_DefenceAssignment, noHeroIsChosenWhomThePurchaseWouldLeaveWithoutASlot)
+TEST_F(Nullkiller2_Behaviors_DefenceAssignment, aHeroSentToATownGetsWhatHeHasASlotForOfAPurchase)
+{
+	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 400}}, 1450);
+	auto * town = townAt(PLAIN_TOWN);
+	town->addBuilding(BuildingID::CITADEL);
+	auto * hero = findHeroAt({10, 13, 0});
+	fillSlots(*hero, 0, 14000);
+	offerArchers(*town, 300);
+	offerHalberdiers(*town, 10);
+
+	const auto tasks = planDefence();
+
+	EXPECT_TRUE(isSentToTown(tasks, hero));
+	expectOnlyArchersBought(*town, hero);
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceAssignment, aStrongerCreatureWithoutASlotTakesNoGoldFromTheOnesWhichFit)
 {
 	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 400}}, 1450);
 	auto * town = townAt(PLAIN_TOWN);
 	town->addBuilding(BuildingID::CITADEL);
 	fillSlots(*findHeroAt({10, 13, 0}), 0, 14000);
 	offerArchers(*town, 300);
+	// royal griffins are not the griffins of the hero, and the gold is just enough for the archers
+	offer(*town, 2, CreatureID(5), 10);
+	const auto gold = CreatureID(CreatureID::ARCHER).toCreature()->getFullRecruitCost()[EGameResID::GOLD] * 300;
+	grantResources(PLAYER, GameResID(GameResID::GOLD), gold - gameState()->getPlayerState(PLAYER)->resources[EGameResID::GOLD]);
+
+	startTurn();
+	buyTheDefence();
+
+	EXPECT_EQ(town->getStackCount(town->getSlotFor(CreatureID(CreatureID::ARCHER))), 300);
+	EXPECT_EQ(town->creatures.at(2).first, 10) << "the royal griffins stay for sale";
+}
+
+TEST_F(Nullkiller2_Behaviors_DefenceAssignment, aVisitorWhoDefendsAloneDoesNotStopTheTownFromBuying)
+{
+	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 1000}}, 1150);
+	auto * town = townAt(PLAIN_TOWN);
+	town->addBuilding(BuildingID::CITADEL);
+	auto * visitor = station({10, 13, 0}, *town);
+	fillSlots(*visitor, 0, 17000);
 	offerHalberdiers(*town, 10);
 
 	planDefence();
 
+	ASSERT_TRUE(locked(visitor));
 	std::shared_lock gameStateLock(CGameState::mutex);
-	EXPECT_TRUE(NK2AI::assignTownDefenders(*gateway->nullkiller).towns.empty()) << "nothing is bought for a hero who then can not be sent";
+	EXPECT_GT(gateway->nullkiller->armyManager->howManyReinforcementsCanBuy(town, town), 0);
 }
 
 TEST_F(Nullkiller2_Behaviors_DefenceAssignment, noArmyIsHandedToADefenderReleasedFromAWaitingEnemy)
