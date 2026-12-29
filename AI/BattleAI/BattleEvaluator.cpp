@@ -452,6 +452,40 @@ bool BattleEvaluator::castOnlyRefreshes(const CGHeroInstance * hero, const CSpel
 	});
 }
 
+bool BattleEvaluator::healsOnlyATrifle(const CGHeroInstance * hero, const CSpell * spell, HypotheticBattle & state,
+	const battle::Units & units, const battle::Units & bonusUnits) const
+{
+	spells::BattleCast preview(cb->getBattle(battleID).get(), hero, spells::Mode::HERO, spell);
+	const auto mechanics = spell->battleMechanics(&preview);
+	const auto & effects = spell->getLevelInfo(mechanics->getEffectLevel()).battleEffects.Struct();
+	const auto isHeal = [](const auto & effect){ return effect.second["type"].String().ends_with("heal"); };
+	const auto healsOrDispels = [&](const auto & effect){ return isHeal(effect) || effect.second["type"].String().ends_with("dispel"); };
+
+	// a spell with other effects does more than give health back
+	if(!std::ranges::any_of(effects, isHeal) || !std::ranges::all_of(effects, healsOrDispels))
+		return false;
+
+	// every unit adds the part it gets back of what the spell can restore to its top creature
+	float restoredShare = 0;
+	for(const auto * unit : units)
+	{
+		const auto * before = cb->getBattle(battleID)->battleGetUnitByID(unit->unitId());
+
+		// a creature brought back is a gain of its own
+		if(!before || unit->getCount() != before->getCount())
+			return false;
+
+		if(vstd::contains(bonusUnits, unit) && !state.getForUpdate(unit->unitId())->bonusesToRemove.empty())
+			return false;
+
+		const int64_t restored = unit->getAvailableHealth() - before->getAvailableHealth();
+		if(restored > 0)
+			restoredShare += static_cast<float>(restored) / std::min<int64_t>(unit->getMaxHealth(), mechanics->getEffectValue());
+	}
+
+	return restoredShare < 0.5f;
+}
+
 std::optional<PossibleSpellcast> BattleEvaluator::findBestCreatureSpell(const CStack * stack)
 {
 	if(!stack->canCast())
@@ -1630,6 +1664,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 				}
 
 				if(!forHuman && state->battleIsFinished() == CBattleInfoEssentials::otherSide(side))
+					ps.value = std::numeric_limits<float>::lowest();
+
+				if(!ps.imbuedSpell.hasValue() && healsOnlyATrifle(hero, ps.spell, *state, allUnits, bonusUnits))
 					ps.value = std::numeric_limits<float>::lowest();
 
 #if BATTLE_TRACE_LEVEL >= 1

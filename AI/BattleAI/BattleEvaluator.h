@@ -99,6 +99,10 @@ public:
 	float scoreBonusEffects(const battle::Units & units, const DamageCache & cache) const;
 	/// Whether casting the spell at the target would change nothing but the turns of effects its units already have
 	bool castOnlyRefreshes(const CGHeroInstance * hero, const CSpell * spell, const battle::Target & target) const;
+	/// Whether a simulated cast gave nothing but a few points of health back, too few to spend mana on.
+	/// A removed spell is a gain only on the units whose bonuses count
+	bool healsOnlyATrifle(const CGHeroInstance * hero, const CSpell * spell, HypotheticBattle & state,
+		const battle::Units & units, const battle::Units & bonusUnits) const;
 	void print(const std::string & text) const;
 	BattleAction moveOrAttack(
 		const CStack * stack,

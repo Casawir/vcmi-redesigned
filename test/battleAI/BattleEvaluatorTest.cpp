@@ -2934,6 +2934,77 @@ TEST_F(BattleEvaluatorSpellTest, DoesNotCureShootersOnlyToGiveThemSpeedBack)
 	EXPECT_EQ(targetOf(*action), elves);
 }
 
+// 1 point of health saves no creature, and the mana does not come back during the battle
+TEST_F(BattleEvaluatorSpellTest, CuresAWoundOnlyWhenItIsWorthTheMana)
+{
+	teachDefender(SpellID::CURE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 5), 30);
+	int64_t scratch = 1;
+	ours->damage(scratch);
+
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_FALSE(decideSpell(ours).has_value());
+	useComputerPlayers();
+
+	// half of the health of a creature
+	int64_t wound = ours->getMaxHealth() / 2;
+	ours->damage(wound);
+
+	const auto action = decideSpell(ours);
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::CURE));
+}
+
+// a shooter does not use the speed which Cure gives back, so there only the health counts
+TEST_F(BattleEvaluatorSpellTest, DoesNotCureATrifleWhichComesWithUnusedSpeed)
+{
+	teachDefender(SpellID::CURE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 3), 30);
+
+	auto slow = std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::STACKS_SPEED,
+		BonusSource::SPELL_EFFECT, -25, BonusSourceID(SpellID(SpellID::SLOW)));
+	slow->valType = BonusValueType::PERCENT_TO_ALL;
+	slow->turnsRemain = 3;
+	elves->addNewBonus(slow);
+	int64_t scratch = 1;
+	elves->damage(scratch);
+
+	EXPECT_FALSE(decideSpell(elves).has_value());
+
+	playedByHuman(defenderSideHero);
+	EXPECT_FALSE(decideSpell(elves).has_value());
+}
+
+// mass Cure is worth it when it restores a little to many stacks
+TEST_F(BattleEvaluatorSpellTest, CuresSmallWoundsOfSeveralStacksAtOnce)
+{
+	teachDefender(SpellID::CURE);
+	defenderSideHero->setSecSkillLevel(SecondarySkill::WATER_MAGIC, 3, ChangeValueMode::ABSOLUTE);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(1, 5), 30);
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 3), 30);
+	auto * second = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 5), 30);
+	auto * third = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(15, 7), 30);
+
+	const auto wound = [](CStack * stack)
+	{
+		int64_t damage = stack->getMaxHealth() * 2 / 7;
+		stack->damage(damage);
+	};
+
+	wound(ours);
+	EXPECT_FALSE(decideSpell(ours).has_value());
+
+	wound(second);
+	wound(third);
+	const auto action = decideSpell(ours);
+	ASSERT_TRUE(action.has_value());
+	EXPECT_EQ(action->spell, SpellID(SpellID::CURE));
+}
+
 TEST_F(BattleEvaluatorSpellTest, CastsAStrongerVersionOfASpellWhichStillLasts)
 {
 	teachDefender(SpellID::HASTE);
