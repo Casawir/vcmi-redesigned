@@ -42,6 +42,7 @@
 #include "../../lib/IGameSettings.h"
 
 #include "AIGateway.h"
+#include "Engine/Strategy/DefenceAllocator.h"
 #include "Engine/TeamChampion.h"
 #include "Goals/Goals.h"
 
@@ -1123,8 +1124,15 @@ void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 			transform(t, nullptr);
 	}
 
-	if(t->armedGarrison())
+	// taken before the exchange: what the town army needs to go on holding the town when this hero leaves
+	const auto armyToKeep = getTownArmyToKeep(*t, *nullkiller);
+
+	// a garrison hero whom another one replaces as the defender keeps his army
+	if(t->armedGarrison() && !(garrisoned && nullkiller->isReplacedGarrisonHero(garrisoned)))
 		pickBestCreatures(visiting, t->getUpperArmy());
+
+	if(armyToKeep && nullkiller->getHeroLockedReason(visiting) != HeroLockedReason::DEFENCE)
+		returnTownArmy(visiting, t, armyToKeep);
 
 	// units are moved only out of an army with low morale: doing it for a morale bonus left heroes weaker in test games
 	if(!fighter || !nullkiller->armyManager->hasLowMorale(visiting, visiting))
@@ -1136,6 +1144,40 @@ void AIGateway::moveCreaturesToHero(const CGTownInstance * t)
 		const auto target = t->getUpperArmy()->getSlotFor(visiting->getCreature(slot));
 		if(target.validSlot() && visiting->stacksCount() > 1)
 			cc->mergeOrSwapStacks(visiting, t->getUpperArmy(), slot, target);
+	}
+}
+
+void AIGateway::returnTownArmy(const CGHeroInstance * hero, const CGTownInstance * town, uint64_t armyToKeep)
+{
+	std::vector<std::pair<uint64_t, SlotID>> stacks;
+
+	for(const auto & [slot, stack] : hero->Slots())
+		stacks.emplace_back(stack->estimateCombatValue(), slot);
+
+	// the weakest go back first, so that the hero keeps the strongest
+	std::ranges::sort(stacks);
+
+	for(const auto & [value, slot] : stacks)
+	{
+		const uint64_t kept = town->estimateCombatValue();
+		if(kept >= armyToKeep)
+			break;
+
+		const auto target = town->getSlotFor(hero->getCreature(slot));
+		if(!target.validSlot())
+			continue;
+
+		const TQuantity carried = hero->getStackCount(slot);
+		const uint64_t unitValue = std::max<uint64_t>(1, value / carried);
+		const uint64_t missing = (armyToKeep - kept + unitValue - 1) / unitValue;
+		// a hero keeps at least one creature
+		const uint64_t spare = hero->stacksCount() > 1 ? carried : carried - 1;
+		const auto moved = static_cast<TQuantity>(std::min(missing, spare));
+
+		if(moved == carried)
+			cc->mergeOrSwapStacks(hero, town, slot, target);
+		else if(moved > 0)
+			cc->splitStack(hero, town, slot, target, town->getStackCount(target) + moved);
 	}
 }
 

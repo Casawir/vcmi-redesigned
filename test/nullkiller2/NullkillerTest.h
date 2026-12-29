@@ -57,6 +57,18 @@ public:
 	{
 		return ai.buildPlanAndFilter(tasks, ai.buildEvaluationContexts(tasks), PriorityEvaluator::PriorityTier::BUILDINGS);
 	}
+
+	/// the tasks of the first tier of a turn which takes any, with the priorities of that tier
+	static Goals::TTaskVec planTurnTasks(Nullkiller & ai, Goals::TGoalVec & tasks)
+	{
+		const auto contexts = ai.buildEvaluationContexts(tasks);
+		Goals::TTaskVec result;
+
+		for(int tier = PriorityEvaluator::PriorityTier::INSTAKILL; tier <= PriorityEvaluator::PriorityTier::MAX_PRIORITY_TIER && result.empty(); ++tier)
+			result = ai.buildPlanAndFilter(tasks, contexts, tier);
+
+		return result;
+	}
 };
 }
 

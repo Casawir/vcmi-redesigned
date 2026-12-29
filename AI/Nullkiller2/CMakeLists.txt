@@ -57,6 +57,7 @@ set(Nullkiller2_SRCS
 		Engine/TeamChampion.cpp
 		Engine/Strategy/Conquest.cpp
 		Engine/Strategy/Frontier.cpp
+		Engine/Strategy/DefenceAllocator.cpp
 		Analyzers/DangerHitMapAnalyzer.cpp
 		Analyzers/BuildAnalyzer.cpp
 		Analyzers/ObjectClusterizer.cpp
@@ -144,6 +145,7 @@ set(Nullkiller2_HEADERS
 		Engine/TeamChampion.h
 		Engine/Strategy/Conquest.h
 		Engine/Strategy/Frontier.h
+		Engine/Strategy/DefenceAllocator.h
 		Analyzers/DangerHitMapAnalyzer.h
 		Analyzers/BuildAnalyzer.h
 		Analyzers/ObjectClusterizer.h

@@ -193,6 +193,8 @@ public:
 	void giveArmyAndArtifacts(const CGHeroInstance * receiver, const CGHeroInstance * giver);
 
 	void moveCreaturesToHero(const CGTownInstance * t);
+	/// Gives stacks of the hero back to the town until its army is worth armyToKeep
+	void returnTownArmy(const CGHeroInstance * hero, const CGTownInstance * town, uint64_t armyToKeep);
 	/// Buys the war machines sold in the town the hero is visiting
 	void buyWarMachines(const CGHeroInstance * hero);
 	void performObjectInteraction(const CGObjectInstance * obj, HeroPtr heroPtr);

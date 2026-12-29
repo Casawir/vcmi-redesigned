@@ -14,11 +14,24 @@
 
 #include "../../../lib/GameConstants.h"
 #include "../../../lib/GameLibrary.h"
+#include "../../../lib/mapObjects/army/CArmedInstance.h"
 
 namespace NK2AI
 {
 
 class Nullkiller;
+
+/// An army which belongs to no object, e.g. one which is not bought yet
+class TemporaryArmy : public CArmedInstance
+{
+public:
+	void armyChanged() override {}
+	TemporaryArmy()
+		// an army node, so that bonuses of its creatures for the whole army reach all of them, e.g. of angels
+		:CArmedInstance(nullptr, BonusNodeType::ARMY, true)
+	{
+	}
+};
 
 struct SlotInfo
 {

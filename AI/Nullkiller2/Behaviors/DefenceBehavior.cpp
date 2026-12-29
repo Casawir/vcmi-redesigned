@@ -15,6 +15,7 @@
 #include "../AIGateway.h"
 #include "../AIUtility.h"
 #include "../Engine/Nullkiller.h"
+#include "../Engine/Strategy/DefenceAllocator.h"
 #include "../Goals/BuyArmy.h"
 #include "../Goals/Composition.h"
 #include "../Goals/DismissHero.h"
@@ -34,18 +35,21 @@ using namespace Goals;
 
 namespace Goals
 {
-	uint64_t estimateTownFortificationDefence(const CGTownInstance & town, bool hasDefenders)
+	double getTownWallAdvantage(const CGTownInstance & town)
 	{
-		if(!hasDefenders)
-			return 0;
-
-		if(town.fortLevel() == CGTownInstance::CASTLE)
-			return 10000;
-
-		if(town.fortLevel() == CGTownInstance::CITADEL)
-			return 4000;
-
-		return 0;
+		// Ratio of attacker to defender army AI value at which computer players on both sides won a siege about
+		// equally often; measured in 1080 sieges per fort level between heroes without skills, rounded down
+		switch(town.fortLevel())
+		{
+		case CGTownInstance::FORT:
+			return 1.1;
+		case CGTownInstance::CITADEL:
+			return 1.5;
+		case CGTownInstance::CASTLE:
+			return 1.8;
+		default:
+			return 1.0;
+		}
 	}
 
 	uint64_t estimateTownDefence(const CGTownInstance & town, const CGHeroInstance * committedDefender)
@@ -55,7 +59,12 @@ namespace Goals
 		if(committedDefender)
 			result = std::max(result, committedDefender->estimateHeroCombatValue());
 
-		return result + estimateTownFortificationDefence(town, committedDefender && result > 0);
+		return static_cast<uint64_t>(result * getTownWallAdvantage(town));
+	}
+
+	float requiredTownDefence(const HitMapInfo & threat, float safeAttackRatio)
+	{
+		return threat.turn == 0 ? static_cast<float>(threat.danger) : threat.danger * safeAttackRatio;
 	}
 
 	bool isTownDefenceSufficient(uint64_t defenceStrength, const HitMapInfo & threat, float safeAttackRatio)
@@ -63,66 +72,7 @@ namespace Goals
 		if(threat.danger == 0)
 			return true;
 
-		const auto requiredDefence = threat.turn == 0 ? static_cast<float>(threat.danger) : threat.danger * safeAttackRatio;
-
-		return defenceStrength >= requiredDefence;
-	}
-
-	bool shouldLockTownDefender(const CGTownInstance & town, const CGHeroInstance & defender, const HitMapInfo & threat, float safeAttackRatio)
-	{
-		if(threat.danger == 0 || threat.turn > 1)
-			return false;
-
-		if(isTownDefenceSufficient(estimateTownDefence(town, nullptr), threat, safeAttackRatio))
-			return false;
-
-		return isTownDefenceSufficient(estimateTownDefence(town, &defender), threat, safeAttackRatio);
-	}
-
-	int countTownThreatsCoveredByDefender(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio)
-	{
-		int result = 0;
-		const auto townDefence = estimateTownDefence(town, nullptr);
-		const auto defenceWithHero = estimateTownDefence(town, &defender);
-
-		for(const auto & threat : threats)
-		{
-			if(threat.danger == 0 || threat.turn > 1)
-				continue;
-
-			if(isTownDefenceSufficient(townDefence, threat, safeAttackRatio))
-				continue;
-
-			if(isTownDefenceSufficient(defenceWithHero, threat, safeAttackRatio))
-				++result;
-		}
-
-		return result;
-	}
-
-	bool isHeroRequiredForTownDefence(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio)
-	{
-		return countTownThreatsCoveredByDefender(town, defender, threats, safeAttackRatio) > 0;
-	}
-
-	bool shouldReserveTownDefender(const CGTownInstance & town, const CGHeroInstance & defender, const std::vector<HitMapInfo> & threats, float safeAttackRatio)
-	{
-		const auto townDefence = estimateTownDefence(town, nullptr);
-		const auto defenceWithHero = estimateTownDefence(town, &defender);
-
-		if(defenceWithHero <= townDefence)
-			return false;
-
-		for(const auto & threat : threats)
-		{
-			if(threat.danger == 0 || threat.turn > 1)
-				continue;
-
-			if(!isTownDefenceSufficient(townDefence, threat, safeAttackRatio))
-				return true;
-		}
-
-		return false;
+		return defenceStrength >= requiredTownDefence(threat, safeAttackRatio);
 	}
 
 	bool isDefenderReleaseAllowedForTownCapture(
@@ -207,9 +157,16 @@ namespace
 		return result;
 	}
 
-	bool shouldLockPathDefender(const CGTownInstance * town, const HitMapInfo & threat, const AIPath & path, const Nullkiller * aiNk)
+	/// An enemy which can attack the town before the next own turn
+	bool isUrgentThreat(const HitMapInfo & threat)
 	{
-		return path.turn() == 0 && shouldLockTownDefender(*town, *path.targetHero, threat, aiNk->settings->getSafeAttackRatio());
+		return threat.danger > 0 && threat.turn <= 1;
+	}
+
+	bool shouldLockPathDefender(const CGTownInstance * town, const HitMapInfo & threat, const AIPath & path, const CGHeroInstance * defender, const Nullkiller * aiNk)
+	{
+		return path.turn() == 0 && path.targetHero == defender && isUrgentThreat(threat)
+			&& !isTownDefenceSufficient(estimateTownDefence(*town, nullptr), threat, aiNk->settings->getSafeAttackRatio());
 	}
 
 	void setDefensiveEmergencyPriority(Composition & composition, bool emergency)
@@ -272,9 +229,11 @@ Goals::TGoalVec DefenceBehavior::decompose(const Nullkiller * aiNk) const
 {
 	Goals::TGoalVec tasks;
 
+	const auto plan = assignTownDefenders(*aiNk);
+
 	for(const auto town : aiNk->cc->getTownsInfo())
 	{
-		evaluateDefence(tasks, town, aiNk);
+		evaluateDefence(tasks, town, aiNk, plan);
 	}
 
 	return tasks;
@@ -343,7 +302,8 @@ void handleGarrisonReturnCounterAttack(
 	const HitMapInfo & threat,
 	const HitMapInfo & maximumDanger,
 	const Nullkiller * aiNk,
-	Goals::TGoalVec & tasks)
+	Goals::TGoalVec & tasks,
+	const CGHeroInstance * defender)
 {
 	if(hasForeignTownHero(town))
 		return;
@@ -373,21 +333,48 @@ void handleGarrisonReturnCounterAttack(
 			sequence.push_back(sptr(ExchangeSwapTownHeroes(town, garrisonHero, HeroLockedReason::DEFENCE)));
 
 			composition.addNext(DefendTown(town, threat, path, true)).addNextSequence(sequence);
-			setDefensiveEmergencyPriority(composition, shouldLockTownDefender(*town, *garrisonHero, threat, aiNk->settings->getSafeAttackRatio()));
+			setDefensiveEmergencyPriority(composition, garrisonHero == defender);
 			tasks.push_back(Goals::sptr(composition));
 		}
 	}
 }
 
-bool handleGarrisonHeroFromPreviousTurn(const CGTownInstance * town, Goals::TGoalVec & tasks, const Nullkiller * aiNk, const std::vector<HitMapInfo> & threats)
+/// Another hero hands his army to the defender who waits in the town
+void handleReinforcement(const DefencePlan & plan, const CGTownInstance * town, const Nullkiller * aiNk, Goals::TGoalVec & tasks)
+{
+	const auto * defence = plan.find(town);
+
+	// a waiting enemy does not tie up two heroes, as it does not hold the defender alone
+	if(!defence || !defence->reinforcement || aiNk->isDefenderInStandoff(defence->defender))
+		return;
+
+	const auto & path = *defence->reinforcement;
+	TGoalVec sequence;
+
+	// a visiting defender gets behind the walls and leaves the visitor's place to a helper from outside
+	if(town->getGarrisonHero() != defence->defender)
+		sequence.push_back(sptr(ExchangeSwapTownHeroes(town, defence->defender, HeroLockedReason::DEFENCE)));
+
+	if(path.targetHero->getVisitedTown() != town)
+		sequence.push_back(sptr(ExecuteHeroChain(path, town)));
+
+	// heroes of one town trade without moving
+	sequence.push_back(sptr(ExecuteHeroChain(path, defence->defender)));
+
+	Composition composition;
+	composition.addNext(DefendTown(town, defence->threat, defence->defender)).addNextSequence(sequence);
+	composition.setpriority(DEFENSIVE_EMERGENCY_PRIORITY);
+	tasks.push_back(Goals::sptr(composition));
+}
+
+bool handleGarrisonHeroFromPreviousTurn(const CGTownInstance * town, Goals::TGoalVec & tasks, const Nullkiller * aiNk, const CGHeroInstance * defender)
 {
 	const auto * garrisonHero = getOwnedTownHero(town, town->getGarrisonHero());
 
 	if(!garrisonHero)
 		return false;
 
-	if(aiNk->isHeroLocked(garrisonHero)
-		|| (shouldReserveTownDefender(*town, *garrisonHero, threats, aiNk->settings->getSafeAttackRatio()) && !aiNk->isDefenderInStandoff(garrisonHero)))
+	if(aiNk->isHeroLocked(garrisonHero) || (garrisonHero == defender && !aiNk->isDefenderInStandoff(garrisonHero)))
 	{
 		logAi->trace("Hero %s in garrison of town %s is supposed to defend the town", garrisonHero->getNameTextID(), town->getNameTextID());
 		return true;
@@ -417,8 +404,10 @@ bool handleGarrisonHeroFromPreviousTurn(const CGTownInstance * town, Goals::TGoa
 	return false;
 }
 
-void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInstance * town, const Nullkiller * aiNk) const
+void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInstance * town, const Nullkiller * aiNk, const DefencePlan & plan) const
 {
+	const auto * defender = plan.defenderOf(town);
+
 #if NK2AI_TRACE_LEVEL >= 1
 	logAi->trace("Evaluating defence for %s", town->getNameTranslated());
 #endif
@@ -433,9 +422,11 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 	threats.push_back(threatNode.fastestDanger); // no guarantee that fastest danger will be there
 
 	for(const auto & threat : threats)
-		handleGarrisonReturnCounterAttack(town, threat, threatNode.maximumDanger, aiNk, tasks);
+		handleGarrisonReturnCounterAttack(town, threat, threatNode.maximumDanger, aiNk, tasks, defender);
 
-	if(garrisonHero && handleGarrisonHeroFromPreviousTurn(town, tasks, aiNk, threats))
+	handleReinforcement(plan, town, aiNk, tasks);
+
+	if(garrisonHero && handleGarrisonHeroFromPreviousTurn(town, tasks, aiNk, defender))
 		return;
 
 	if(!threatNode.fastestDanger.heroPtr.isVerified())
@@ -475,7 +466,10 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 		if(isThreatUnderControl(town, threat, aiNk, paths))
 			continue;
 
-		evaluateRecruitingHero(tasks, threat, town, aiNk);
+		// no hero is hired for a town which has its defence, or against an army which counts against another town
+		if(!plan.find(town) && !plan.isCounted(threat.heroPtr.idOrNone())
+			&& !isTownDefenceSufficient(estimateTownDefence(*town, nullptr), threat, aiNk->settings->getSafeAttackRatio()))
+			evaluateRecruitingHero(tasks, threat, town, aiNk);
 
 		if(paths.empty())
 		{
@@ -493,6 +487,11 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 		{
 			auto & path = paths[i];
 			if(!path.targetHero)
+				continue;
+
+			// an enemy in reach is met by the hero assigned to the town, on a path which brings him there strong enough, or by nobody.
+			// A defender who is reinforced in the town takes no path: handleReinforcement plans his task
+			if(isUrgentThreat(threat) && (path.targetHero != defender || plan.find(town)->reinforcement || !isHeldByPath(*plan.find(town), path, *aiNk)))
 				continue;
 
 			// a defender released from a waiting enemy is not sent back against a threat which cannot attack this turn
@@ -535,11 +534,12 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 				closestWay = &path;
 
 			const auto townDefenseStrength = estimateTownMobileDefence(town);
-			const bool lockDefenderNow = shouldLockPathDefender(town, threat, path, aiNk);
+			const bool lockDefenderNow = shouldLockPathDefender(town, threat, path, defender, aiNk);
 
 			if(visitingHero && path.targetHero == visitingHero)
 			{
-				if(path.getHeroStrength() < townDefenseStrength)
+				// the assigned defender replaces even a stronger garrison hero, who is then free
+				if(path.targetHero != defender && path.getHeroStrength() < townDefenseStrength)
 					continue;
 			}
 			else if(garrisonHero && path.targetHero == garrisonHero)
@@ -624,7 +624,7 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 		for(int i : pathsToDefend)
 		{
 			AIPath & path = paths[i];
-			const bool lockDefenderNow = shouldLockPathDefender(town, threat, path, aiNk);
+			const bool lockDefenderNow = shouldLockPathDefender(town, threat, path, defender, aiNk);
 
 			for(int j : defferedPaths[path.targetHero])
 			{
