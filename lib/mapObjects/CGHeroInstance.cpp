@@ -235,6 +235,11 @@ void CGHeroInstance::addSpecialization(const std::string & id)
 		addNewBonus(bonus);
 }
 
+bool CGHeroInstance::isStartingSkill(const SecondarySkill & which) const
+{
+	return vstd::contains_if(getHeroType()->secSkillsInit, [&which](const auto & skill){ return skill.first == which; });
+}
+
 std::vector<SecondarySkill> CGHeroInstance::skillsToChooseFrom() const
 {
 	std::vector<SecondarySkill> result;
@@ -256,6 +261,11 @@ std::vector<SecondarySkill> CGHeroInstance::skillsToChooseFrom() const
 				continue;
 			}
 			anyImprovable = true;
+			result.push_back(skill);
+		}
+		else if(startingSkillPicks > 0 && canLearnSkill() && isStartingSkill(skill))
+		{
+			// a hero may start with a skill which the map bans or its class has no chance for, such as a special skill
 			result.push_back(skill);
 		}
 		else if(canLearnSkill() && canLearnSkillOnLevelUp(skill))

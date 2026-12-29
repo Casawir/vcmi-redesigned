@@ -400,6 +400,7 @@ protected:
 
 private:
 	bool canLearnSkillIgnoringBans(const SecondarySkill & which) const;
+	bool isStartingSkill(const SecondarySkill & which) const;
 	void levelUpAutomaticallyOnce(IGameRandomizer & gameRandomizer);
 	void levelUpAutomatically(IGameRandomizer & gameRandomizer);
 	void initializeMapSpecifiedLevel(IGameRandomizer & gameRandomizer);

@@ -33,6 +33,7 @@
 #include "lib/mapping/CMapEvent.h"
 #include "lib/GameLibrary.h"
 #include "lib/CSkillHandler.h"
+#include "lib/entities/hero/CHero.h"
 #include "lib/campaign/CampaignState.h"
 #include "lib/callback/GameRandomizer.h"
 #include "lib/json/JsonNode.h"
@@ -1582,6 +1583,28 @@ TEST_F(LevelUpActivityTest, aHeroPicksHisStartingSkillsWithoutGainingALevel)
 	for(const auto & skill : hero->secSkills)
 		levels += skill.second;
 	EXPECT_EQ(levels, picks);
+}
+
+TEST_F(LevelUpActivityTest, onlyTheStartingPicksOfferASkillWhichTheMapDoesNotAllow)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_CHOOSE_STARTING_SKILLS, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+	ASSERT_FALSE(hero->getHeroType()->secSkillsInit.empty());
+
+	// a special skill is never allowed, and some mods start a hero with a skill its class can not learn
+	const SecondarySkill own = hero->getHeroType()->secSkillsInit.front().first;
+	gameState()->getMap().allowedAbilities.erase(own);
+
+	ASSERT_GT(hero->startingSkillPicks, 0);
+	EXPECT_TRUE(vstd::contains(hero->skillsToChooseFrom(), own));
+
+	// an ordinary level-up keeps to the bans
+	hero->startingSkillPicks = 0;
+	EXPECT_FALSE(vstd::contains(hero->skillsToChooseFrom(), own));
 }
 
 TEST_F(LevelUpActivityTest, theWholeListIsOfferedWithoutSkillsOfOtherClasses)
