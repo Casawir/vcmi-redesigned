@@ -274,6 +274,9 @@ void ExecuteHeroChain::accept(AIGateway * aiGw)
 
 				if(node->specialAction)
 				{
+					// before the action, which may itself walk into the fight
+					requireCountedArmyForStep(aiGw, hero, *node);
+
 					if(node->actionIsBlocked)
 					{
 						throw cannotFulfillGoalException("Path is nondeterministic.");
@@ -357,6 +360,9 @@ void ExecuteHeroChain::accept(AIGateway * aiGw)
 						continue;
 					}
 				}
+
+				// again for the step without an action, which may lead further than the node checked above
+				requireCountedArmyForStep(aiGw, hero, *node);
 
 				if(node->turns == 0 && node->coord != hero->visitablePos())
 				{
@@ -519,6 +525,20 @@ std::string ExecuteHeroChain::toString() const
 #else
 	return "ExecuteHeroChain " + targetName + " by " + chainPath.targetHero->getNameTextID();
 #endif
+}
+
+void ExecuteHeroChain::requireCountedArmyForStep(AIGateway * aiGw, const CGHeroInstance * hero, const AIPathNodeInfo & node) const
+{
+	if(node.turns != 0 || hero != chainPath.targetHero || node.coord == hero->visitablePos())
+		return;
+
+	// the chain counts on the army its helpers bring, and one of them may not have brought it
+	if(hero->getArmyStrength() < chainPath.heroArmy->getArmyStrength()
+		&& !isSafeToVisit(hero, aiGw->nullkiller->dangerEvaluator->evaluateDanger(node.coord, hero, true),
+			aiGw->nullkiller->settings->getSafeAttackRatio()))
+	{
+		throw cannotFulfillGoalException("Hero is not strong enough without the army the chain counted on.");
+	}
 }
 
 HeroMovementResult ExecuteHeroChain::moveHeroToTile(AIGateway * aiGw, const CGHeroInstance * hero, const int3 & tile)

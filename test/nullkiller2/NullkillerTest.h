@@ -19,6 +19,12 @@ namespace NK2AI
 class NullkillerTestAccess
 {
 public:
+	/// the planner mode which lets a chain walk past its own nodes
+	static void allowObjectGraph(Nullkiller & ai)
+	{
+		ai.useObjectGraph = true;
+	}
+
 	static bool executeTask(Nullkiller & ai, const Goals::TTask & task)
 	{
 		return ai.executeTask(task);

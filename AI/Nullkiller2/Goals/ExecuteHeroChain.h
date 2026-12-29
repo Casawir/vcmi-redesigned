@@ -42,6 +42,8 @@ namespace Goals
 
 	private:
 		HeroMovementResult moveHeroToTile(AIGateway * aiGw, const CGHeroInstance * hero, const int3 & tile);
+		/// Throws if the step leads into a fight which the hero, short of the counted army, may not survive
+		void requireCountedArmyForStep(AIGateway * aiGw, const CGHeroInstance * hero, const AIPathNodeInfo & node) const;
 	};
 }
 

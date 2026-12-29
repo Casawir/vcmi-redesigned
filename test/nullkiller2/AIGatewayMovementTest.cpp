@@ -14,11 +14,13 @@
 
 #include "AI/Nullkiller2/Goals/ExecuteHeroChain.h"
 #include "AI/Nullkiller2/Pathfinding/AIPathfinder.h"
+#include "AI/Nullkiller2/Pathfinding/Actions/BattleAction.h"
 #include "AI/Nullkiller2/Pathfinding/Actions/WhirlpoolAction.h"
 
 #include "lib/CPlayerState.h"
 #include "lib/bonuses/Bonus.h"
 #include "lib/callback/CCallback.h"
+#include "lib/mapObjects/CGCreature.h"
 #include "lib/mapObjects/CGTownInstance.h"
 
 namespace
@@ -505,4 +507,126 @@ TEST_F(Nullkiller2_AIGateway, replansWhenWhirlpoolSendsHeroToUnplannedExit)
 
 	EXPECT_THROW(moveHeroTo(BEHIND_WALL), NK2AI::stalePlanException);
 	EXPECT_EQ(hero->visitablePos(), int3(8, 4, 0));
+}
+
+/// A hero with 10 archers runs a chain which counts on the army of another hero of ours
+class Nullkiller2_AIGateway_ShortArmy : public Nullkiller2_AIGateway
+{
+protected:
+	const int3 MONSTER_TILE{5, 9, 0};
+	const int3 GUARDED_TILE{5, 8, 0};
+	const int3 REWARD_TILE{8, 8, 0};
+
+	void startShortArmyGame(uint16_t enemyArchers, uint16_t guardPikemen, uint16_t promisedArchers)
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(36, false)
+			.playerActive(PLAYER)
+			.playerActive(PlayerColor(1))
+			.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 10}})
+			.hero({5, 30, 0}, HeroTypeID(1), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, promisedArchers}})
+			.hero({8, 5, 0}, HeroTypeID(2), PlayerColor(1))
+			.heroGarrison({{CreatureID::ARCHER, enemyArchers}})
+			.monster(MONSTER_TILE, CreatureID(0), guardPikemen);
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+
+		for(auto * other : gameState()->getMap().getObjects<CGHeroInstance>())
+		{
+			if(other->getHeroTypeID() == HeroTypeID(0))
+				hero = other;
+			else if(other->getHeroTypeID() == HeroTypeID(1))
+				promised = other;
+			else
+				enemyTile = other->visitablePos();
+		}
+		hero->setMovementPoints(2000);
+
+		client = std::make_unique<ScriptedMovementClient>(gameState());
+		callback = makeCallback(PLAYER, client.get());
+		gateway = makeGateway(callback);
+		client->notify(*gateway);
+	}
+
+	/// A chain of the hero through the tiles, in the order he walks them
+	NK2AI::AIPath chainThrough(const std::vector<int3> & steps) const
+	{
+		NK2AI::AIPath path;
+		path.targetHero = hero;
+		path.heroArmy = promised;
+		path.targetObjectDanger = 0;
+		path.targetObjectArmyLoss = 0;
+		path.armyLoss = 0;
+		path.chainMask = 1;
+		path.exchangeCount = 1;
+		for(auto step = steps.rbegin(); step != steps.rend(); ++step)
+			path.nodes.push_back(pathNode(*hero, *step));
+		return path;
+	}
+
+	const CGHeroInstance * promised = nullptr;
+	int3 enemyTile;
+};
+
+TEST_F(Nullkiller2_AIGateway_ShortArmy, doesNotAttackAStrongEnemyWithoutTheArmyTheChainCountedOn)
+{
+	startShortArmyGame(100, 1, 1000);
+
+	EXPECT_THROW(NK2AI::Goals::ExecuteHeroChain(chainThrough({enemyTile})).accept(gateway.get()), NK2AI::cannotFulfillGoalException);
+	EXPECT_FALSE(client->requested(enemyTile));
+}
+
+// the army is short, yet enough for this enemy
+TEST_F(Nullkiller2_AIGateway_ShortArmy, attacksAWeakEnemyWithoutTheArmyTheChainCountedOn)
+{
+	startShortArmyGame(1, 1, 1000);
+
+	NK2AI::Goals::ExecuteHeroChain(chainThrough({enemyTile})).accept(gateway.get());
+	EXPECT_TRUE(client->requested(enemyTile));
+}
+
+TEST_F(Nullkiller2_AIGateway_ShortArmy, doesNotStepIntoAStrongGuardOnTheWay)
+{
+	startShortArmyGame(1, 100, 1000);
+	auto path = chainThrough({GUARDED_TILE, REWARD_TILE});
+	// as the pathfinder plans it: the action of this step walks into the fight itself
+	path.nodes.back().specialAction = std::make_shared<NK2AI::AIPathfinding::BattleAction>(GUARDED_TILE);
+
+	EXPECT_THROW(NK2AI::Goals::ExecuteHeroChain(path).accept(gateway.get()), NK2AI::cannotFulfillGoalException);
+	EXPECT_FALSE(client->requested(GUARDED_TILE));
+}
+
+TEST_F(Nullkiller2_AIGateway_ShortArmy, doesNotAttackAfterSkippingAheadOfTheCheckedStep)
+{
+	startShortArmyGame(100, 1, 1000);
+	NK2AI::NullkillerTestAccess::allowObjectGraph(*gateway->nullkiller);
+	auto path = chainThrough({hero->visitablePos(), enemyTile});
+	path.nodes.front().cost = 100;
+
+	EXPECT_THROW(NK2AI::Goals::ExecuteHeroChain(path).accept(gateway.get()), NK2AI::cannotFulfillGoalException);
+	EXPECT_FALSE(client->requested(enemyTile));
+}
+
+// the losses of a battle make the army smaller than counted, and the guard is gone by then
+TEST_F(Nullkiller2_AIGateway_ShortArmy, goesOnAfterABattleOnTheWayCostPartOfTheArmy)
+{
+	startShortArmyGame(1, 8, 10);
+	auto path = chainThrough({GUARDED_TILE, REWARD_TILE});
+	path.targetObjectDanger = gateway->nullkiller->dangerEvaluator->evaluateDanger(GUARDED_TILE, hero, true);
+	client->afterMovement = [this]()
+	{
+		if(hero->visitablePos() != GUARDED_TILE)
+			return;
+
+		hero->setStackCount(SlotID(0), 2);
+		RemoveObject killed(findFirst<CGCreature>()->id, PLAYER);
+		gameState()->apply(killed);
+		gateway->invalidatePaths();
+	};
+
+	NK2AI::Goals::ExecuteHeroChain(path).accept(gateway.get());
+
+	EXPECT_EQ(hero->visitablePos(), REWARD_TILE);
 }
