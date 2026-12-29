@@ -40,7 +40,8 @@ std::vector<Target> SpellTargetEvaluator::getViableTargets(const Mechanics * spe
 				return theBestLocationCasts(spellMechanics);
 		}
 		case AimType::NOTHING:
-			return std::vector<Target>(1); //default-constructed target means cast without destination
+			// one default destination, as BattleCast::cast adds: mechanics called directly log an error for an empty target
+			return {Target(1)};
 		default:
 			return result;
 	}
