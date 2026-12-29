@@ -44,7 +44,7 @@ float BattleExchangeVariant::trackAttack(
 	auto affectedUnits = ap.affectedUnits;
 
 	dpsScore.ourDamageReduce += ap.attackerDamageReduce + ap.positionRiskReduce + ap.opportunityDamageReduce + ap.collateralDamageReduce;
-	dpsScore.enemyDamageReduce += ap.defenderDamageReduce + ap.shootersBlockedDmg;
+	dpsScore.enemyDamageReduce += ap.defenderDamageReduce + ap.shootersBlockedDmg + ap.effectDamageReduce;
 	attackerValue[attacker->unitId()].value = attackValue;
 
 	affectedUnits.push_back(ap.attackerState);

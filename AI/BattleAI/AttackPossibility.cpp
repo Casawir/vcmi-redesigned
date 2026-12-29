@@ -38,18 +38,16 @@ bool mayAskAboutCasts(const CBattleInfoCallback & state, const PlayerColor & own
 	return mySide == BattleSide::ALL_KNOWING || mySide == state.playerToSide(owner);
 }
 
-/// Damage which the spells an attacker casts before his strike deal to each unit, weighted by the chance of the cast
-static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
-	const BattleAttackInfo & attackInfo,
-	const battle::Unit * attacker,
-	const CBattleInfoCallback & state)
+/// Spells which the attacker casts with a shot or a melee strike, each with the level the server casts it at.
+/// castType is SPELL_BEFORE_ATTACK or SPELL_AFTER_ATTACK
+static std::map<SpellID, int> spellsCastByAttack(const battle::Unit * attacker, BonusType castType, bool shooting)
 {
 	std::map<SpellID, int> schoolLevels;
 	std::set<SpellID> castByThisAttack;
 
 	// the range of a for loop does not keep a list alive which only a temporary pointer owns
-	const auto castsBeforeAttack = attacker->getBonusesOfType(BonusType::SPELL_BEFORE_ATTACK);
-	for(const auto & bonus : *castsBeforeAttack)
+	const auto casts = attacker->getBonusesOfType(castType);
+	for(const auto & bonus : *casts)
 	{
 		int level = 0;
 		int onlyFor = 0; // 1 for shots, 2 for melee, as BattleActionProcessor::attackCasting reads it
@@ -64,20 +62,54 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 
 		// the server takes the highest level over all bonuses of the spell
 		vstd::amax(schoolLevels[spellID], level);
-		if(onlyFor <= 0 || onlyFor == (attackInfo.shooting ? 1 : 2))
+		if(onlyFor <= 0 || onlyFor == (shooting ? 1 : 2))
 			castByThisAttack.insert(spellID);
 	}
 
+	std::erase_if(schoolLevels, [&castByThisAttack](const auto & spell){ return !castByThisAttack.contains(spell.first); });
+	return schoolLevels;
+}
+
+/// False for a spell of the attacker which the server would not cast at the target
+static bool attackSpellMayBeCast(const spells::Mechanics & mechanics, const spells::Target & target,
+	const battle::Unit * attacker, const CSpell * spell, const CBattleInfoCallback & state)
+{
+	// Cursed Ground: canBeCastAt tests this too, but it is not called for a unit of the other side
+	if(spell->isMagical() && attacker->hasBonusOfType(BonusType::BLOCK_CREATURE_MAGIC))
+		return false;
+
+	// for the other side the units the spell passes over are still left out of getAffectedStacks
+	return !mayAskAboutCasts(state, attacker->getCasterOwner()) || mechanics.canBeCastAt(target);
+}
+
+/// Percent chance that the unit does not resist the spell, counted as CStack::magicResistance does for any unit state
+static int percentNotResisted(const spells::Mechanics & mechanics, const battle::Unit * unit, const CBattleInfoCallback & state)
+{
+	if(!mechanics.isNegativeSpell() || !mechanics.isMagicalEffect())
+		return 100;
+
+	int aura = 0;
+	for(const auto * one : state.battleAdjacentUnits(unit))
+		if(state.battleGetOwner(one) == state.battleGetOwner(unit))
+			vstd::amax(aura, one->valOfBonuses(BonusType::SPELL_RESISTANCE_AURA));
+
+	// the qualified call leaves out the aura which CStack adds itself
+	const int own = std::clamp(unit->AFactionMember::magicResistance(), 0, 100);
+	return (100 - own) * (100 - std::clamp(aura, 0, 100)) / 100;
+}
+
+/// Damage which the spells an attacker casts before his strike deal to each unit, weighted by the chance of the cast
+static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
+	const BattleAttackInfo & attackInfo,
+	const battle::Unit * attacker,
+	const CBattleInfoCallback & state)
+{
 	std::map<uint32_t, int64_t> damage;
 
-	for(const auto & [spellID, level] : schoolLevels)
+	for(const auto & [spellID, level] : spellsCastByAttack(attacker, BonusType::SPELL_BEFORE_ATTACK, attackInfo.shooting))
 	{
 		const auto * spell = spellID.toSpell();
-		if(!castByThisAttack.contains(spellID) || !spell->isDamage())
-			continue;
-
-		// Cursed Ground: canBeCastAt tests this too, but it is not called for a unit of the other side
-		if(spell->isMagical() && attacker->hasBonusOfType(BonusType::BLOCK_CREATURE_MAGIC))
+		if(!spell->isDamage())
 			continue;
 
 		spells::AbilityCaster caster(attacker, level);
@@ -85,19 +117,114 @@ static std::map<uint32_t, int64_t> damageOfSpellsCastBeforeAttack(
 		const auto mechanics = spell->battleMechanics(&cast);
 		const spells::Target target = {spells::Destination(attackInfo.defender)};
 
-		// for the other side the units the spell passes over are still left out of getAffectedStacks
-		if(mayAskAboutCasts(state, caster.getCasterOwner()) && !mechanics->canBeCastAt(target))
+		if(!attackSpellMayBeCast(*mechanics, target, attacker, spell, state))
 			continue;
 
 		const int chance = std::min(100, attacker->valOfBonuses(Selector::typeSubtype(BonusType::SPELL_BEFORE_ATTACK, BonusSubtypeID(spellID))));
 
 		// a unit summoned within the hypothetical battle is missing from this list
 		for(const auto * stack : mechanics->getAffectedStacks(target))
-			if(stack && state.battleGetUnitByID(stack->unitId())->alive())
-				damage[stack->unitId()] += mechanics->adjustEffectValue(state.battleGetUnitByID(stack->unitId())) * chance / 100;
+		{
+			const auto * unit = stack ? state.battleGetUnitByID(stack->unitId()) : nullptr;
+			if(unit && unit->alive())
+				damage[stack->unitId()] += mechanics->adjustEffectValue(unit) * chance / 100 * percentNotResisted(*mechanics, unit, state) / 100;
+		}
 	}
 
 	return damage;
+}
+
+/// Expected loss of the target from the SPELL_AFTER_ATTACK spells which do no damage, on the scale of
+/// calculateDamageReduce. retaliationReduce is that of the retaliation of the target without these spells
+static float effectOfSpellsCastAfterAttack(
+	const BattleAttackInfo & attackInfo,
+	const battle::CUnitState & attackerState, // both states as the strikes leave them
+	const battle::CUnitState & targetState,
+	int strikes,
+	float retaliationReduce,
+	DamageCache & damageCache,
+	const std::shared_ptr<CBattleInfoCallback> & state)
+{
+	const auto * attacker = attackInfo.attacker;
+	const auto * target = attackInfo.defender;
+	float effect = 0;
+
+	if(strikes == 0)
+		return effect;
+
+	// the server retaliates for such a target before the first strike, so no spell of that strike prevents it
+	static const auto firstStrikeSelector = Selector::typeSubtype(BonusType::FIRST_STRIKE, BonusCustomSubtype::damageTypeAll);
+	const auto firstStrikeAgainstThis = Selector::typeSubtype(BonusType::FIRST_STRIKE,
+		attackInfo.shooting ? BonusCustomSubtype::damageTypeRanged : BonusCustomSubtype::damageTypeMelee);
+	const bool struckFirst = target->hasBonus(firstStrikeSelector.Or(firstStrikeAgainstThis)) && !target->hasBonusOfType(BonusType::NOT_ACTIVE);
+
+	for(const auto & [spellID, level] : spellsCastByAttack(attacker, BonusType::SPELL_AFTER_ATTACK, attackInfo.shooting))
+	{
+		const auto * spell = spellID.toSpell();
+		// a bound unit fights the attacker next to it as before, while CombatValue values a unit of speed 0 as one
+		// which never reaches the enemy
+		if(spell->isDamage() || spellID == SpellID::BIND)
+			continue;
+
+		const auto after = std::make_shared<HypotheticBattle>(dynamic_cast<HypotheticBattle &>(*state).env, state);
+		const auto affected = after->getForUpdate(target->unitId());
+		int64_t damageTaken = target->getAvailableHealth() - targetState.getAvailableHealth();
+		affected->damage(damageTaken);
+
+		spells::AbilityCaster caster(attacker, level);
+		spells::BattleCast cast(after.get(), &caster, spells::Mode::PASSIVE, spell);
+		const auto mechanics = spell->battleMechanics(&cast);
+		const spells::Target aim = {spells::Destination(affected.get())};
+
+		if(!attackSpellMayBeCast(*mechanics, aim, attacker, spell, *after)
+			|| !vstd::contains_if(mechanics->getAffectedStacks(aim), [target](const CStack * stack){ return stack && stack->unitId() == target->unitId(); }))
+			continue;
+
+		mechanics->castEval(after->getServerCallback(), aim);
+
+		float lost = 0;
+		float spared = 0; // of the retaliation
+		const bool disabled = targetState.canMove() && !affected->canMove();
+
+		// blinded, petrified or paralyzed: the turn it would have spent on the attacker is lost
+		if(disabled)
+		{
+			const int64_t denied = std::min(damageCache.getDamage(&targetState, attacker, state), attackerState.getAvailableHealth());
+			lost = AttackPossibility::calculateDamageReduce(attacker, denied, damageCache);
+		}
+		else
+		{
+			const auto & combatValue = LIBRARY->creh->getCombatValue();
+			const auto & context = damageCache.facing.at(target->unitSide());
+			lost = (combatValue.getAIValue(&targetState, context) - combatValue.getAIValue(affected.get(), context))
+				* CombatValue::stackScale(targetState);
+		}
+
+		if(retaliationReduce > 0 && !struckFirst)
+		{
+			const auto retaliationOf = [attacker](const battle::Unit * retaliating, const CBattleInfoCallback & battle) -> float
+			{
+				BattleAttackInfo retaliation(retaliating, attacker, 0, false);
+				retaliation.retaliation = true;
+				return averageDmg(battle.battleEstimateDamage(retaliation).damage);
+			};
+			const float without = retaliationOf(&targetState, *state);
+			const float with = affected->ableToRetaliate() ? retaliationOf(affected.get(), *after) : 0;
+
+			if(without > 0)
+				spared = retaliationReduce * (1 - with / without);
+		}
+
+		float chance = std::min(100, attacker->valOfBonuses(Selector::typeSubtype(BonusType::SPELL_AFTER_ATTACK, BonusSubtypeID(spellID)))) / 100.f;
+		// the server rolls the resistance of the target for harmful magical spells
+		chance *= percentNotResisted(*mechanics, &targetState, *state) / 100.f;
+
+		// Each strike casts anew. A later strike wakes a disabled unit, so only the cast of the last one costs it the turn.
+		// The retaliation comes right after the first strike.
+		effect += lost * (disabled ? chance : 1 - std::pow(1 - chance, strikes)) + spared * chance;
+	}
+
+	return effect;
 }
 
 std::unique_ptr<spells::Mechanics> areaShotMechanics(const battle::Unit * shooter, const CBattleInfoCallback & state)
@@ -329,12 +456,12 @@ AttackPossibility::AttackPossibility(const BattleHex & from, const BattleHex & d
 float AttackPossibility::damageDiff() const
 {
 	return defenderDamageReduce - attackerDamageReduce - positionRiskReduce - opportunityDamageReduce - collateralDamageReduce
-		+ shootersBlockedDmg;
+		+ shootersBlockedDmg + effectDamageReduce;
 }
 
 float AttackPossibility::damageDiff(float positiveEffectMultiplier, float negativeEffectMultiplier) const
 {
-	return positiveEffectMultiplier * (defenderDamageReduce + shootersBlockedDmg)
+	return positiveEffectMultiplier * (defenderDamageReduce + shootersBlockedDmg + effectDamageReduce)
 		- negativeEffectMultiplier * (attackerDamageReduce + positionRiskReduce + opportunityDamageReduce + collateralDamageReduce);
 }
 
@@ -686,6 +813,9 @@ AttackPossibility AttackPossibility::evaluate(
 		if(!defenderStates.at(defender->unitId())->alive())
 			ap.defenderDead = true;
 
+		const float reduceBeforeStrikes = ap.attackerDamageReduce;
+		int strikesMade = 0;
+
 		for(int i = 0; i < totalAttacks; i++)
 		{
 			// shots at an empty hex go on although attack.defender has died
@@ -805,6 +935,15 @@ AttackPossibility AttackPossibility::evaluate(
 
 			// one attack uses one shot, however many units it hits
 			ap.attackerState->afterAttack(attackInfo.shooting, false);
+			++strikesMade;
+		}
+
+		// the server casts at a unit aimed at which is still alive
+		if(!damageCache.fightsForHuman && !atEmptyHex && attacker->hasBonusOfType(BonusType::SPELL_AFTER_ATTACK)
+			&& state->battleMatchOwner(attacker, defender) && defenderStates.at(defender->unitId())->alive())
+		{
+			ap.effectDamageReduce = effectOfSpellsCastAfterAttack(attackInfo, *ap.attackerState,
+				*defenderStates.at(defender->unitId()), strikesMade, ap.attackerDamageReduce - reduceBeforeStrikes, damageCache, state);
 		}
 
 		// ending the turn flanked or with the back to an enemy makes a different hex the better choice
