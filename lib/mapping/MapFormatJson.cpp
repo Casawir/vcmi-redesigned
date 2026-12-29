@@ -38,6 +38,7 @@
 #include "../serializer/JsonSerializer.h"
 #include "../spells/CSpellHandler.h"
 #include "../json/JsonUtils.h"
+#include "../texts/CGeneralTextHandler.h"
 #include "../texts/Languages.h"
 #include "../texts/TextOperations.h"
 
@@ -340,7 +341,9 @@ void CMapFormatJson::fixStringsTextIDInJson(JsonNode & node, const std::string &
 		}
 		else if (field.String().find("map.") != 0
 				 && field.String().find("core.") != 0
-				 && field.String().find("vcmi.") != 0)
+				 && field.String().find("vcmi.") != 0
+				 // a text of a mod, such as the name of its faction, does not belong to the map
+				 && !LIBRARY->generaltexth->identifierExists(field.String()))
 		{
 			field.String() = mapPrefix + field.String();
 		}

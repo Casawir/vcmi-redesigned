@@ -12,9 +12,11 @@
 #include "../../lib/filesystem/CMemoryBuffer.h"
 #include "../../lib/filesystem/Filesystem.h"
 
+#include "../../lib/GameLibrary.h"
 #include "../../lib/callback/EditorCallback.h"
 #include "../../lib/mapping/CMap.h"
 #include "../../lib/mapping/MapFormatJson.h"
+#include "../../lib/texts/CGeneralTextHandler.h"
 
 #include "../../lib/VCMIDirs.h"
 
@@ -166,4 +168,34 @@ TEST(MapFormat, Terrain)
 		c.compare("surface", actualSurface, expectedSurface);
 		c.compare("underground", actualUnderground, expectedUnderground);
 	}
+}
+
+TEST(MapFormat, TextsOfModsKeepTheirIdentifiers)
+{
+	static const std::string MAP_DATA_PATH = "test/TerrainTest/";
+	static const std::string MOD_TEXT = "faction.testMod.testTown.name";
+
+	// the library is read only to the game, a mod adds its texts while it loads
+	const_cast<CGeneralTextHandler *>(LIBRARY->generaltexth.get())->registerString("core", TextIdentifier(MOD_TEXT), "Test Town");
+
+	JsonNode header(JsonPath::builtin(MAP_DATA_PATH + CMapFormatJson::HEADER_FILE_NAME));
+	const JsonNode objects(JsonPath::builtin(MAP_DATA_PATH + CMapFormatJson::OBJECTS_FILE_NAME));
+	const JsonNode surface(JsonPath::builtin(MAP_DATA_PATH + "surface_terrain.json"));
+	const JsonNode underground(JsonPath::builtin(MAP_DATA_PATH + "underground_terrain.json"));
+
+	MetaString description;
+	description.appendTextID(MOD_TEXT);
+	description.appendTextID("header.description");
+	header["description"].clear();
+	description.jsonSerialize(header["description"]);
+
+	const auto map = loadOriginal(header, objects, surface, underground);
+
+	JsonNode loaded;
+	map->description.jsonSerialize(loaded);
+	const auto & identifiers = loaded["stringsTextID"].Vector();
+
+	ASSERT_EQ(identifiers.size(), 2);
+	EXPECT_EQ(identifiers[0].String(), MOD_TEXT);
+	EXPECT_TRUE(boost::starts_with(identifiers[1].String(), "map."));
 }
