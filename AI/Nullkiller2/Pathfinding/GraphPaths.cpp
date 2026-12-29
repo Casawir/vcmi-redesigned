@@ -255,7 +255,12 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
 				
 				if(node.linkDanger > 0)
 				{
-					auto additionalLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, strength, node.linkDanger);
+					auto additionalLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(
+						path.targetHero,
+						loss ? nullptr : path.heroArmy,
+						strength,
+						node.linkDanger,
+						graphTile->coord);
 					loss += additionalLoss;
 
 					if(strength > additionalLoss)
@@ -291,7 +296,12 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
 			const bool checkTargetTileGuards = !hasDangerousGraphTransition;
 			path.targetObjectDanger = aiNk->dangerEvaluator->evaluateDanger(tile, path.targetHero, checkTargetTileGuards);
 			// TODO: Mircea: This is similar same as 263, so what's happening here? Why strength is passed differently?
-			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, path.heroArmy->estimateCombatValue(), path.targetObjectDanger);
+			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(
+				path.targetHero,
+				path.heroArmy,
+				path.heroArmy->estimateCombatValue(),
+				path.targetObjectDanger,
+				tile);
 
 			paths.push_back(path);
 		}
@@ -313,6 +323,7 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 		std::vector<GraphPathNodePointer> tilesToPass;
 
 		uint64_t danger = targetNode.linkDanger;
+		int3 dangerTile = tile;
 		float cost = targetNode.cost;
 		bool hasDangerousGraphTransition = false;
 		auto current = GraphPathNodePointer(nodes->first, targetNode.nodeType);
@@ -327,7 +338,11 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 			auto currentNode = currentTile->second[current.nodeType];
 
 			hasDangerousGraphTransition = hasDangerousGraphTransition || currentNode.nodeType == GrapthPathNodeType::BATTLE;
-			vstd::amax(danger, currentNode.linkDanger);
+			if(currentNode.linkDanger > danger)
+			{
+				danger = currentNode.linkDanger;
+				dangerTile = current.coord;
+			}
 			vstd::amax(cost, currentNode.cost);
 
 			tilesToPass.push_back(current);
@@ -353,12 +368,22 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 			path.targetHero = entryPath.targetHero;
 			path.heroArmy = entryPath.heroArmy;
 			path.exchangeCount = entryPath.exchangeCount;
-			path.armyLoss = entryPath.armyLoss + aiNk->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, path.heroArmy->estimateCombatValue(), danger);
+			path.armyLoss = entryPath.armyLoss + aiNk->pathfinder->getStorage()->evaluateArmyLoss(
+				path.targetHero,
+				path.heroArmy,
+				path.heroArmy->estimateCombatValue(),
+				danger,
+				dangerTile);
 			// TODO: Preserve endpoint visit semantics in graph paths so this can distinguish visit actions
 			// from true target-tile guard checks instead of relying on graph transition type.
 			const bool checkTargetTileGuards = !hasDangerousGraphTransition;
 			path.targetObjectDanger = aiNk->dangerEvaluator->evaluateDanger(tile, path.targetHero, checkTargetTileGuards);
-			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, path.heroArmy->estimateCombatValue(), path.targetObjectDanger);
+			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(
+				path.targetHero,
+				path.heroArmy,
+				path.heroArmy->estimateCombatValue(),
+				path.targetObjectDanger,
+				tile);
 
 			AIPathNodeInfo n;
 
