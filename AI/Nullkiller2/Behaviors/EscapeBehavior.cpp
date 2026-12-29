@@ -131,7 +131,12 @@ void considerEscapePath(
 		destinationDanger,
 		safeAttackRatio);
 
-	const auto evaluation = evaluateEscapePathCandidate(candidate);
+	// a hero does not walk onto the tile of another hero, he only meets him there and stays where he was
+	const auto * occupant = findObjectOfType(aiNk->cc->getVisitableObjs(destination), Obj::HERO);
+	auto checkedCandidate = candidate;
+	checkedCandidate.destinationTaken = occupant && occupant != path.targetHero;
+
+	const auto evaluation = evaluateEscapePathCandidate(checkedCandidate);
 	if(!evaluation.accepted)
 		return;
 
@@ -150,6 +155,7 @@ EscapePathEvaluation evaluateEscapePathCandidate(const EscapePathCandidate & can
 		|| !candidate.sameDay
 		|| candidate.sameTile
 		|| candidate.blockedAction
+		|| candidate.destinationTaken
 		|| !candidate.singleHeroPath
 		|| !candidate.destinationSafe
 		|| !candidate.destinationIsSafer)

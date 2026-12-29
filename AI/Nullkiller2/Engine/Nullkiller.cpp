@@ -171,6 +171,19 @@ TaskPlanItem::TaskPlanItem(const TSubgoal & task)
 {
 }
 
+namespace
+{
+// a hero does not walk onto the tile of another, he only meets him there and stays where he was,
+// and a move to a tile with no object to claim is not caught by the affected objects
+bool movesToSameTile(const Goals::AbstractGoal & first, const Goals::AbstractGoal & second)
+{
+	return first.goalType == Goals::EXECUTE_HERO_CHAIN
+		&& second.goalType == Goals::EXECUTE_HERO_CHAIN
+		&& first.tile == second.tile
+		&& (first.objid == -1 || second.objid == -1);
+}
+}
+
 Goals::TTaskVec TaskPlan::getTasks() const
 {
 	Goals::TTaskVec result;
@@ -196,7 +209,8 @@ void TaskPlan::mergeAndFilter(const TSubgoal & task)
 	{
 		for(auto objid : item.affectedObjects)
 		{
-			if(task == item.task || task->asTask()->isObjectAffected(objid) || (task->asTask()->getHero() != nullptr && task->asTask()->getHero() == item.task->asTask()->getHero()))
+			if(task == item.task || task->asTask()->isObjectAffected(objid) || (task->asTask()->getHero() != nullptr && task->asTask()->getHero() == item.task->asTask()->getHero())
+				|| movesToSameTile(*task, *item.task))
 			{
 				if(item.task->asTask()->priority >= task->asTask()->priority)
 					return;

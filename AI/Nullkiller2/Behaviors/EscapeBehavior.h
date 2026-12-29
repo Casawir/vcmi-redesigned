@@ -21,6 +21,7 @@ struct EscapePathCandidate
 	bool sameDay = false;
 	bool sameTile = false;
 	bool blockedAction = false;
+	bool destinationTaken = false; ///< another hero stands there
 	bool singleHeroPath = false;
 	bool destinationSafe = false;
 	bool destinationIsSafer = false;

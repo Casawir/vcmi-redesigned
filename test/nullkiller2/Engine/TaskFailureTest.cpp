@@ -100,6 +100,37 @@ protected:
 		startWithMap(std::move(builder));
 	}
 };
+
+class CrowdedEscapeTest : public NullkillerTest
+{
+protected:
+	/// Our heroes at the given tiles and a strong enemy hero next to the first of them
+	void startGameWithHeroes(const std::vector<int3> & positions)
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder
+			.size(36, false)
+			.playerActive(PLAYER)
+			.playerActive(ENEMY);
+
+		for(size_t i = 0; i < positions.size(); ++i)
+			builder.hero(positions[i], HeroTypeID(static_cast<int>(i)), PLAYER).heroGarrison({{CreatureID(0), 1}});
+
+		builder.hero({7, 5, 0}, HeroTypeID(5), ENEMY).heroGarrison({{CreatureID(13), 20}});
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+		findHeroByOwner(ENEMY)->setMovementPoints(1000);
+	}
+
+	CGHeroInstance * ourHeroOfType(int type)
+	{
+		for(auto * hero : gameState()->getMap().getObjects<CGHeroInstance>())
+			if(hero->getOwner() == PLAYER && hero->getHeroTypeID() == HeroTypeID(type))
+				return hero;
+
+		return nullptr;
+	}
+};
 }
 
 TEST(Nullkiller2_Engine_TaskFailure, triesNextTaskWhenAnotherCandidateIsAvailable)
@@ -172,4 +203,107 @@ TEST_F(FailedEscapeRouteTest, replanningAvoidsFailedMultiNodeEscapeRoute)
 	ASSERT_NE(replannedChain, nullptr);
 	EXPECT_NE(replannedChain->getPath().targetTile(), failedDestination)
 		<< "the failed final destination must not be selected again";
+}
+
+// a hero can not walk onto the tile of another, he only meets him there and stays where he was
+TEST_F(CrowdedEscapeTest, escapeSkipsATileWhereAnotherHeroOfOursStands)
+{
+	tbb::global_control singleThread(tbb::global_control::max_allowed_parallelism, 1);
+	startGameWithHeroes({{5, 5, 0}, {30, 30, 0}});
+
+	auto * fleeing = ourHeroOfType(0);
+	auto * other = ourHeroOfType(1);
+	ASSERT_NE(fleeing, nullptr);
+	ASSERT_NE(other, nullptr);
+	fleeing->setMovementPoints(2000);
+
+	auto gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	NK2AI::Goals::EscapeBehavior escape;
+	const auto goals = escape.decompose(&ai);
+	const auto * chain = findHeroChain(goals, fleeing);
+	ASSERT_NE(chain, nullptr);
+	const int3 refuge = chain->getPath().targetTile();
+
+	TryMoveHero move;
+	move.id = other->id;
+	move.result = TryMoveHero::TELEPORTATION;
+	move.start = other->pos;
+	move.end = other->convertFromVisitablePos(refuge);
+	move.movePoints = other->movementPointsRemaining();
+	gameState()->apply(move);
+	ASSERT_EQ(other->visitablePos(), refuge);
+	gateway->heroMoved(move, false);
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	const auto goalsAfter = escape.decompose(&ai);
+	const auto * chainAfter = findHeroChain(goalsAfter, fleeing);
+	ASSERT_NE(chainAfter, nullptr);
+	EXPECT_NE(chainAfter->getPath().targetTile(), refuge);
+}
+
+TEST_F(CrowdedEscapeTest, escapeSendsNoTwoHeroesToOneTile)
+{
+	tbb::global_control singleThread(tbb::global_control::max_allowed_parallelism, 1);
+	startGameWithHeroes({{5, 5, 0}, {5, 6, 0}});
+
+	auto * first = ourHeroOfType(0);
+	auto * second = ourHeroOfType(1);
+	ASSERT_NE(first, nullptr);
+	ASSERT_NE(second, nullptr);
+	first->setMovementPoints(2000);
+	second->setMovementPoints(2000);
+
+	auto gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	NK2AI::Goals::EscapeBehavior escape;
+	auto goals = escape.decompose(&ai);
+	const auto planned = NK2AI::NullkillerTestAccess::planTurnTasks(ai, goals);
+
+	std::set<int3> refuges;
+	for(const auto & task : planned)
+	{
+		const auto * chain = dynamic_cast<const NK2AI::Goals::ExecuteHeroChain *>(task.get());
+		ASSERT_NE(chain, nullptr);
+		EXPECT_TRUE(refuges.insert(chain->getPath().targetTile()).second)
+			<< "two heroes are sent to " << chain->getPath().targetTile().toString();
+	}
+	EXPECT_FALSE(refuges.empty());
+}
+
+// a little stronger than the enemy, yet not by the safe margin: he is proposed but not sent away
+TEST_F(CrowdedEscapeTest, escapeLeavesTheTileToTheHeroWhoRuns)
+{
+	tbb::global_control singleThread(tbb::global_control::max_allowed_parallelism, 1);
+	startGameWithHeroes({{5, 5, 0}, {5, 6, 0}});
+
+	auto * staying = ourHeroOfType(0);
+	auto * running = ourHeroOfType(1);
+	ASSERT_NE(staying, nullptr);
+	ASSERT_NE(running, nullptr);
+	staying->clearSlots();
+	ASSERT_TRUE(staying->setCreature(SlotID(0), CreatureID(13), 21));
+	staying->setMovementPoints(2000);
+	running->setMovementPoints(2000);
+
+	auto gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	NK2AI::Goals::EscapeBehavior escape;
+	auto goals = escape.decompose(&ai);
+	const auto * stayingChain = findHeroChain(goals, staying);
+	const auto * runningChain = findHeroChain(goals, running);
+	ASSERT_NE(stayingChain, nullptr);
+	ASSERT_NE(runningChain, nullptr);
+	ASSERT_EQ(stayingChain->getPath().targetTile(), runningChain->getPath().targetTile());
+
+	const auto planned = NK2AI::NullkillerTestAccess::planTurnTasks(ai, goals);
+
+	ASSERT_EQ(planned.size(), 1);
+	EXPECT_EQ(planned.front()->getHero(), running);
 }
