@@ -362,6 +362,16 @@ static bool gainsOnlyForAdvancing(const battle::Unit & before, const battle::Uni
 		&& after.getAttack(false) <= before.getAttack(false) && after.getDefense(false) <= before.getDefense(false);
 }
 
+/// Whether all bonuses that a simulated cast added to the unit or removed from it are bonuses of speed
+static bool changesOnlySpeed(const StackWithBonuses & changes)
+{
+	const auto isSpeed = [](const Bonus & bonus){ return bonus.type == BonusType::STACKS_SPEED; };
+
+	return std::ranges::all_of(changes.bonusesToAdd, isSpeed)
+		&& std::ranges::all_of(changes.bonusesToUpdate, isSpeed)
+		&& std::ranges::all_of(changes.bonusesToRemove, [&](const auto & bonus){ return isSpeed(*bonus); });
+}
+
 static constexpr int minTurnsToSkipRecast = 2;
 
 static bool hasLongerLastingEffect(const battle::Unit * unit, const CSpell * spell)
@@ -1414,10 +1424,26 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 				auto allUnits = state->battleGetUnitsIf([](const battle::Unit * u) -> bool { return u->isValidTarget(true); });
 
+				// a shooter of ours with an enemy to shoot at fires from where it stands and does not use more speed.
+				// Speed sets the turn order too: that is given up here, so that no mana goes into it
+				const auto gainsOnlyUnusedSpeed = [&](const battle::Unit * unit)
+				{
+					const auto * original = cb->getBattle(battleID)->battleGetUnitByID(unit->unitId());
+					return original && unit->getMovementRange() > original->getMovementRange() && state->battleGetOwner(unit) == playerID
+						&& changesOnlySpeed(*state->getForUpdate(unit->unitId()))
+						// out of a limited shooting range the unit has to walk
+						&& std::ranges::any_of(allUnits, [&](const battle::Unit * target)
+						{
+							// an area shot may aim at empty hexes, then battleCanShoot() accepts any hex in range
+							return target->isValidTarget() && !target->isInvincible() && state->battleMatchOwner(unit, target)
+								&& state->battleCanShoot(unit, target->getPosition());
+						});
+				};
+
 				auto needFullEval = vstd::contains_if(allUnits, [&](const battle::Unit * u) -> bool
 					{
 						auto original = cb->getBattle(battleID)->battleGetUnitByID(u->unitId());
-						return  !original || u->getMovementRange() != original->getMovementRange();
+						return  !original || (u->getMovementRange() != original->getMovementRange() && !gainsOnlyUnusedSpeed(u));
 					});
 
 				DamageCache safeCopy = damageCache;
@@ -1437,6 +1463,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 				auto bonusUnits = allUnits;
 				vstd::erase_if(bonusUnits, [&](const battle::Unit * unit)
 					{
+						if(gainsOnlyUnusedSpeed(unit))
+							return true;
+
 						if(!standing.contains(unit->unitId()))
 							return false;
 
