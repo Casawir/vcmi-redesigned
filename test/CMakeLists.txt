@@ -280,6 +280,7 @@ if(ENABLE_NULLKILLER2_AI)
 		nullkiller2/Behaviors/WaterExplorationBehaviorTest.cpp
 		nullkiller2/Engine/ConquestTest.cpp
 		nullkiller2/Engine/FightOracleTest.cpp
+		nullkiller2/Engine/FrontierTest.cpp
 		nullkiller2/Engine/PriorityEvaluatorTest.cpp
 		nullkiller2/Engine/ResourceTradingTurnTest.cpp
 		nullkiller2/Engine/SettingsTest.cpp

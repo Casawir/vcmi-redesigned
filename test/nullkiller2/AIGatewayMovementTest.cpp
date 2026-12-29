@@ -243,7 +243,8 @@ class Nullkiller2_AIGatewayGuard : public Nullkiller2_AIGateway
 protected:
 	const int3 guard = {20, 5, 0};
 
-	void startGuardGame(int size, bool farFreeArea)
+	/// a pocket behind the gap hides too little for the guard to be chosen as the one which opens the way
+	void startGuardGame(int size, bool farFreeArea, bool pocketBehind = false)
 	{
 		// without a town every hero is a scout
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
@@ -257,13 +258,27 @@ protected:
 		for(int y = 0; y < size; ++y)
 			if(y != guard.y)
 				builder.terrain({guard.x, y, 0}, TerrainId::ROCK);
+		if(pocketBehind)
+		{
+			for(int x = guard.x + 1; x <= 28; ++x)
+			{
+				builder.terrain({x, guard.y - 2, 0}, TerrainId::ROCK);
+				builder.terrain({x, guard.y + 2, 0}, TerrainId::ROCK);
+			}
+			for(int y = guard.y - 1; y <= guard.y + 1; ++y)
+				builder.terrain({28, y, 0}, TerrainId::ROCK);
+		}
 		startWithMap(std::move(builder));
 		revealMap(PLAYER);
 		auto & fog = gameState()->getPlayerTeam(PLAYER)->fogOfWarMap;
 		for(int y = 0; y < size; ++y)
 			for(int x = 0; x < size; ++x)
-				if(x >= 26 || (farFreeArea && x < 10 && y >= 50))
+			{
+				// the rock around the pocket stays in sight
+				const bool behindGap = x >= 26 && (!pocketBehind || (x < 28 && std::abs(y - guard.y) <= 1));
+				if(behindGap || (farFreeArea && x < 10 && y >= 50))
 					fog[int3(x, y, 0)] = 0;
+			}
 		hero = findHeroByOwner(PLAYER);
 		hero->setMovementPoints(2000);
 
@@ -285,7 +300,7 @@ TEST_F(Nullkiller2_AIGatewayGuard, clearsAGuardInTheWayWhenThereIsNothingElseToD
 
 TEST_F(Nullkiller2_AIGatewayGuard, searchesTheWholeMapBeforeFightingAGuard)
 {
-	startGuardGame(72, true);
+	startGuardGame(72, true, true);
 	const int3 start = hero->visitablePos();
 
 	gateway->nullkiller->makeTurn();

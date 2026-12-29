@@ -64,6 +64,13 @@ const char * heroLockReasonName(HeroLockedReason reason)
 
 constexpr size_t MAX_FAILED_PATHS_PER_HERO = 2;
 constexpr int DAYS_HELD_BY_A_WAITING_ENEMY = 3;
+
+/// Whether the fight for the monster at the end of the path costs at most breakthroughArmyLossRatio of the army.
+/// A path through the guarded square counts that fight twice, on the square and on the monster, so no sum is taken.
+bool isGuardFightAffordable(const AIPath & path)
+{
+	return std::max(path.armyLoss, path.targetObjectArmyLoss) <= breakthroughArmyLossRatio * path.heroArmy->estimateCombatValue();
+}
 }
 
 // while we play vcmieagles graph can be shared
@@ -764,6 +771,7 @@ void Nullkiller::makeTurn()
 
 		decompose(tasks, sptr(ExplorationBehavior()), MAX_DEPTH);
 		updateConquest(tasks);
+		updateOpeningGuard(tasks);
 
 		const auto evaluationContexts = buildEvaluationContexts(tasks);
 		TTaskVec selectedTasks;
@@ -942,7 +950,7 @@ void Nullkiller::makeTurn()
 	}
 }
 
-void Nullkiller::updateConquest(const Goals::TGoalVec & tasks)
+const CGHeroInstance * Nullkiller::findStrikeHero() const
 {
 	const CGHeroInstance * strongest = nullptr;
 	const CGHeroInstance * marching = nullptr;
@@ -973,6 +981,12 @@ void Nullkiller::updateConquest(const Goals::TGoalVec & tasks)
 	if(marching && marchingStrength >= bestStrength * 4 / 5)
 		strongest = marching;
 
+	return strongest;
+}
+
+void Nullkiller::updateConquest(const Goals::TGoalVec & tasks)
+{
+	const CGHeroInstance * strongest = findStrikeHero();
 	std::vector<ConquestCandidate> candidates;
 
 	for(const auto & task : tasks)
@@ -1006,6 +1020,79 @@ bool Nullkiller::isConquestTask(const Goals::ITask & task) const
 	const auto * hero = task.getHero();
 
 	return conquest.isActive() && hero && hero->id == conquest.hero && task.isObjectAffected(conquest.town);
+}
+
+void Nullkiller::updateOpeningGuard(const Goals::TGoalVec & tasks)
+{
+	const CGHeroInstance * hero = findStrikeHero();
+	std::map<ObjectInstanceID, int> turnsToGuard;
+
+	for(const auto & task : tasks)
+	{
+		const auto * chain = dynamic_cast<const Goals::ExecuteHeroChain *>(task.get());
+
+		if(!chain)
+			continue;
+
+		const AIPath & path = chain->getPath();
+		const auto * target = cc->tryGetObj(ObjectInstanceID(chain->objid));
+
+		if(!target || target->ID != Obj::MONSTER || path.targetHero != hero || chain->getHeroExchangeCount() > 1 || !isGuardFightAffordable(path))
+			continue;
+
+		const auto [found, inserted] = turnsToGuard.try_emplace(target->id, path.turn());
+
+		if(!inserted)
+			vstd::amin(found->second, path.turn());
+	}
+
+	const ObjectInstanceID previous = openingGuard;
+	openingGuard = ObjectInstanceID();
+	openingHero = ObjectInstanceID();
+
+	if(turnsToGuard.empty())
+		return;
+
+	std::set<ObjectInstanceID> guards;
+
+	for(const auto & [guard, turns] : turnsToGuard)
+		guards.insert(guard);
+
+	// a fight has to open more than the hero sees from one tile
+	const int sight = hero->getSightRadius();
+	const int fewTiles = 3 * sight * sight;
+	std::pair<int, int> best;
+
+	for(const auto & [guard, opening] : findGuardOpenings(*this, guards))
+	{
+		if(!opening.towns && opening.tiles <= fewTiles)
+			continue;
+
+		// towns first, then land for each turn of the way
+		std::pair<int, int> value(opening.towns, opening.tiles / (turnsToGuard.at(guard) + 1));
+
+		// the chosen monster is kept while it still opens enough, so the hero does not turn back halfway
+		if(guard == previous)
+			value.first = std::numeric_limits<int>::max();
+
+		if(!openingGuard.hasValue() || value > best)
+		{
+			best = value;
+			openingGuard = guard;
+			openingHero = hero->id;
+		}
+	}
+
+	if(openingGuard.hasValue() && openingGuard != previous)
+		logAi->info("Hero %d is to clear monster %d, which closes the way", openingHero.getNum(), openingGuard.getNum());
+}
+
+bool Nullkiller::isOpeningTask(const Goals::ITask & task) const
+{
+	const auto * chain = dynamic_cast<const Goals::ExecuteHeroChain *>(&task);
+
+	return chain && openingGuard.hasValue() && ObjectInstanceID(chain->objid) == openingGuard && chain->getPath().targetHero->id == openingHero
+		&& chain->getHeroExchangeCount() <= 1 && isGuardFightAffordable(chain->getPath());
 }
 
 bool Nullkiller::updateStateAndExecutePriorityPass(Goals::TGoalVec & tempResults, const int passIndex)
