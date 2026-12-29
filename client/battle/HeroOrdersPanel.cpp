@@ -17,6 +17,7 @@
 #include "../CPlayerInterface.h"
 #include "../GameEngine.h"
 #include "../GameInstance.h"
+#include "events/InputHandler.h"
 #include "../gui/WindowHandler.h"
 #include "render/IImage.h"
 #include "render/IRenderHandler.h"
@@ -63,6 +64,85 @@ static std::shared_ptr<GraphicalPrimitiveCanvas> makeBevel(const Rect & area, bo
 	}
 	return bevel;
 }
+
+/// Button of one order. While the mouse button is held on it, its picture sinks; releasing gives the order, as with CButton.
+/// A button whose click would be refused does not sink.
+class HeroOrderButton : public CIntObject
+{
+	std::function<bool()> accepts;
+	std::function<void()> onClick;
+	std::function<void()> onPopup;
+	std::shared_ptr<CPicture> icon;
+	std::shared_ptr<TransparentFilledRectangle> shade;
+	std::shared_ptr<GraphicalPrimitiveCanvas> bevel;
+	bool raised;
+
+	void setDown(bool down)
+	{
+		OBJECT_CONSTRUCTION;
+		icon->moveTo(pos.topLeft() + (down ? Point(1, 1) : Point()));
+		if(down)
+			shade = std::make_shared<TransparentFilledRectangle>(Rect(Point(), pos.dimensions()), ColorRGBA(0, 0, 0, 70));
+		else
+			shade.reset();
+		bevel = makeBevel(Rect(Point(), pos.dimensions()), raised && !down);
+		parent->redraw();
+	}
+
+public:
+	HeroOrderButton(const Rect & area, const std::shared_ptr<IImage> & image, bool raised, std::function<bool()> accepts, std::function<void()> onClick, std::function<void()> onPopup)
+		: CIntObject(LCLICK | SHOW_POPUP)
+		, accepts(std::move(accepts))
+		, onClick(std::move(onClick))
+		, onPopup(std::move(onPopup))
+		, raised(raised)
+	{
+		OBJECT_CONSTRUCTION;
+		pos = area + pos.topLeft();
+		icon = std::make_shared<CPicture>(image, Point());
+		bevel = makeBevel(Rect(Point(), pos.dimensions()), raised);
+	}
+
+	void clickPressed(const Point & cursorPosition) override
+	{
+		if(accepts())
+			setDown(true);
+	}
+
+	void clickReleased(const Point & cursorPosition) override
+	{
+		// only a press that sank the button gives the order, and only while the click is still accepted
+		if(!shade)
+			return;
+		setDown(false);
+		if(!accepts())
+			return;
+		ENGINE->input().hapticFeedback();
+		// giving the order can rebuild the panel, which destroys this button
+		const auto action = onClick;
+		action();
+	}
+
+	void clickCancel(const Point & cursorPosition) override
+	{
+		if(shade)
+			setDown(false);
+	}
+
+	void onTouchPress(bool on) override
+	{
+		// touch only shows the pressed picture here, the order is given when the finger is lifted, as with CButton
+		if(on)
+			clickPressed(ENGINE->getCursorPosition());
+		else
+			clickCancel(ENGINE->getCursorPosition());
+	}
+
+	void showPopupWindow(const Point & cursorPosition) override
+	{
+		onPopup();
+	}
+};
 
 /// Window that lists the spells the arrows can carry. The chosen one is sent as the order of the hero
 static void chooseArrowSpell(BattleInterface & owner, SpellID order, const CGHeroInstance * hero)
@@ -123,7 +203,6 @@ void HeroOrdersPanel::create(bool column)
 	builtAsColumn = column;
 	buttons.clear();
 	hovers.clear();
-	bevels.clear();
 	cornerBoxes.clear();
 	armedFrames.clear();
 	icons.clear();
@@ -178,8 +257,30 @@ void HeroOrdersPanel::create(bool column)
 			image->setColorMultiplier(ColorRGBA(110, 110, 110));
 			image->setAlpha(190);
 		}
-		icons.push_back(std::make_shared<CPicture>(image, area.topLeft()));
-		bevels.push_back(makeBevel(area, castable && !armed));
+		const auto accepts = [this, id, hero]()
+		{
+			return owner.makingTurn() && !owner.actionsController->heroSpellcastingModeActive() && id.toSpell()->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero);
+		};
+		const auto onClick = [this, id, hero, imbues]()
+		{
+			if(imbues)
+				chooseArrowSpell(owner, id, hero);
+			else
+				owner.castThisSpell(id);
+		};
+		// the description of the order, with the reason when it can not be given
+		std::vector<std::string> refusal;
+		// loaded arrows are not dimmed, but still need the reason why a click does nothing; an armed counterspell
+		// is refused as used up, which reads as if it was gone
+		if(!castable && !armed)
+			problem.getAll(refusal);
+		const std::string reason = refusal.empty() ? std::string() : refusal.front();
+		const auto onPopup = [spell, reason]()
+		{
+			const std::string description = spell->getDescriptionTranslated(0);
+			CRClickPopup::createAndPush(reason.empty() ? description : description + "\n\n" + reason);
+		};
+		buttons.push_back(std::make_shared<HeroOrderButton>(area, image, castable && !armed, accepts, onClick, onPopup));
 		if(waiting)
 			armedFrames.push_back(std::make_shared<TransparentFilledRectangle>(area.resize(1), ColorRGBA(0, 0, 0, 0), ColorRGBA(255, 230, 90, 255), 2));
 		if(loaded.hasValue())
@@ -212,33 +313,10 @@ void HeroOrdersPanel::create(bool column)
 		}
 		if(armed)
 			hover->hoverText += " (" + LIBRARY->generaltexth->translate("vcmi.battleWindow.heroOrders.armed") + ")";
-		std::vector<std::string> refusal;
-		// loaded arrows are not dimmed, but still need the reason why a click does nothing; an armed counterspell
-		// is refused as used up, which reads as if it was gone
-		if(!castable && !armed)
-			problem.getAll(refusal);
-		const std::string reason = refusal.empty() ? std::string() : refusal.front();
 		if(!reason.empty())
 			hover->hoverText += " - " + reason;
 		hover->addUsedEvents(HOVER);
 		hovers.push_back(hover);
-
-		const auto onClick = [this, id, hero, imbues]()
-		{
-			if(!owner.makingTurn() || owner.actionsController->heroSpellcastingModeActive() || !id.toSpell()->canBeCast(owner.getBattle().get(), spells::Mode::HERO, hero))
-				return;
-
-			if(imbues)
-				chooseArrowSpell(owner, id, hero);
-			else
-				owner.castThisSpell(id);
-		};
-		const auto onPopup = [spell, reason]()
-		{
-			const std::string description = spell->getDescriptionTranslated(0);
-			CRClickPopup::createAndPush(reason.empty() ? description : description + "\n\n" + reason);
-		};
-		buttons.push_back(std::make_shared<LRClickableArea>(area, onClick, onPopup));
 	}
 }
 
