@@ -54,6 +54,7 @@ set(Nullkiller2_SRCS
 		Engine/PriorityEvaluator.cpp
 		Engine/ResourceTrader.cpp
 		Engine/TeamChampion.cpp
+		Engine/Strategy/DefenceAllocator.cpp
 		Analyzers/DangerHitMapAnalyzer.cpp
 		Analyzers/BuildAnalyzer.cpp
 		Analyzers/ObjectClusterizer.cpp
@@ -137,6 +138,7 @@ set(Nullkiller2_HEADERS
 		Engine/PriorityEvaluator.h
 		Engine/ResourceTrader.h
 		Engine/TeamChampion.h
+		Engine/Strategy/DefenceAllocator.h
 		Analyzers/DangerHitMapAnalyzer.h
 		Analyzers/BuildAnalyzer.h
 		Analyzers/ObjectClusterizer.h

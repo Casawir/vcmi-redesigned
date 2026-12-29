@@ -16,6 +16,7 @@
 namespace NK2AI
 {
 
+struct DefencePlan;
 struct HitMapInfo;
 
 namespace Goals
@@ -34,7 +35,7 @@ namespace Goals
 		}
 
 	private:
-		void evaluateDefence(Goals::TGoalVec & tasks, const CGTownInstance * town, const Nullkiller * aiNk) const;
+		void evaluateDefence(Goals::TGoalVec & tasks, const CGTownInstance * town, const Nullkiller * aiNk, const DefencePlan & plan) const;
 		static void evaluateRecruitingHero(Goals::TGoalVec & tasks, const HitMapInfo & threat, const CGTownInstance * town, const Nullkiller * aiNk);
 	};
 }

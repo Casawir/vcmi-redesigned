@@ -36,6 +36,7 @@
 #include "../Goals/Invalid.h"
 #include "Goals/RecruitHero.h"
 #include "ResourceTrader.h"
+#include "Strategy/DefenceAllocator.h"
 
 namespace NK2AI
 {
@@ -356,6 +357,7 @@ void Nullkiller::resetState()
 	savings.clear();
 	scanDepth = ScanDepth::MAIN_FULL;
 	lockedHeroes.clear();
+	replacedGarrisonHeroes.clear();
 	failedHeroPaths.clear();
 	idleInteractions.clear();
 	resetTaskExecutionContext();
@@ -474,49 +476,23 @@ void Nullkiller::updateState()
 	}
 }
 
-const CGHeroInstance * Nullkiller::findRequiredTownDefender(const CGTownInstance * town) const
-{
-	const auto threats = getTownThreatsForDefenderReservation(town, this);
-	const auto safeAttackRatio = settings->getSafeAttackRatio();
-	const CGHeroInstance * result = nullptr;
-	int bestCoveredThreats = 0;
-	uint64_t bestStrength = 0;
-
-	const auto evaluateHero = [&](const CGHeroInstance * hero)
-	{
-		if(!hero || hero->getOwner() != playerID)
-			return;
-
-		const int coveredThreats = Goals::countTownThreatsCoveredByDefender(*town, *hero, threats, safeAttackRatio);
-		const bool reserveDefender = Goals::shouldReserveTownDefender(*town, *hero, threats, safeAttackRatio);
-		const uint64_t strength = hero->estimateHeroCombatValue();
-
-		if(!reserveDefender)
-			return;
-
-		if(coveredThreats > bestCoveredThreats || (coveredThreats == bestCoveredThreats && strength > bestStrength))
-		{
-			result = hero;
-			bestCoveredThreats = coveredThreats;
-			bestStrength = strength;
-		}
-	};
-
-	evaluateHero(town->getGarrisonHero());
-	evaluateHero(town->getVisitingHero());
-
-	return result;
-}
-
 void Nullkiller::reserveRequiredTownDefenders()
 {
 	// Only urgent town threats reserve heroes here. Safe garrison heroes must
 	// stay available for extraction, otherwise large town armies become idle.
-	for(const auto * town : cc->getTownsInfo())
-	{
-		const auto * defender = findRequiredTownDefender(town);
+	replacedGarrisonHeroes.clear();
 
-		if(!defender)
+	for(const auto & defence : assignTownDefenders(*this).towns)
+	{
+		const auto * town = defence.town;
+		const auto * defender = defence.defender;
+		const auto * garrisonHero = town->getGarrisonHero();
+
+		if(defender && garrisonHero && !vstd::contains(defence.heroes, garrisonHero))
+			replacedGarrisonHeroes.insert(garrisonHero);
+
+		// a defender from outside the town is sent there by DefenceBehavior
+		if(!defender || (town->getGarrisonHero() != defender && town->getVisitingHero() != defender))
 			continue;
 
 		const auto threats = getTownThreatsForDefenderReservation(town, this);

@@ -78,6 +78,8 @@ enum class TaskFailureAction
 
 TaskFailureAction chooseTaskFailureAction(bool hasAnySuccess, bool hasRemainingTasks, bool canReplan);
 
+std::vector<HitMapInfo> getTownThreatsForDefenderReservation(const CGTownInstance * town, const Nullkiller * aiNk);
+
 /// Puts off the own tasks of a hero who can be given a large army this turn, so that he is still there when it arrives
 void waitForDeliveries(const Goals::TGoalVec & tasks, const std::map<const Goals::AbstractGoal *, EvaluationContext> & contexts);
 
@@ -102,6 +104,8 @@ private:
 	int3 activePathDestination;
 	ObjectInstanceID targetObject;
 	HeroMap<HeroLockedReason> lockedHeroes;
+	/// garrison heroes whom the defence plan of this pass replaces with another hero
+	std::set<const CGHeroInstance *> replacedGarrisonHeroes;
 	/// Days in a row on which a hero was needed against an enemy which could not attack that turn, kept across turns
 	struct DefenderDays
 	{
@@ -156,6 +160,7 @@ public:
 	bool updateStateAndExecutePriorityPass(Goals::TGoalVec& tempResults, int passIndex);
 	bool isActive(const CGHeroInstance * hero) const { return activeHero == hero; }
 	bool isHeroLocked(const CGHeroInstance * hero) const;
+	bool isReplacedGarrisonHero(const CGHeroInstance * hero) const { return replacedGarrisonHeroes.contains(hero); }
 	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row
 	/// that such an enemy no longer keeps the hero there
 	bool isDefenderInStandoff(const CGHeroInstance * hero) const;
@@ -207,7 +212,6 @@ private:
 	void resetState();
 	void updateState();
 	void reserveRequiredTownDefenders();
-	const CGHeroInstance * findRequiredTownDefender(const CGTownInstance * town) const;
 	void decompose(Goals::TGoalVec & results, const Goals::TSubgoal& behavior, int decompositionMaxDepth) const;
 	Goals::TTask choseBestTask(Goals::TGoalVec & tasks) const;
 	using EvaluationContextMap = std::map<const Goals::AbstractGoal *, EvaluationContext>;
