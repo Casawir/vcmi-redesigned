@@ -202,6 +202,7 @@ set(lib_MAIN_SRCS
 	mapping/CMapInfo.cpp
 	mapping/CMapOperation.cpp
 	mapping/CMapService.cpp
+	mapping/MapAdditions.cpp
 	mapping/ScenarioListEntry.cpp
 	mapping/ScenarioMetadata.cpp
 	mapping/HotaScriptConverter.cpp
@@ -681,6 +682,7 @@ set(lib_MAIN_HEADERS
 	mapping/CMapInfo.h
 	mapping/CMapOperation.h
 	mapping/CMapService.h
+	mapping/MapAdditions.h
 	mapping/ScenarioList.h
 	mapping/ScenarioListEntry.h
 	mapping/ScenarioMetadata.h

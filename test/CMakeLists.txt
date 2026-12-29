@@ -46,6 +46,7 @@ set(test_SRCS
 		game/BattleSpellCastTest.cpp
 		game/HeroLevelUpTest.cpp
 		game/HeroRecruitmentTest.cpp
+		game/GuardStrengthTest.cpp
 		game/HeroMovementTest.cpp
 		game/HeroSecondarySkillsTest.cpp
 		game/StartingHeroTest.cpp

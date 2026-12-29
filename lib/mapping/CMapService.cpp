@@ -10,6 +10,7 @@
 #include "StdInc.h"
 #include "CMapService.h"
 
+#include "MapAdditions.h"
 #include "MapFormatSettings.h"
 
 #include "../json/JsonUtils.h"
@@ -59,6 +60,16 @@ void warnAboutObjectsOnImpassableTerrain(const CMap & map, const std::string & m
 }
 }
 
+/// Content of the file with the additions to a map, null when the map has none
+static JsonNode loadAdditions(const ResourcePath & mapName)
+{
+	const auto path = JsonPath::builtin(mapName.getOriginalName() + ".additions");
+
+	if(!CResourceHandler::get()->existsResource(path))
+		return JsonNode();
+	return JsonNode(path);
+}
+
 std::unique_ptr<CMap> CMapService::loadMap(const ResourcePath & name, IGameInfoCallback * cb) const
 {
 	std::string modName = LIBRARY->modh->findResourceOrigin(name);
@@ -74,7 +85,12 @@ std::unique_ptr<CMap> CMapService::loadMap(const ResourcePath & name, IGameInfoC
 	warnAboutObjectsOnImpassableTerrain(*map, name.getName());
 	// the editor saves the requirements back, so it keeps them as the map lists them
 	if(!dynamic_cast<EditorCallback*>(cb))
+	{
 		ignoreVersionOfOriginMod(*map, modName);
+		const JsonNode additions = loadAdditions(name);
+		MapAdditions::applyToHeader(additions, *map, name.getOriginalName());
+		MapAdditions::addObjects(additions, *map, cb, name.getOriginalName());
+	}
 	return map;
 }
 
@@ -91,7 +107,10 @@ std::unique_ptr<CMapHeader> CMapService::loadMapHeader(const ResourcePath & name
 
 	auto header = loader->loadMapHeader();
 	if(!isEditor)
+	{
 		ignoreVersionOfOriginMod(*header, modName);
+		MapAdditions::applyToHeader(loadAdditions(name), *header, name.getOriginalName());
+	}
 	return header;
 }
 

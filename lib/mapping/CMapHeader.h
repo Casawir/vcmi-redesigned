@@ -251,6 +251,9 @@ public:
 	/// Specifies the maximum level to reach for a hero. A value of 0 states that there is no
 	///	maximum level for heroes. This is the default value.
 	ui8 levelLimit;
+	/// Size of wandering neutral stacks in percent of what the map places. Applied once when a
+	/// new game starts, so a saved game does not carry it
+	si32 guardStrengthPercent = 100;
 
 	MetaString victoryMessage;
 	MetaString defeatMessage;

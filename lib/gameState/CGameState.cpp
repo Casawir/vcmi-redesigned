@@ -50,6 +50,7 @@
 #include "../mapObjectConstructors/AObjectTypeHandler.h"
 #include "../mapObjectConstructors/CObjectClassesHandler.h"
 #include "../mapObjectConstructors/DwellingInstanceConstructor.h"
+#include "../mapObjects/CGCreature.h"
 #include "../mapObjects/CGHeroInstance.h"
 #include "../mapObjects/CGTownInstance.h"
 #include "../mapObjects/Quest.h"
@@ -1056,6 +1057,10 @@ void CGameState::initMapObjects(IGameRandomizer & gameRandomizer)
 
 	for(auto & obj : map->getObjects())
 		obj->initObj(gameRandomizer);
+
+	// after initObj, which rolls the size of the stacks the map left open
+	for(auto * creature : map->getObjects<CGCreature>())
+		creature->scaleStack(map->guardStrengthPercent);
 
 	logGlobal->debug("\tObject initialization done");
 

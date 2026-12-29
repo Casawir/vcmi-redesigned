@@ -335,6 +335,14 @@ void CGCreature::initObj(IGameRandomizer & gameRandomizer)
 	temppower = stacks[SlotID(0)]->getCount() * static_cast<int64_t>(1000);
 }
 
+void CGCreature::scaleStack(int percent)
+{
+	const int64_t count = (static_cast<int64_t>(stacks[SlotID(0)]->getCount()) * percent + 50) / 100;
+
+	stacks[SlotID(0)]->setCount(static_cast<TQuantity>(std::max<int64_t>(count, 1)));
+	temppower = stacks[SlotID(0)]->getCount() * static_cast<int64_t>(1000); // weekly growth counts from here
+}
+
 void CGCreature::newTurn(IGameEventCallback & gameEvents, IGameRandomizer & gameRandomizer) const
 {//Works only for stacks of single type of size up to 2 millions
 	if (!notGrowingTeam)
