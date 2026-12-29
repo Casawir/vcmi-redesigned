@@ -251,8 +251,9 @@ protected:
 			.playerActive(PLAYER)
 			.town({5, 25, 0}, FactionID::CASTLE, PLAYER)
 			.hero({15, 5, 0}, HeroTypeID(0), PLAYER)
-			.heroGarrison({{CreatureID::ARCHER, 30}})
-			.monster(guard, CreatureID(0), 14);
+			.heroGarrison({{CreatureID(0), 47}})
+			// the loss of the path to the guard is above the limit for a neutral guard, below that of a breakthrough
+			.monster(guard, CreatureID(3), 9);
 		for(int y = 0; y < size; ++y)
 			if(y != guard.y)
 				builder.terrain({guard.x, y, 0}, TerrainId::ROCK);

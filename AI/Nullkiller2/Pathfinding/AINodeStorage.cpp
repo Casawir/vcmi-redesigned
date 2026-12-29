@@ -16,6 +16,7 @@
 #include "../../../lib/IGameSettings.h"
 #include "../../../lib/callback/IGameInfoCallback.h"
 #include "../../../lib/mapping/CMap.h"
+#include "../../../lib/mapping/TerrainTile.h"
 #include "../../../lib/pathfinder/CPathfinder.h"
 #include "../../../lib/pathfinder/PathfinderOptions.h"
 #include "../../../lib/pathfinder/PathfinderUtil.h"
@@ -721,8 +722,40 @@ uint64_t evaluateArmyLossValue(uint64_t armyValue, uint64_t danger, double fight
 	return static_cast<uint64_t>(loss);
 }
 
-uint64_t AINodeStorage::evaluateArmyLoss(const CGHeroInstance * hero, uint64_t armyValue, uint64_t danger) const
+const CArmedInstance * AINodeStorage::findNeutralGuard(const int3 & tile, uint64_t danger) const
 {
+	if(!aiNk->cc->isVisible(tile))
+		return nullptr;
+
+	// a town or a hero on the tile is a fight of its own
+	for(const auto * object : aiNk->cc->getVisitableObjs(tile))
+		if((object->ID == Obj::TOWN || object->ID == Obj::HERO) && aiNk->dangerEvaluator->evaluateDanger(object))
+			return nullptr;
+
+	for(const auto * object : aiNk->cc->getGuardingCreatures(tile))
+		if(aiNk->dangerEvaluator->evaluateDanger(object) == danger)
+			return dynamic_cast<const CArmedInstance *>(object);
+
+	return nullptr;
+}
+
+uint64_t AINodeStorage::evaluateArmyLoss(const CGHeroInstance * hero, const CCreatureSet * army, uint64_t armyValue, uint64_t danger, const int3 & tile) const
+{
+	if(army && armyValue && danger)
+	{
+		const auto * guard = findNeutralGuard(tile, danger);
+		// the fights the model is fitted to were recorded with the terrain of the guard's tile
+		const auto * guardTile = guard ? aiNk->cc->tryGetTile(guard->visitablePos()) : nullptr;
+
+		if(guardTile)
+		{
+			const auto share = aiNk->fightOracle->lossShare(FightHero::read(*hero), *army, *guard, guardTile->getTerrainID());
+
+			if(share)
+				return static_cast<uint64_t>(*share * armyValue);
+		}
+	}
+
 	return evaluateArmyLossValue(armyValue, danger, aiNk->heroManager->getFightingStrengthCached(hero));
 }
 
@@ -1332,7 +1365,12 @@ AINodeStorage::DimensionDoorLandingInfo AINodeStorage::getDimensionDoorLandingIn
 		return landing;
 
 	const uint64_t actualArmyValue = srcNode->actor->armyValue - srcNode->armyLoss;
-	landing.guardedLandingArmyLoss = evaluateArmyLoss(hero, actualArmyValue, landing.guardedLandingDanger);
+	landing.guardedLandingArmyLoss = evaluateArmyLoss(
+		hero,
+		srcNode->armyLoss ? nullptr : srcNode->actor->creatureSet,
+		actualArmyValue,
+		landing.guardedLandingDanger,
+		destination);
 
 	if(landing.guardedLandingArmyLoss >= actualArmyValue)
 	{
@@ -1849,13 +1887,18 @@ bool AINodeStorage::calculatePathInfo(AIPath & path, const AIPathNode * node) co
 		node->coord,
 		path.targetHero,
 		!node->actor->allowBattle);
+	int3 dangerTile = node->coord;
 	for(const auto & pathNode : path.nodes)
 	{
 		const auto pathNodeDanger = aiNk->dangerEvaluator->evaluateDanger(
 			pathNode.coord,
 			path.targetHero,
 			!node->actor->allowBattle);
-		path.targetObjectDanger = std::max(pathNodeDanger, path.targetObjectDanger);
+		if(pathNodeDanger > path.targetObjectDanger)
+		{
+			path.targetObjectDanger = pathNodeDanger;
+			dangerTile = pathNode.coord;
+		}
 	}
 
 	if(path.targetObjectDanger > 0)
@@ -1885,8 +1928,10 @@ bool AINodeStorage::calculatePathInfo(AIPath & path, const AIPathNode * node) co
 
 	path.targetObjectArmyLoss = evaluateArmyLoss(
 		path.targetHero,
+		path.heroArmy,
 		getHeroArmyStrengthWithCommander(path.targetHero, path.heroArmy, fortLevel),
-		path.targetObjectDanger);
+		path.targetObjectDanger,
+		dangerTile);
 	path.exchangeCount = node->actor->actorExchangeCount;
 	return true;
 }
