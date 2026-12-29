@@ -28,18 +28,18 @@ class Nullkiller2_Analyzers_HeroManagerLevelUp : public NullkillerTest
 {
 protected:
 	/// With one town only the hero with the army is a main hero, with two both are
-	void startGame(int ownTowns = 1, const std::string & fighterType = "orrin")
+	void startGame(int ownTowns = 1, const std::string & fighterType = "orrin", FactionID faction = FactionID::CASTLE)
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder.size(36, false)
 			.playerActive(BOT)
 			.playerActive(PlayerColor(1))
-			.town({9, 5, 0}, FactionID::CASTLE, BOT)
-			.town({30, 30, 0}, FactionID::CASTLE, PlayerColor(1))
+			.town({9, 5, 0}, faction, BOT)
+			.town({30, 30, 0}, faction, PlayerColor(1))
 			.hero({14, 12, 0}, HeroTypeID(HeroTypeID::decode(fighterType)), BOT)
 			.hero({15, 12, 0}, HeroTypeID(HeroTypeID::decode("valeska")), BOT);
 		if(ownTowns > 1)
-			builder.town({20, 5, 0}, FactionID::CASTLE, BOT);
+			builder.town({20, 5, 0}, faction, BOT);
 		startWithMap(std::move(builder));
 
 		for(auto * hero : findAll<CGHeroInstance>())
@@ -65,6 +65,19 @@ protected:
 
 		const NK2AI::HeroPtr heroPtr(hero, callback.get());
 		return offered.at(gateway->nullkiller->heroManager->selectBestSkillIndex(heroPtr, offered));
+	}
+
+	/// Gives a blacksmith to every town of the player, the one of a Rampart sells the First Aid Tent
+	void buildBlacksmith(PlayerColor owner)
+	{
+		for(auto * town : findAll<CGTownInstance>())
+		{
+			if(town->getOwner() == owner)
+			{
+				town->addBuilding(BuildingID::BLACKSMITH);
+				ASSERT_TRUE(town->isWarMachineAvailable(ArtifactID::FIRST_AID_TENT));
+			}
+		}
 	}
 
 	/// Puts the hero into the garrison of one of the bot's towns
@@ -286,16 +299,27 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesFirstAidOnl
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::ARMORER}), SecondarySkill::ARMORER);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theFightingHeroTakesFirstAidWhenAnOwnTownSellsTheTent)
+{
+	// the blacksmith of a Castle sells the ballista, the one of a Rampart the tent
+	startGame(1, "orrin", FactionID::RAMPART);
+	buildBlacksmith(PlayerColor(1));
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::AIR_MAGIC);
+
+	buildBlacksmith(BOT);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::FIRST_AID);
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::ARMORER}), SecondarySkill::ARMORER);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, anotherWarMachineInTheTentSlotIsNoReasonForFirstAid)
 {
-	startGame();
+	startGame(1, "orrin", FactionID::RAMPART);
+	buildBlacksmith(BOT);
 
 	// a mod may give its own war machine the slot of the tent
-	NewArtifact machine;
-	machine.artHolder = fighter->id;
-	machine.artId = ArtifactID::AMMO_CART;
-	machine.pos = ArtifactPosition::MACH3;
-	gameState()->apply(machine);
+	auto * cart = gameState()->getMap().createArtifact(ArtifactID::AMMO_CART);
+	// CGHeroInstance::putArtifact asserts that the artifact fits the slot
+	fighter->CArtifactSet::putArtifact(ArtifactPosition::MACH3, cart);
 	ASSERT_NE(fighter->getArt(ArtifactPosition::MACH3), nullptr);
 
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::FIRST_AID, SecondarySkill::AIR_MAGIC}), SecondarySkill::AIR_MAGIC);

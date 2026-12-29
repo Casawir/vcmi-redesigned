@@ -10,6 +10,7 @@
 
 #include "../StdInc.h"
 
+#include "../../../lib/CPlayerState.h"
 #include "../../../lib/CSkillHandler.h"
 #include "../../../lib/entities/hero/CHeroClass.h"
 #include "../../../lib/GameLibrary.h"
@@ -581,9 +582,19 @@ void AtLeastOneMagicRule::evaluateScore(const CGHeroInstance * hero, SecondarySk
 
 void FirstAidRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
 {
+	if(skill != SecondarySkill::FIRST_AID)
+		return;
+
+	const auto * player = hero->cb->tryGetPlayerState(hero->getOwner());
+	// AIGateway::buyWarMachines buys the tent on a visit, unless another war machine holds its slot
+	const bool canBuyTent = player && !hero->getReplacedWarMachine(ArtifactID::FIRST_AID_TENT).hasValue()
+		&& std::ranges::any_of(player->getTowns(), [](const CGTownInstance * town)
+		{
+			return town->isWarMachineAvailable(ArtifactID::FIRST_AID_TENT);
+		});
+
 	// with the tent worth a little more than Air Magic and less than Armorer
-	if(skill == SecondarySkill::FIRST_AID)
-		score = hero->hasArt(ArtifactID::FIRST_AID_TENT, true) ? 7.5f : 0.0f;
+	score = canBuyTent || hero->hasArt(ArtifactID::FIRST_AID_TENT, true) ? 7.5f : 0.0f;
 }
 
 void RuneSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
