@@ -74,6 +74,7 @@ public:
 	std::vector<std::shared_ptr<battle::CUnitState>> affectedUnits;
 
 	float defenderDamageReduce = 0;
+	float effectDamageReduce = 0; // expected loss of the target from the spells cast after the strikes
 	float attackerDamageReduce = 0; //usually by counter-attack
 	float positionRiskReduce = 0; // later attacks of adjacent enemies from behind or with allies around
 	float opportunityDamageReduce = 0; // free strikes of the enemies the unit moves away from

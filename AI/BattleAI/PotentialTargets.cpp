@@ -63,6 +63,20 @@ bool mustStayInsideWalls(const CBattleInfoCallback & battle, const battle::Unit 
 	return walking > 0 && walking * 3 >= total * 2;
 }
 
+/// An ammo cart spares the shots of the units of its owner. It matters only while one of them has too few shots for a
+/// whole battle without it
+static bool ammoCartMatters(const CBattleInfoCallback & battle, const battle::Unit & cart)
+{
+	// the length of an average battle, as CombatValue assumes it
+	static constexpr int battleRounds = 8;
+
+	return !battle.battleGetUnitsIf([&](const battle::Unit * unit)
+		{
+			return unit->alive() && battle.battleMatchOwner(&cart, unit, true) && unit->hasBonusOfType(BonusType::SHOOTER)
+				&& unit->acquireState()->shots.available() < battleRounds * static_cast<int>(unit->getTotalAttacks(true));
+		}).empty();
+}
+
 /// The shot of an area shooter at the hex without a unit where it gains the most, if it gains anything
 static std::optional<AttackPossibility> bestShotAtEmptyHex(
 	const battle::Unit * attacker,
@@ -186,6 +200,15 @@ PotentialTargets::PotentialTargets(
 		return unit->isValidTarget() && !unit->isInvincible() && unit->unitId() != attackerInfo->unitId();
 	});
 
+	// only for computer players. Neither shot at nor walked to: destroying it changes nothing
+	if(!damageCache.fightsForHuman && !isBerserk)
+	{
+		vstd::erase_if(aliveUnits, [&state](const battle::Unit * unit)
+		{
+			return unit->isAmmoCart() && !ammoCartMatters(*state, *unit);
+		});
+	}
+
 	for(auto defender : aliveUnits)
 	{
 		if(!isBerserk && !state->battleMatchOwner(attackerInfo, defender))
@@ -263,15 +286,41 @@ PotentialTargets::PotentialTargets(
 		return lhs.damageDiff() > rhs.damageDiff();
 	});
 
+	// an attack the unit is not allowed to make cannot stand in for the others
+	const bool insideOnly = !attackerInfo->canShoot() && mustStayInsideWalls(*state, *attackerInfo, damageCache.fightsForHuman); // as findBestTarget does
+	const auto allowed = [&](const AttackPossibility & ap)
+	{
+		return !insideOnly || ap.attack.shooting || state->battleIsInsideWalls(ap.from);
+	};
+
+	// While the unit attacked lives, every own unit of the simulated exchange attacks it, after its death each picks
+	// its best target. So the exchange can rate destroying a war machine at once above hitting a creature stack, and
+	// such an attack stays only if its own trade beats the best one against creatures. An ammo cart which is still a
+	// target stays: its value does not include the shots it spares
+	if(!damageCache.fightsForHuman && !isBerserk)
+	{
+		const auto onWarMachine = [](const AttackPossibility & ap) { return ap.attack.defender->hasBonusOfType(BonusType::SIEGE_WEAPON); };
+		const auto bestOnCreatures = std::ranges::find_if(possibleAttacks, [&](const AttackPossibility & ap)
+		{
+			return !onWarMachine(ap) && allowed(ap);
+		});
+
+		if(bestOnCreatures != possibleAttacks.end())
+		{
+			possibleAttacks.erase(std::remove_if(bestOnCreatures, possibleAttacks.end(), [&](const AttackPossibility & ap)
+			{
+				return onWarMachine(ap) && !ap.attack.defender->isAmmoCart();
+			}), possibleAttacks.end());
+		}
+	}
+
 	// An exchange simulated over the next turns can rate a move higher than hitting the blocker even when the free
 	// strike costs more than the move gains. So a provoking attack stays only if its own trade beats the best one
 	// that provokes no strike.
 	const auto provokes = [](const AttackPossibility & ap) { return ap.opportunityDamageReduce > 0; };
-	// an attack the unit is not allowed to make cannot stand in for the others
-	const bool insideOnly = !attackerInfo->canShoot() && mustStayInsideWalls(*state, *attackerInfo, damageCache.fightsForHuman); // as findBestTarget does
 	const auto bestWithoutStrike = std::ranges::find_if(possibleAttacks, [&](const AttackPossibility & ap)
 	{
-		return !provokes(ap) && (!insideOnly || ap.attack.shooting || state->battleIsInsideWalls(ap.from));
+		return !provokes(ap) && allowed(ap);
 	});
 
 	if(bestWithoutStrike != possibleAttacks.end())

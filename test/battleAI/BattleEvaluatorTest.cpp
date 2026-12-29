@@ -227,6 +227,28 @@ public:
 	}
 };
 
+TEST_F(BattleEvaluatorSpellBeforeStrikeTest, HalfTheDamageOfTheSpellReachesAStackWhichResistsHalfOfTheCasts)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
+	auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 1000);
+	const auto healthLost = [&]() -> int64_t
+	{
+		const auto attack = evaluateMelee(ours, target, ours->getPosition());
+		const auto found = std::ranges::find_if(attack.affectedUnits, [target](const auto & unit) { return unit->unitId() == target->unitId(); });
+		return found == attack.affectedUnits.end() ? 0 : target->getAvailableHealth() - (*found)->getAvailableHealth();
+	};
+	const auto strikeOnly = healthLost();
+
+	castsBeforeStrike(ours, BonusSubtypeID(SpellID(SpellID::LIGHTNING_BOLT)));
+	const auto spellAndStrike = healthLost();
+	ASSERT_GT(spellAndStrike, strikeOnly);
+
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MAGIC_RESISTANCE,
+		BonusSource::CREATURE_ABILITY, 50, BonusSourceID()));
+
+	EXPECT_NEAR(healthLost() - strikeOnly, (spellAndStrike - strikeOnly) / 2, 1);
+}
+
 TEST_F(BattleEvaluatorSpellBeforeStrikeTest, ABonusWithoutASpellIsSkipped)
 {
 	auto * skeletons = addStack(BattleSide::DEFENDER, creatureByName("core:skeleton"), BattleHex(8, 5), 50);
@@ -3169,4 +3191,266 @@ TEST_F(BattleEvaluatorSpellTest, ABloodlustDoesNotLowerTheStrengthRatioOfOwnShoo
 
 	EXPECT_GE(ratio(), before);
 }
+
+/// Archers whose shot always casts a spell, at a stack which the spell cannot affect and at one which takes slightly
+/// less damage from the arrows
+class BattleEvaluatorSpellAfterStrikeTest : public BattleEvaluatorTest
+{
+public:
+	void setUpStacks(SpellID spell)
+	{
+		ours = addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(15, 5), 100);
+		// the choice is between the targets, not between shooting now and later
+		ours->setTurnStatus(battle::UnitTurnStatus::WAITING);
+		immune = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 3), 200);
+		armoured = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 7), 200);
+		immune->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_IMMUNITY,
+			BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(spell)));
+		armoured->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL,
+			BonusSource::CREATURE_ABILITY, 4, BonusSourceID(), BonusSubtypeID(PrimarySkill::DEFENSE)));
+		castsAfterStrike(ours, spell);
+		battle()->activeStack = ours->unitId();
+	}
+
+	static void castsAfterStrike(CStack * stack, SpellID spell, int chance = 100)
+	{
+		stack->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELL_AFTER_ATTACK,
+			BonusSource::CREATURE_ABILITY, chance, BonusSourceID(), BonusSubtypeID(spell)));
+	}
+
+	BattleHex attackedHex()
+	{
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), nullptr);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, ours, defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+		const auto action = evaluator.selectStackAction(ours);
+
+		EXPECT_EQ(action.actionType, BattleActionID::RANGED_ATTACK);
+		return action.target.empty() ? BattleHex() : action.target.front().hexValue;
+	}
+
+	void expectTheSpellToDecideForAComputerPlayerOnly(SpellID spell)
+	{
+		setUpStacks(spell);
+		EXPECT_EQ(attackedHex(), armoured->getPosition());
+
+		playedByHuman(defenderSideHero);
+		EXPECT_EQ(attackedHex(), immune->getPosition());
+	}
+
+	CStack * ours = nullptr;
+	CStack * immune = nullptr;
+	CStack * armoured = nullptr;
+};
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanPetrify)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::STONE_GAZE));
 }
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanBlind)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::BLIND));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanParalyze)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::PARALYZE));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanAge)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::AGE));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanCurse)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::CURSE));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanDisease)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::DISEASE));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, HitsTheStackItCanWeaken)
+{
+	expectTheSpellToDecideForAComputerPlayerOnly(SpellID(SpellID::WEAKNESS));
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, APetrifiedStackNeitherRetaliatesNorActs)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	const auto plain = evaluateMelee(ours, target, ours->getPosition());
+	EXPECT_EQ(plain.effectDamageReduce, 0);
+
+	castsAfterStrike(ours, SpellID(SpellID::STONE_GAZE));
+	const auto petrifying = evaluateMelee(ours, target, ours->getPosition());
+
+	// the whole retaliation is spared, and the turn of the pikemen comes on top
+	ASSERT_GT(petrifying.attackerDamageReduce, 0);
+	EXPECT_GT(petrifying.effectDamageReduce, petrifying.attackerDamageReduce * 1.5f);
+
+	// there is nothing left to take from a stack which already is petrified
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::NOT_ACTIVE,
+		BonusSource::SPELL_EFFECT, 0, BonusSourceID(SpellID(SpellID::STONE_GAZE))));
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::NO_RETALIATION,
+		BonusSource::SPELL_EFFECT, 0, BonusSourceID(SpellID(SpellID::STONE_GAZE))));
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::N_TURNS, BonusType::GENERAL_DAMAGE_REDUCTION,
+		BonusSource::SPELL_EFFECT, 50, BonusSourceID(SpellID(SpellID::STONE_GAZE))));
+	EXPECT_EQ(evaluateMelee(ours, target, ours->getPosition()).effectDamageReduce, 0);
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, DisablingIsWorthMostAgainstTheStackWhichHitsHardest)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	const auto * crusaders = addStack(BattleSide::ATTACKER, creatureByName("core:crusader"), BattleHex(9, 5), 100);
+	castsAfterStrike(ours, SpellID(SpellID::PARALYZE));
+
+	EXPECT_GT(evaluateMelee(ours, crusaders, ours->getPosition()).effectDamageReduce,
+		evaluateMelee(ours, pikemen, ours->getPosition()).effectDamageReduce);
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, AStackWhichResistsHalfOfTheCastsIsWorthHalfAsMuchToDisable)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	castsAfterStrike(ours, SpellID(SpellID::PARALYZE));
+	const auto full = evaluateMelee(ours, target, ours->getPosition()).effectDamageReduce;
+	ASSERT_GT(full, 0);
+
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MAGIC_RESISTANCE,
+		BonusSource::CREATURE_ABILITY, 50, BonusSourceID()));
+
+	EXPECT_NEAR(evaluateMelee(ours, target, ours->getPosition()).effectDamageReduce, full / 2, 1);
+
+	// a unicorn next to the pikemen adds its aura of 20% on top
+	addStack(BattleSide::ATTACKER, creatureByName("core:unicorn"), BattleHex(6, 5), 1);
+	EXPECT_NEAR(evaluateMelee(ours, target, ours->getPosition()).effectDamageReduce, full * 0.4f, full * 0.01f);
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, ASecondStrikeDoesNotDisableTwiceAsOften)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	ours->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::ADDITIONAL_ATTACK, BonusSource::OTHER, 1, BonusSourceID()));
+
+	// the effect relative to the retaliation, as a stack with a surer spell also is worth more
+	const auto relativeEffect = [&](int chance)
+	{
+		ours->removeBonuses(Selector::type()(BonusType::SPELL_AFTER_ATTACK));
+		castsAfterStrike(ours, SpellID(SpellID::PARALYZE), chance);
+		const auto attack = evaluateMelee(ours, target, ours->getPosition());
+		return attack.effectDamageReduce / attack.attackerDamageReduce;
+	};
+
+	const float certain = relativeEffect(100);
+	ASSERT_GT(certain, 0);
+
+	// the second strike wakes the target, so only its own cast counts
+	EXPECT_NEAR(relativeEffect(30), certain * 0.3f, 0.01f);
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, AStackWhichStrikesFirstRetaliatesAnyway)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 200);
+	castsAfterStrike(ours, SpellID(SpellID::STONE_GAZE));
+	const auto slow = evaluateMelee(ours, target, ours->getPosition());
+	ASSERT_GT(slow.attackerDamageReduce, 0);
+
+	target->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::FIRST_STRIKE,
+		BonusSource::CREATURE_ABILITY, 0, BonusSourceID(), BonusSubtypeID(BonusCustomSubtype::damageTypeAll)));
+	const auto first = evaluateMelee(ours, target, ours->getPosition());
+
+	EXPECT_NEAR(first.effectDamageReduce, slow.effectDamageReduce - slow.attackerDamageReduce, 1);
+}
+
+TEST_F(BattleEvaluatorSpellAfterStrikeTest, BindingIsNotWorthTheWholeWalkOfTheTarget)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+	const auto * target = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	castsAfterStrike(ours, SpellID(SpellID::BIND));
+
+	EXPECT_EQ(evaluateMelee(ours, target, ours->getPosition()).effectDamageReduce, 0);
+}
+
+class BattleEvaluatorWarMachineTest : public BattleEvaluatorTest
+{
+public:
+	/// Whether the computer's targets include the war machine of the enemy
+	bool isATarget(const CStack * attacker, const CStack * machine)
+	{
+		evaluateAsDefender();
+		PotentialTargets targets(attacker, damageCache, hypotheticalBattle);
+		return std::ranges::any_of(targets.possibleAttacks, [machine](const AttackPossibility & ap)
+			{
+				return ap.attack.defender->unitId() == machine->unitId();
+			});
+	}
+};
+
+TEST_F(BattleEvaluatorWarMachineTest, AnAmmoCartIsATargetOnlyWhileAShooterWouldRunOutOfShots)
+{
+	const auto * cart = addStack(BattleSide::ATTACKER, creatureByName("core:ammoCart"), BattleHex(9, 5), 1);
+	addStack(BattleSide::ATTACKER, creatureByName("core:woodElf"), BattleHex(1, 5), 20);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+
+	// wood elves have 24 shots, two each round
+	EXPECT_FALSE(isATarget(ours, cart));
+
+	// medusas have 4
+	const auto * medusas = addStack(BattleSide::ATTACKER, creatureByName("core:medusa"), BattleHex(1, 7), 10);
+	EXPECT_TRUE(isATarget(ours, cart));
+
+	injure(medusas, medusas->getAvailableHealth());
+	damageCache.fightsForHuman = true;
+	EXPECT_TRUE(isATarget(ours, cart));
+}
+
+TEST_F(BattleEvaluatorWarMachineTest, ABallistaIsATargetOnlyWhenHittingItTradesBetterThanHittingCreatures)
+{
+	const auto * ballista = addStack(BattleSide::ATTACKER, creatureByName("core:ballista"), BattleHex(9, 5), 1);
+	auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	const auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 5), 30);
+
+	EXPECT_FALSE(isATarget(ours, ballista));
+
+	// a single pikeman is worth less than the ballista
+	injure(pikemen, pikemen->getAvailableHealth() - 1);
+	EXPECT_TRUE(isATarget(ours, ballista));
+}
+
+TEST_F(BattleEvaluatorWarMachineTest, AFlierAttacksCreaturesRatherThanAnAmmoCartNobodyNeeds)
+{
+	// reported in play: the cart in the corner was destroyed while two stacks of the enemy were in reach
+	auto * devils = addStack(BattleSide::DEFENDER, creatureByName("core:archDevil"), BattleHex(1, 2), 5);
+	devils->setTurnStatus(battle::UnitTurnStatus::WAITING);
+	const auto acted = [this](BattleSide side, const std::string & creature, const BattleHex & position, int count)
+	{
+		auto * stack = addStack(side, creatureByName(creature), position, count);
+		stack->setTurnStatus(battle::UnitTurnStatus::ACTED);
+		return stack;
+	};
+	acted(BattleSide::DEFENDER, "core:crusader", BattleHex(7, 2), 69);
+	acted(BattleSide::DEFENDER, "core:swordsman", BattleHex(7, 1), 99);
+	acted(BattleSide::DEFENDER, "core:halberdier", BattleHex(6, 3), 300);
+	acted(BattleSide::DEFENDER, "core:royalGriffin", BattleHex(5, 5), 40);
+	acted(BattleSide::ATTACKER, "core:ironGolem", BattleHex(6, 2), 60);
+	acted(BattleSide::ATTACKER, "core:obsidianGargoyle", BattleHex(8, 2), 50);
+	const auto * cart = acted(BattleSide::ATTACKER, "core:ammoCart", BattleHex(15, 1), 1);
+	battle()->activeStack = devils->unitId();
+
+	evaluateAsDefender();
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, devils,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+	const auto action = evaluator.selectStackAction(devils);
+
+	ASSERT_EQ(action.actionType, BattleActionID::MELEE_ATTACK);
+	ASSERT_EQ(action.target.size(), 2u);
+	EXPECT_NE(action.target[1].hexValue, cart->getPosition());
+}
+} // namespace test
