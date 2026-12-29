@@ -207,7 +207,9 @@ void BattleActionProcessor::makeRangedAttack(const CBattleInfoCallback & battle,
 	}
 
 	removeBonuses(battle, stack, attackerBonusesToRemove);
-	removeBonuses(battle, destinationStack, defenderBonusesToRemove);
+	// an area shot may be aimed at an empty hex
+	if(destinationStack)
+		removeBonuses(battle, destinationStack, defenderBonusesToRemove);
 }
 
 void BattleActionProcessor::complain(const spells::Problem & problem, const std::string & fallback)
