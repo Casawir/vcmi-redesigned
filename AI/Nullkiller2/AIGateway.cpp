@@ -89,6 +89,8 @@ void AIGateway::heroMoved(const TryMoveHero & details, bool verbose)
 		validateObject(ObjectIdRef(details.id, cc.get())); //enemy hero may have left visible area
 
 	nullkiller->invalidatePathfinderData();
+	if(details.start != details.end)
+		nullkiller->noteHeroMoved();
 
 	const int3 from = hero ? hero->convertToVisitablePos(details.start) : (details.start - int3(0,1,0));
 	const int3 to   = hero ? hero->convertToVisitablePos(details.end)   : (details.end   - int3(0,1,0));

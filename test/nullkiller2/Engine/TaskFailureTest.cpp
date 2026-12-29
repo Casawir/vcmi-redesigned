@@ -131,6 +131,88 @@ protected:
 		return nullptr;
 	}
 };
+
+/// A wall of rock with a single gap, behind which the hero has a target
+class NarrowPassageTest : public NullkillerTest
+{
+protected:
+	static constexpr int WALL = 18;
+	const int3 GAP{WALL, 10, 0};
+
+	/// Plans a route through the gap, puts another hero of ours into it and runs the route.
+	/// Returns whether the target is then excluded for the rest of the turn
+	void walkIntoAClosedPassage(const int3 & target, bool aiSawTheMove, bool & excluded)
+	{
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(36, false)
+			.playerActive(PLAYER)
+			.hero({5, 10, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 1}})
+			.hero({5, 30, 0}, HeroTypeID(1), PLAYER)
+			.heroGarrison({{CreatureID::ARCHER, 1}});
+		for(int y = 0; y < 36; ++y)
+			if(y != GAP.y)
+				builder.terrain({WALL, y, 0}, TerrainId::ROCK);
+		startWithMap(std::move(builder));
+		revealMap(PLAYER);
+
+		CGHeroInstance * walking = nullptr;
+		CGHeroInstance * closing = nullptr;
+		for(auto * hero : gameState()->getMap().getObjects<CGHeroInstance>())
+			(hero->getHeroTypeID() == HeroTypeID(0) ? walking : closing) = hero;
+		ASSERT_NE(walking, nullptr);
+		ASSERT_NE(closing, nullptr);
+		walking->setMovementPoints(2000);
+
+		auto gateway = makeGateway(PLAYER);
+		auto & ai = *gateway->nullkiller;
+		NK2AI::NullkillerTestAccess::prepareState(ai);
+
+		NK2AI::Goals::TSubgoal task;
+		for(const auto & path : ai.pathfinder->getPathInfo(target))
+			if(path.targetHero == walking && path.exchangeCount <= 1)
+				task = NK2AI::Goals::sptr(NK2AI::Goals::ExecuteHeroChain(path));
+		ASSERT_TRUE(task);
+
+		TryMoveHero move;
+		move.id = closing->id;
+		move.result = TryMoveHero::TELEPORTATION;
+		move.start = closing->pos;
+		move.end = closing->convertFromVisitablePos(GAP);
+		move.movePoints = closing->movementPointsRemaining();
+		gameState()->apply(move);
+		if(aiSawTheMove)
+			gateway->heroMoved(move, false);
+		else
+			ai.invalidatePathfinderData(); // as after any failed task, which moves nobody
+		gateway->invalidatePaths();
+
+		EXPECT_FALSE(NK2AI::NullkillerTestAccess::executeTask(ai, NK2AI::Goals::taskptr(*task)));
+		excluded = ai.isDestinationKnownToFail(walking->id, target);
+	}
+};
+}
+
+TEST_F(NarrowPassageTest, keepsATargetOfALaterDayWhoseRouteAnEarlierMoveClosed)
+{
+	bool excluded = true;
+	walkIntoAClosedPassage({34, 10, 0}, true, excluded);
+	EXPECT_FALSE(excluded);
+}
+
+TEST_F(NarrowPassageTest, keepsATargetOfTodayWhoseRouteAnEarlierMoveClosed)
+{
+	bool excluded = true;
+	walkIntoAClosedPassage({21, 10, 0}, true, excluded);
+	EXPECT_FALSE(excluded);
+}
+
+// else the same route is planned and fails in every pass
+TEST_F(NarrowPassageTest, excludesATargetOutOfReachWhenNoHeroMovedSincePlanning)
+{
+	bool excluded = false;
+	walkIntoAClosedPassage({34, 10, 0}, false, excluded);
+	EXPECT_TRUE(excluded);
 }
 
 TEST(Nullkiller2_Engine_TaskFailure, triesNextTaskWhenAnotherCandidateIsAvailable)

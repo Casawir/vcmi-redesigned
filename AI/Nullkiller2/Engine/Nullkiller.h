@@ -125,6 +125,7 @@ private:
 	bool openMap;
 	bool useObjectGraph;
 	bool pathfinderInvalidated;
+	std::atomic_bool heroMovedSincePaths = false; ///< since the paths of the pathfinder were calculated
 	bool lastTaskFailureHadPath;
 	bool lastTaskFailureStalePlan; ///< last task failed because its path was calculated before an earlier task of the pass
 
@@ -209,6 +210,7 @@ public:
 	bool isOpenMap() const { return openMap; }
 	bool isObjectGraphAllowed() const { return useObjectGraph; }
 	void invalidatePathfinderData();
+	void noteHeroMoved() { heroMovedSincePaths = true; }
 	std::shared_ptr<const CPathsInfo> getPathsInfo(const CGHeroInstance * h) const;
 	void invalidatePaths();
 	HeroMap<HeroRole> getHeroesForPathfinding() const;

@@ -468,6 +468,7 @@ void Nullkiller::updateState()
 		objectClusterizer->clusterize();
 		methodToElapsedMs.emplace("objectClusterizer->clusterize()", timeElapsed(startMethod));
 		pathfinderInvalidated = false;
+		heroMovedSincePaths = false;
 	}
 
 	startMethod = std::chrono::high_resolution_clock::now();
@@ -1204,6 +1205,8 @@ bool Nullkiller::executeTask(const Goals::TTask & task)
 	makingTurnInterruption.interruptionPoint();
 	logAi->debug("Trying to realize %s (value %2.3f)", taskDescr, task->priority);
 	const int sentRequestsBefore = aiGw->sentRequestsCount;
+	// the tasks of a pass share its paths, so a hero moved by an earlier one may now stand on the route of this one
+	const bool routeMayBeClosed = heroMovedSincePaths;
 
 	try
 	{
@@ -1224,7 +1227,11 @@ bool Nullkiller::executeTask(const Goals::TTask & task)
 	}
 	catch(unreachableTargetException & e)
 	{
-		lastTaskFailureHadPath = rememberActivePathFailure();
+		// another way is looked for with fresh paths; without a moved hero the same one would be planned again
+		if(routeMayBeClosed)
+			lastTaskFailureStalePlan = true;
+		else
+			lastTaskFailureHadPath = rememberActivePathFailure();
 		invalidatePathfinderData();
 		logAi->warn("Task %s can not reach its target: %s", taskDescr, e.what());
 		return false;
