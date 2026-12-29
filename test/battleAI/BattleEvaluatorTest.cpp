@@ -1887,6 +1887,56 @@ public:
 	}
 };
 
+/// A siege with a hero in the town, who casts for the defenders
+class BattleEvaluatorDefendedSiegeTest : public BattleEvaluatorSpellTest
+{
+public:
+	void SetUp() override
+	{
+		BattleTestFixture::SetUp();
+		startGame();
+		setupBattle({attackerSideHero, defenderSideHero}, {attackerSideHero, defenderSideHero}, findFirst<CGTownInstance>(), ETerrainId::SAND);
+		battle()->stacks.clear();
+		useComputerPlayers();
+	}
+};
+
+// attacking the pikemen from outside the walls scores high, but the unit does not make that attack
+TEST_F(BattleEvaluatorDefendedSiegeTest, AKeptDefenderCastsNothingUselessForAnAttackItDoesNotMake)
+{
+	teachDefender(SpellID(spellByName("core:protectAir")));
+	auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(12, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 100);
+	battle()->activeStack = swordsmen->unitId();
+
+	EXPECT_FALSE(decideSpell(swordsmen).has_value());
+
+	// the hero does cast here
+	defenderSideHero->addSpellToSpellbook(SpellID(SpellID::MAGIC_ARROW));
+	const auto arrow = decideSpell(swordsmen);
+	ASSERT_TRUE(arrow.has_value());
+	EXPECT_EQ(arrow->spell, SpellID(SpellID::MAGIC_ARROW));
+}
+
+// the risk of the hex counts against a cast only when the unit has an attack to make instead
+TEST_F(BattleEvaluatorDefendedSiegeTest, AKeptCasterWithNoAttackCastsAlsoNextToAStrongEnemy)
+{
+	battle()->setWallState(EWallPart::KEEP, EWallState::INTACT);
+	auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(6, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:swordsman"), BattleHex(7, 5), 1000);
+	swordsmen->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER, BonusSource::OTHER, 0,
+		BonusSourceID(), BonusSubtypeID(SpellID(SpellID::MAGIC_ARROW))));
+	swordsmen->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS, BonusSource::OTHER, 1, BonusSourceID()));
+	swordsmen->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_SPELL_POWER, BonusSource::OTHER, 20, BonusSourceID()));
+	battle()->activeStack = swordsmen->unitId();
+	evaluateAsDefender();
+
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, swordsmen,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 1.0f, 2);
+
+	EXPECT_EQ(evaluator.selectStackAction(swordsmen).actionType, BattleActionID::UNIT_SPELL);
+}
+
 TEST_F(BattleEvaluatorSpellTest, SlowsTheEnemyItIsAlreadyStandingNextTo)
 {
 	teachDefender(SpellID::SLOW);
@@ -2540,7 +2590,7 @@ public:
 			BonusSource::CREATURE_ABILITY, 0, BonusSourceID()));
 	}
 
-	/// Hex which the shooter is told to shoot at
+	/// Target hex of the ranged attack chosen for the shooter
 	BattleHex aimOf(CStack * shooter)
 	{
 		const auto action = actionOf(shooter);

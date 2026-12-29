@@ -166,6 +166,17 @@ bool BattleEvaluator::hasWorkingTowers() const
 	return ::hasWorkingTowers(*cb->getBattle(battleID));
 }
 
+bool BattleEvaluator::wallsKeepInside(const CStack * stack) const
+{
+	if(stack->unitSide() != BattleSide::DEFENDER || !(hasWorkingTowers() || mustStayInsideWalls(*hb, *stack, fightsForHuman())))
+		return false;
+
+	return !hb->getUnitsIf([this](const battle::Unit * unit)
+		{
+			return unit->unitSide() == BattleSide::ATTACKER && !hb->battleCanShoot(unit);
+		}).empty();
+}
+
 bool BattleEvaluator::fightsForHuman() const
 {
 	return playedByHuman(*env, playerID);
@@ -551,15 +562,7 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 
 	auto moveTarget = scoreEvaluator.findMoveTowardsUnreachable(stack, *targets, damageCache, hb);
 	float score = EvaluationResult::INEFFECTIVE_SCORE;
-	auto enemyMellee = hb->getUnitsIf([this](const battle::Unit* u) -> bool
-		{
-			return u->unitSide() == BattleSide::ATTACKER && !hb->battleCanShoot(u);
-		});
-	const bool behindWalls = hasWorkingTowers() || mustStayInsideWalls(*hb, *stack, fightsForHuman());
-	bool siegeDefense = stack->unitSide() == BattleSide::DEFENDER
-		&& !stack->canShoot()
-		&& behindWalls
-		&& !enemyMellee.empty();
+	const bool siegeDefense = !stack->canShoot() && wallsKeepInside(stack);
 
 	if(targets->possibleAttacks.empty() && bestSpellcast.has_value() && bestSpellcast->value > moveTarget.score)
 	{
@@ -581,10 +584,20 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 		cachedAttack.turn = 0;
 		cachedAttack.waited = evaluationResult.wait;
 
+		// no attack is made, as when each one starts outside the walls, so no spell is scored together with one
+		const bool noAttack = evaluationResult.score <= EvaluationResult::INEFFECTIVE_SCORE;
+		if(noAttack)
+		{
+			cachedAttack = {};
+			cachedAttack.refused = true;
+		}
+
 		//TODO: consider more complex spellcast evaluation, f.e. because "re-retaliation" during enemy move in same turn for melee attack etc.
-		// an attack is charged for the position it ends the turn in, so casting is charged for the current one
+		// an attack is charged for the position it ends the turn in, so casting is charged for the current one.
+		// Without an attack there is no such charge to compare with
 		if(bestSpellcast.has_value()
-			&& bestSpellcast->value - AttackPossibility::riskOfStaying(stack, damageCache, hb) > bestAttack.damageDiff())
+			&& (noAttack ? bestSpellcast->value > 0
+				: bestSpellcast->value - AttackPossibility::riskOfStaying(stack, damageCache, hb) > bestAttack.damageDiff()))
 		{
 			// return because spellcast value is damage dealt and score is dps reduce
 			activeActionMade = true;
@@ -638,13 +651,7 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 					}
 
 					bool isTargetOutsideFort = !hb->battleIsInsideWalls(bestAttack.from);
-					bool siegeDefense = stack->unitSide() == BattleSide::DEFENDER
-						&& !bestAttack.attack.shooting
-						&& behindWalls
-						&& !enemyMellee.empty()
-						&& isTargetOutsideFort;
-
-					if(siegeDefense)
+					if(!bestAttack.attack.shooting && isTargetOutsideFort && wallsKeepInside(stack))
 					{
 						logAi->trace("Evaluating exchange at %d self-defense", stack->getPosition());
 
@@ -677,6 +684,7 @@ BattleAction BattleEvaluator::chooseStackAction(const CStack * stack)
 	if(moveTarget.score > score)
 	{
 		score = moveTarget.score;
+		cachedAttack = {};
 		cachedAttack.ap = moveTarget.cachedAttack;
 		cachedAttack.score = score;
 		cachedAttack.turn = moveTarget.turnsToReach;
@@ -1342,6 +1350,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 			&& staysInPlace(unit, damageCache, hb))
 			standing.insert(unit->unitId());
 
+	// such a unit attacks only from inside the walls
+	const bool keptInside = !activeStack->canShoot() && wallsKeepInside(activeStack);
+
 	CStopWatch timer;
 
 	// the attack chosen for the unit, made in the state that a cast leaves behind
@@ -1444,7 +1455,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 					if(!innerTargets.possibleAttacks.empty())
 					{
 						BattleExchangeEvaluator innerEvaluator(state, env, strengthRatio, simulationTurnsCount);
-						const auto best = innerEvaluator.findBestTarget(activeStack, innerTargets, innerCache, state);
+						const auto best = innerEvaluator.findBestTarget(activeStack, innerTargets, innerCache, state, keptInside);
 
 						if(!walksIntoSeveralEnemies(activeStack, best.bestAttack, *state))
 							stackActionScore = best.score;
@@ -1465,7 +1476,7 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 					if(!innerTargets.possibleAttacks.empty())
 					{
-						auto newStackAction = innerEvaluator.findBestTarget(activeStack, innerTargets, innerCache, state);
+						auto newStackAction = innerEvaluator.findBestTarget(activeStack, innerTargets, innerCache, state, keptInside);
 
 						stackActionScore = std::max(moveTarget.score, newStackAction.score);
 					}
