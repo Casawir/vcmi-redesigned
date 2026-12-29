@@ -56,8 +56,6 @@ constexpr uint64_t combatManaArmyFloor = 100000;
 /// exploring than collecting
 constexpr uint64_t searchForEnemiesArmy = 200000;
 constexpr uint64_t dominatingArmyRatio = 4;
-// the share of his army a main hero with nothing else to do may lose to explore past a neutral guard
-constexpr float breakthroughArmyLossRatio = 0.25f;
 // a delivery that adds this share of the receiver's strength goes ahead of the receiver's own tasks
 constexpr float largeDeliveryShare = 0.1f;
 
@@ -1621,8 +1619,15 @@ float PriorityEvaluator::evaluateConquestValue(float score, const float conquest
 
 /// the dearest step on the map, a diagonal one on swamp takes no more than what a hero has left
 constexpr int MAX_COST_OF_A_STEP = 175;
-/// puts the march on the chosen town before every other attack
+/// puts the march on the chosen town, or on the monster to clear, before the other tasks of its tier
 constexpr float CONQUEST_PRIORITY = 1000.0f;
+
+// a march which cannot take a step fails, and a turn whose only task fails ends early
+static bool isMarchWithoutStep(const EvaluationContext & evaluationContext, const Goals::ITask & task)
+{
+	return evaluationContext.turn > 0 && task.getHeroExchangeCount() <= 1
+		&& task.getHero()->movementPointsRemaining() < MAX_COST_OF_A_STEP;
+}
 
 float PriorityEvaluator::evaluate(Goals::TSubgoal task, int priorityTier)
 {
@@ -1771,9 +1776,7 @@ float PriorityEvaluator::evaluate(
 				// the march on the chosen town goes on over the change of the week
 				if (arriveNextWeek && evaluationContext.isEnemy && !isConquest)
 					return 0;
-				// a march which cannot take a step fails, and a turn whose only task fails ends early
-				if (isConquest && evaluationContext.turn > 0 && task->asTask()->getHeroExchangeCount() <= 1
-					&& task->asTask()->getHero()->movementPointsRemaining() < MAX_COST_OF_A_STEP)
+				if (isConquest && isMarchWithoutStep(evaluationContext, *task->asTask()))
 					return 0;
 				score = evaluateConquestValue(score, evaluationContext.conquestValue, evaluationContext.armyInvolvement);
 				// an enemy hero near the chosen town does not stop an army which beats him,
@@ -1815,10 +1818,14 @@ float PriorityEvaluator::evaluate(
 				// only to open the way: a guard which hides nothing new is not worth the army
 				if(breakthrough && (evaluationContext.heroRole != HeroRole::MAIN || isFightForTownOrAgainstPlayer || !evaluationContext.explorePriority))
 					return 0;
+				// the monster chosen to open the way has its own loss limit, and is fought before the pickups
+				const bool opensTheWay = priorityTier == EXPLORE_AND_GATHER && aiNk->isOpeningTask(*task->asTask());
+				if(opensTheWay && isMarchWithoutStep(evaluationContext, *task->asTask()))
+					return 0;
 				const float allowedLoss = breakthrough
 					? std::max(maxWillingToLoseForTask, breakthroughArmyLossRatio)
 					: maxWillingToLoseForTask;
-				if(allowedLoss - evaluationContext.armyLossRatio < 0)
+				if(!opensTheWay && allowedLoss - evaluationContext.armyLossRatio < 0)
 					return 0;
 
 				if(priorityTier != ESCAPE && evaluationContext.enemyHeroDangerRatio > maxEnemyDangerRatio)
@@ -1927,6 +1934,8 @@ float PriorityEvaluator::evaluate(
 
 				score *= evaluationContext.closestWayRatio;
 				score = evaluateMovement(score, evaluationContext.movementCost);
+				if(opensTheWay)
+					score *= CONQUEST_PRIORITY;
 
 				break;
 			}

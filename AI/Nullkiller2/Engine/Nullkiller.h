@@ -15,6 +15,7 @@
 #include "AIMemory.h"
 #include "DeepDecomposer.h"
 #include "Strategy/Conquest.h"
+#include "Strategy/Frontier.h"
 #include "../Analyzers/DangerHitMapAnalyzer.h"
 #include "../Analyzers/BuildAnalyzer.h"
 #include "../Analyzers/ArmyManager.h"
@@ -141,6 +142,8 @@ public:
 	std::unique_ptr<ArmyFormation> armyFormation;
 	std::unique_ptr<Settings> settings;
 	Conquest conquest; ///< the enemy town the strongest hero marches on
+	ObjectInstanceID openingGuard; ///< monster which the strongest hero is to fight to open the way past it
+	ObjectInstanceID openingHero; ///< the hero who is to fight openingGuard
 	/// Same value as AIGateway->playerID
 	PlayerColor playerID;
 	AIGateway * aiGw;
@@ -160,6 +163,8 @@ public:
 	bool isHeroLocked(const CGHeroInstance * hero) const;
 	/// Whether the task takes the hero of the conquest to its town
 	bool isConquestTask(const Goals::ITask & task) const;
+	/// Whether the task takes openingHero alone to openingGuard and the fight is within the loss limit for it
+	bool isOpeningTask(const Goals::ITask & task) const;
 	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row
 	/// that such an enemy no longer keeps the hero there
 	bool isDefenderInStandoff(const CGHeroInstance * hero) const;
@@ -209,7 +214,11 @@ public:
 
 private:
 	void resetState();
+	/// The strongest main hero, or the one on the way to the chosen town while he is about as strong
+	const CGHeroInstance * findStrikeHero() const;
 	void updateConquest(const Goals::TGoalVec & tasks);
+	/// Chooses the monster which closes the way to the most among those the strike hero can beat
+	void updateOpeningGuard(const Goals::TGoalVec & tasks);
 	void updateState();
 	void reserveRequiredTownDefenders();
 	const CGHeroInstance * findRequiredTownDefender(const CGTownInstance * town) const;
