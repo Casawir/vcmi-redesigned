@@ -89,7 +89,9 @@ Goals::TGoalVec ClusterBehavior::decomposeCluster(const Nullkiller * aiNk, const
 
 		if(clonedPath.nodes.empty())
 			throw std::runtime_error("ClusterBehavior::decomposeCluster clonedPath has no nodes");
-		if(clonedPath.nodes.size() < 2 && clonedPath.nodes.front().targetHero != clonedPath.targetHero)
+		// targetNode() throws for a path with no step of its hero. The cut keeps the last listed step,
+		// which the path builders give to him, so this only guards against a malformed path
+		if(std::ranges::find(clonedPath.nodes, clonedPath.targetHero, &AIPathNodeInfo::targetHero) == clonedPath.nodes.end())
 		{
 			logAi->warn("ClusterBehavior::decomposeCluster clonedPath not satisfying AIPath::targetNode() requirements. Original path: %s", path->toString());
 			clonedPath.targetHero = clonedPath.nodes.front().targetHero;

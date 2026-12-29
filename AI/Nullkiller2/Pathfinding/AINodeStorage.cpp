@@ -2057,18 +2057,18 @@ const AIPathNodeInfo & AIPath::targetNode() const
 	if(nodes.empty())
 		throw std::runtime_error("AIPath::targetNode called on empty path");
 
-	const auto & node = nodes.front();
-	if(targetHero == node.targetHero)
-		return node;
+	// The steps of helpers who meet the hero at his destination are listed before his own step there,
+	// and there can be any number of them, so the first step of the hero is searched for
+	const auto own = std::ranges::find(nodes, targetHero, &AIPathNodeInfo::targetHero);
 
-	if(nodes.size() < 2)
+	if(own == nodes.end())
 	{
-		logAi->error("AIPath::targetNode path reconstruction issue: targetHero %s doesn't match first node hero %s, path size: %d",
-			targetHero->getNameTextID(), node.targetHero->getNameTextID(), nodes.size());
+		logAi->error("AIPath::targetNode path reconstruction issue: hero %s has no step in his path, path size: %d",
+			targetHero->getNameTextID(), nodes.size());
 		throw std::runtime_error("AIPath::targetNode path reconstruction issue");
 	}
 
-	return nodes.at(1);
+	return *own;
 }
 
 uint64_t AIPath::getPathDanger() const
