@@ -20,14 +20,17 @@ class CZipStream : public CBufferedStream
 {
 	unzFile file;
 	uint64_t archiveId;
+	boost::filesystem::path archiveName;
+	std::string readError; ///< empty while minizip reports no error
 
 public:
 	/// Takes ownership of an opened archive handle. On destruction the handle is kept for reuse, or closed if archiveId is 0
-	CZipStream(unzFile file, uint64_t archiveId, unz64_file_pos filepos);
+	CZipStream(unzFile file, uint64_t archiveId, unz64_file_pos filepos, const boost::filesystem::path & archiveName);
 	~CZipStream();
 
 	si64 getSize() override;
 	ui32 calculateCRC32() override;
+	std::pair<std::unique_ptr<ui8[]>, si64> readAll() override;
 
 protected:
 	si64 readMore(ui8 * data, si64 size) override;

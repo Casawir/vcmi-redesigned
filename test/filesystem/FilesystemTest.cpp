@@ -10,11 +10,58 @@
 
 #include "StdInc.h"
 
+#include "../../lib/ExceptionsCommon.h"
+#include "../../lib/filesystem/CCompressedStream.h"
 #include "../../lib/filesystem/CFilesystemLoader.h"
+#include "../../lib/filesystem/CMemoryStream.h"
+#include "../../lib/filesystem/CZipLoader.h"
+#include "../../lib/filesystem/CZipSaver.h"
 #include "../../lib/filesystem/ResourcePath.h"
 
 namespace test
 {
+
+namespace
+{
+
+/// Buffered stream over ten bytes, as zip and gzip entries are
+class TenByteStream : public CBufferedStream
+{
+	si64 sent = 0;
+
+protected:
+	si64 readMore(ui8 * data, si64 size) override
+	{
+		const si64 count = std::min<si64>(size, 10 - sent);
+		std::fill_n(data, count, ui8{1});
+		sent += count;
+		return count;
+	}
+};
+
+}
+
+TEST(InputStreamTest, BufferedStreamReadReturnsOnlyBytesRead)
+{
+	TenByteStream stream;
+	std::array<ui8, 16> data{};
+
+	EXPECT_EQ(stream.read(data.data(), 8), 8);
+	EXPECT_EQ(stream.read(data.data(), 8), 2);
+	EXPECT_EQ(stream.read(data.data(), 8), 0);
+	EXPECT_EQ(stream.tell(), 10);
+}
+
+TEST(InputStreamTest, MemoryStreamStaysAtEndAfterShortRead)
+{
+	const std::array<ui8, 10> content{};
+	CMemoryStream stream(content.data(), content.size());
+	std::array<ui8, 16> data{};
+
+	EXPECT_EQ(stream.read(data.data(), 16), 10);
+	EXPECT_EQ(stream.tell(), 10);
+	EXPECT_EQ(stream.read(data.data(), 16), 0);
+}
 
 class FilesystemTest : public ::testing::Test
 {
@@ -38,6 +85,33 @@ protected:
 		boost::filesystem::remove_all(directory);
 	}
 };
+
+TEST_F(FilesystemTest, DamagedZipEntryReadsAsEmpty)
+{
+	const auto archive = getDirectory() / "damaged.zip";
+	const std::string name = "entry.txt";
+	{
+		CZipSaver saver(std::make_shared<CDefaultIOApi>(), archive);
+		const std::string content(100, 'a');
+		saver.addFile(name)->write(reinterpret_cast<const ui8 *>(content.data()), content.size());
+	}
+
+	// the data follows the 30-byte local header, the name and the extra field; 0x07 is a reserved deflate block type
+	std::fstream file(archive.c_str(), std::ios::binary | std::ios::in | std::ios::out);
+	file.seekg(28);
+	const int extraLength = file.get();
+	file.seekp(30 + name.size() + extraLength);
+	file.put(0x07);
+	file.close();
+
+	CZipLoader loader("", archive);
+	auto stream = loader.load(ResourcePath(name));
+	std::array<ui8, 16> data{};
+
+	EXPECT_EQ(stream->read(data.data(), data.size()), 0);
+	EXPECT_EQ(stream->tell(), 0);
+	EXPECT_THROW(loader.load(ResourcePath(name))->readAll(), DataLoadingException);
+}
 
 TEST_F(FilesystemTest, RemovesResourceAndUpdatesIndex)
 {

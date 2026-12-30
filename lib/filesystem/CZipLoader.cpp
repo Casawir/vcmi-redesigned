@@ -10,6 +10,7 @@
 #include "StdInc.h"
 #include "CZipLoader.h"
 
+#include "../ExceptionsCommon.h"
 #include "../ScopeGuard.h"
 #include "../texts/TextOperations.h"
 
@@ -60,9 +61,10 @@ bool forEachZipEntry(unzFile archive, const Visitor & visitor)
 }
 }
 
-CZipStream::CZipStream(unzFile file, uint64_t archiveId, unz64_file_pos filepos):
+CZipStream::CZipStream(unzFile file, uint64_t archiveId, unz64_file_pos filepos, const boost::filesystem::path & archiveName):
 	file(file),
-	archiveId(archiveId)
+	archiveId(archiveId),
+	archiveName(archiveName)
 {
 	unzGoToFilePos64(file, &filepos);
 	unzOpenCurrentFile(file);
@@ -86,7 +88,26 @@ CZipStream::~CZipStream()
 
 si64 CZipStream::readMore(ui8 * data, si64 size)
 {
-	return unzReadCurrentFile(file, data, static_cast<unsigned int>(size));
+	const int result = unzReadCurrentFile(file, data, static_cast<unsigned int>(size));
+	if(result < 0)
+	{
+		// minizip error codes are negative; an exception here would cross SDL's C code on the audio thread
+		std::array<char, 1024> entry{};
+		unzGetCurrentFileInfo64(file, nullptr, entry.data(), entry.size() - 1, nullptr, 0, nullptr, 0);
+		readError = "Failed to read '" + std::string(entry.data()) + "' from '" + TextOperations::filesystemPathToUtf8(archiveName) + "', minizip error " + std::to_string(result);
+		logGlobal->error(readError);
+		return 0;
+	}
+	return result;
+}
+
+std::pair<std::unique_ptr<ui8[]>, si64> CZipStream::readAll()
+{
+	auto content = CBufferedStream::readAll();
+	// callers parse the content without checking its size
+	if(!readError.empty())
+		throw DataLoadingException(readError);
+	return content;
 }
 
 si64 CZipStream::getSize()
@@ -155,7 +176,7 @@ std::unique_ptr<CInputStream> CZipLoader::load(const ResourcePath & resourceName
 		handle = unzOpen2_64(archiveName.c_str(), &api);
 	}
 
-	return std::make_unique<CZipStream>(handle, archiveId, filepos);
+	return std::make_unique<CZipStream>(handle, archiveId, filepos, archiveName);
 }
 
 bool CZipLoader::existsResource(const ResourcePath & resourceName) const

@@ -31,7 +31,7 @@ si64 CBufferedStream::read(ui8 * data, si64 size)
 
 	std::copy(start, start + toRead, data);
 	position += toRead;
-	return size;
+	return toRead;
 }
 
 si64 CBufferedStream::seek(si64 position)
