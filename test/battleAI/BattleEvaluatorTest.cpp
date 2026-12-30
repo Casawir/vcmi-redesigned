@@ -1895,7 +1895,21 @@ public:
 	{
 		BattleTestFixture::SetUp();
 		startGame();
-		setupBattle({attackerSideHero, defenderSideHero}, {attackerSideHero, defenderSideHero}, findFirst<CGTownInstance>(), ETerrainId::SAND);
+
+		// BattleStart moves the defending hero's bonus node from townAndVis to the town, so the hero has to be in the town
+		const auto * town = findFirst<CGTownInstance>();
+		ChangeObjPos toTown;
+		toTown.objid = defenderSideHero->id;
+		toTown.nPos = town->visitablePos();
+		toTown.initiator = defenderSideHero->getOwner();
+		gameHandler->sendAndApply(toTown);
+
+		SetHeroesInTown inGarrison;
+		inGarrison.tid = town->id;
+		inGarrison.garrison = defenderSideHero->id;
+		gameHandler->sendAndApply(inGarrison);
+
+		setupBattle({attackerSideHero, defenderSideHero}, {attackerSideHero, defenderSideHero}, town, ETerrainId::SAND);
 		battle()->stacks.clear();
 		useComputerPlayers();
 	}
