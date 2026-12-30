@@ -480,20 +480,25 @@ void CGTownInstance::initObj(IGameRandomizer & gameRandomizer) ///initialize tow
 		creatures.resize(getTown()->creatures.size());
 
 	for (int level = 0; level < getTown()->creatures.size(); level++)
-	{
-		BuildingID buildID = BuildingID(BuildingID::getDwellingFromLevel(level, 0));
-		int upgradeNum = 0;
-
-		for (; getTown()->buildings.count(buildID); upgradeNum++, BuildingID::advanceDwelling(buildID))
-		{
-			if (hasBuilt(buildID) && getTown()->creatures.at(level).size() > upgradeNum)
-				creatures[level].second.push_back(getTown()->creatures[level][upgradeNum]);
-		}
-	}
+		creatures[level].second = getCreaturesOfBuiltDwellings(level);
 	initializeConfigurableBuildings(gameRandomizer);
 	initializeNeutralTownGarrison(gameRandomizer.getDefault());
 	recreateBuildingsBonuses();
 	updateAppearance();
+}
+
+std::vector<CreatureID> CGTownInstance::getCreaturesOfBuiltDwellings(int level) const
+{
+	std::vector<CreatureID> result;
+	BuildingID buildID = BuildingID(BuildingID::getDwellingFromLevel(level, 0));
+	int upgradeNum = 0;
+
+	for (; getTown()->buildings.count(buildID); upgradeNum++, BuildingID::advanceDwelling(buildID))
+	{
+		if (hasBuilt(buildID) && getTown()->creatures.at(level).size() > upgradeNum)
+			result.push_back(getTown()->creatures[level][upgradeNum]);
+	}
+	return result;
 }
 
 void CGTownInstance::initializeNeutralTownGarrison(vstd::RNG & rand)
@@ -1291,6 +1296,22 @@ void CGTownInstance::postDeserialize()
 		{
 			return getTown()->buildings.count(buildID) == 0;
 		});
+
+		// a save keeps the creatures of built dwellings, an update of a mod may take one out of the town
+		const auto & lineup = getTown()->creatures;
+		for(size_t level = 0; level < std::min(creatures.size(), lineup.size()); ++level)
+		{
+			const bool outdated = std::ranges::any_of(creatures[level].second, [&lineup, level](const CreatureID & id)
+			{
+				return !vstd::contains(lineup[level], id);
+			});
+
+			if(outdated)
+			{
+				creatures[level].second = getCreaturesOfBuiltDwellings(level);
+				logGlobal->info("Town %s: level %d now recruits the current creatures of its faction", getNameTextID(), level + 1);
+			}
+		}
 	}
 }
 
