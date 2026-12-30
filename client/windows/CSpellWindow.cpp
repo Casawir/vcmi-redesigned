@@ -62,9 +62,29 @@ static const std::array schoolTabOrder =
 	SpellSchool::ANY
 };
 
-// dark inks, light text is hard to read on the page in letters this small
-static const ColorRGBA ink(45, 24, 6);
-static const ColorRGBA missingInk(150, 16, 8); ///< for a spell or a resource the hero can not pay
+namespace
+{
+/// Label with a dark shadow: FONT_TINY has none, and light letters do not stand out from the page without it
+class CShadowedLabel : public CLabel
+{
+public:
+	using CLabel::CLabel;
+
+	void showAll(Canvas & to) override
+	{
+		const ColorRGBA textColor = color;
+		const Rect textPos = pos;
+
+		color = Colors::BLACK;
+		pos = textPos + Point(1, 1);
+		CLabel::showAll(to);
+
+		color = textColor;
+		pos = textPos;
+		CLabel::showAll(to);
+	}
+};
+}
 
 int getAnimFrameFromSchool(SpellSchool school)
 {
@@ -715,9 +735,9 @@ CSpellWindow::SpellArea::SpellArea(Rect pos, CSpellWindow * owner)
 	image = std::make_shared<CAnimImage>(AnimationPath::builtin("Spells"), 0, 0);
 	image->visible = false;
 
-	name = std::make_shared<CLabel>(39, 70, FONT_TINY, ETextAlignment::CENTER);
-	level = std::make_shared<CLabel>(39, 82, FONT_TINY, ETextAlignment::CENTER);
-	cost = std::make_shared<CLabel>(39, 94, FONT_TINY, ETextAlignment::CENTER);
+	name = std::make_shared<CShadowedLabel>(39, 70, FONT_TINY, ETextAlignment::CENTER);
+	level = std::make_shared<CShadowedLabel>(39, 82, FONT_TINY, ETextAlignment::CENTER);
+	cost = std::make_shared<CShadowedLabel>(39, 94, FONT_TINY, ETextAlignment::CENTER);
 
 	for(auto l : {name, level, cost})
 		l->setAutoRedraw(false);
@@ -922,12 +942,13 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 		const ResourceSet & price = owner->myHero->getSpellResourceCost(mySpell);
 
 		const bool cannotCast = (spellCost > owner->myHero->mana || !owner->myHero->canPaySpellResources(mySpell)) && !owner->onSpellSelect;
-		const ColorRGBA textColor = cannotCast ? missingInk : ink;
+		const ColorRGBA nameColor = cannotCast ? Colors::WHITE : Colors::YELLOW;
+		const ColorRGBA detailColor = cannotCast ? Colors::ORANGE : Colors::WHITE;
 
-		name->color = textColor;
+		name->color = nameColor;
 		name->setText(mySpell->getNameTranslated());
 
-		level->color = textColor;
+		level->color = detailColor;
 		std::string levelTextID = mySpell->getLevel() > 0 ? TextIdentifier("core.genrltxt", 171 + mySpell->getLevel()).get()
 														  : "vcmi.spellBook.zero_level.hint";
 
@@ -949,7 +970,7 @@ void CSpellWindow::SpellArea::setSpell(const CSpell * spell)
 			return;
 		}
 
-		cost->color = textColor;
+		cost->color = detailColor;
 		MetaString costText = MetaString::createFromRawString("%s: %d");
 		costText.replaceTextID("core.genrltxt.387"); // Spell Points
 		costText.replaceNumber(spellCost);
@@ -982,8 +1003,8 @@ void CSpellWindow::SpellArea::showResourcePrice(const ResourceSet & price)
 		const int x = rowStart + i % perRow * (slotWidth + gap);
 		const int centerY = count > 3 ? 82 + i / perRow * 11 : 85;
 		const bool affordable = owner->myInt->cb->getResourceAmount(resource) >= price[resource];
-		resourcePrice.push_back(std::make_shared<CLabel>(x + digitWidth, centerY, FONT_TINY, ETextAlignment::CENTERRIGHT,
-			affordable ? ink : missingInk, std::to_string(price[resource])));
+		resourcePrice.push_back(std::make_shared<CShadowedLabel>(x + digitWidth, centerY, FONT_TINY, ETextAlignment::CENTERRIGHT,
+			affordable ? Colors::WHITE : Colors::ORANGE, std::to_string(price[resource])));
 		resourcePrice.push_back(std::make_shared<CAnimImage>(AnimationPath::builtin("RESOURCE"), resource.getNum(),
 			Rect(x + digitWidth + digitGap, centerY - iconSize / 2, iconSize, iconSize)));
 	}
