@@ -13,7 +13,7 @@
 		"targetType" : "CREATURE",
 		"heroOrder" : { "fallingSword" : true, "usesPerBattle" : 5 },
 		"sounds" : {
-			"cast" : "BALLSHOT"
+			"cast" : "SWRDATTK"
 		},
 		"levels" : {
 			// a spell without legacy data needs every level listed, or "base" is not applied to it
