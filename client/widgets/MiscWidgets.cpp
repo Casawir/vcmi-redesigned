@@ -723,9 +723,13 @@ CCreaturePic::CCreaturePic(int x, int y, const CCreature * cre, bool Big, bool A
 		bg = std::make_shared<CPicture>((*LIBRARY->townh)[faction]->creatureBg120);
 	anim = std::make_shared<CCreatureAnim>(0, 0, cre->animDefName);
 	anim->clipRect(cre->isDoubleWide()?170:150, 155, bg->pos.w, bg->pos.h);
-	// spread wings reach far outside the small picture of the fort, so there a flying unit only stands
+	// spread wings reach far outside the small picture of the fort, so there a flying unit only stands,
+	// unless its flight stays within a few pixels of the picture
+	static constexpr int maxWingOverflow = 15;
 	if(Big || !cre->hasBonusOfType(BonusType::FLYING))
-		anim->startPreview(cre->hasBonusOfType(BonusType::SIEGE_WEAPON));
+		anim->startPreview(cre->hasBonusOfType(BonusType::SIEGE_WEAPON) ? CCreatureAnim::EPreview::WAR_MACHINE : CCreatureAnim::EPreview::CREATURE);
+	else if(anim->flightFits(maxWingOverflow))
+		anim->startPreview(CCreatureAnim::EPreview::FLIGHT);
 
 	for(const Point & shift : {Point(-1, 0), Point(1, 0), Point(0, -1), Point(0, 1)})
 		amountOutline.push_back(std::make_shared<CLabel>(bg->pos.w - 1 + shift.x, bg->pos.h - 1 + shift.y, FONT_MEDIUM, ETextAlignment::BOTTOMRIGHT, Colors::BLACK));

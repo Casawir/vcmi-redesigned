@@ -217,8 +217,12 @@ private:
 	//queue of animations waiting to be displayed
 	std::queue<ECreatureAnimType> queue;
 
+public:
+	enum class EPreview { CREATURE, WAR_MACHINE, FLIGHT };
+
+private:
 	//this function is used as callback if preview flag was set during construction
-	void loopPreview(bool warMachine);
+	void loopPreview(EPreview preview);
 
 public:
 	//change anim to next if queue is not empty, call callback othervice
@@ -227,7 +231,10 @@ public:
 	//add sequence to the end of queue
 	void addLast(ECreatureAnimType newType);
 
-	void startPreview(bool warMachine);
+	void startPreview(EPreview preview);
+
+	/// true if the unit can fly with no flight frame reaching more than maxOverflow pixels past the shown rect
+	bool flightFits(int maxOverflow) const;
 
 	//clear queue and set animation to this sequence
 	void clearAndSet(ECreatureAnimType type);

@@ -485,7 +485,7 @@ CCreatureAnim::CCreatureAnim(int x, int y, const AnimationPath & name, ui8 flags
 	yOffset = 0;
 }
 
-void CCreatureAnim::loopPreview(bool warMachine)
+void CCreatureAnim::loopPreview(EPreview preview)
 {
 	std::vector<ECreatureAnimType> available;
 
@@ -504,11 +504,27 @@ void CCreatureAnim::loopPreview(bool warMachine)
 		ECreatureAnimType::SHOOT_DOWN
 	};
 
-	auto & previewList = warMachine ? machPreviewList : creaPreviewList;
+	static const ECreatureAnimType flightPreviewList[] = { ECreatureAnimType::HOLDING };
 
-	for (auto & elem : previewList)
-		if (anim->size(size_t(elem)))
-			available.push_back(elem);
+	const auto addAvailable = [&](const auto & previewList)
+	{
+		for (auto & elem : previewList)
+			if (anim->size(size_t(elem)))
+				available.push_back(elem);
+	};
+
+	switch(preview)
+	{
+		case EPreview::CREATURE:
+			addAvailable(creaPreviewList);
+			break;
+		case EPreview::WAR_MACHINE:
+			addAvailable(machPreviewList);
+			break;
+		case EPreview::FLIGHT:
+			addAvailable(flightPreviewList);
+			break;
+	}
 
 	size_t rnd = CRandomGenerator::getDefault().nextInt((int)available.size() * 2 - 1);
 
@@ -574,9 +590,29 @@ void CCreatureAnim::reset()
 	set(size_t(ECreatureAnimType::HOLDING));
 }
 
-void CCreatureAnim::startPreview(bool warMachine)
+void CCreatureAnim::startPreview(EPreview preview)
 {
-	callback = std::bind(&CCreatureAnim::loopPreview, this, warMachine);
+	callback = std::bind(&CCreatureAnim::loopPreview, this, preview);
+}
+
+bool CCreatureAnim::flightFits(int maxOverflow) const
+{
+	const Rect shown(xOffset - maxOverflow, yOffset - maxOverflow, pos.w + 2 * maxOverflow, pos.h + 2 * maxOverflow);
+
+	for(auto type : {ECreatureAnimType::MOVE_START, ECreatureAnimType::MOVING, ECreatureAnimType::MOVE_END})
+	{
+		for(size_t i = 0; i < anim->size(size_t(type)); ++i)
+		{
+			const auto image = anim->getImage(i, size_t(type));
+			if(!image)
+				return false;
+
+			const Rect content = image->contentRect();
+			if(content.intersect(shown) != content)
+				return false;
+		}
+	}
+	return anim->size(size_t(ECreatureAnimType::MOVING)) > 0;
 }
 
 void CCreatureAnim::clearAndSet(ECreatureAnimType type)
