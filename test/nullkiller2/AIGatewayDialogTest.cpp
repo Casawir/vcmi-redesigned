@@ -12,6 +12,7 @@
 #include "NullkillerTest.h"
 
 #include "lib/AsyncRunner.h"
+#include "lib/CPlayerState.h"
 #include "lib/IGameSettings.h"
 #include "lib/callback/IClient.h"
 #include "lib/networkPacks/PacksForServer.h"
@@ -93,6 +94,35 @@ TEST_F(Nullkiller2_AIGatewayDialog, answersDialogWithoutTargetTile)
 
 	// server would resolve the question once it applies the answer
 	gateway->status.removeQuestion(QuestionID(55));
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, theMainHeroTakesExperienceFromAChestUnderGoldPressure)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder.size(36, false).playerActive(PLAYER).hero({5, 5, 0}, HeroTypeID(0), PLAYER).town({9, 5, 0}, FactionID::CASTLE, PLAYER);
+	startWithMap(std::move(builder));
+	// dwellings with creatures to buy and no gold
+	auto * town = findAll<CGTownInstance>().front();
+	town->addBuilding(BuildingID::DWELL_LVL_7);
+	town->creatures.at(6).second = {town->getTown()->creatures.at(6).front()};
+	grantResources(PLAYER, GameResID::GOLD, -gameState()->players.at(PLAYER).resources[GameResID::GOLD]);
+
+	AnswerRecordingClient client;
+	auto gateway = makeGateway(PLAYER, &client);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+	ASSERT_TRUE(ai.buildAnalyzer->isGoldPressureOverMax());
+
+	const auto * hero = findHeroByOwner(PLAYER);
+	ai.setActive(hero, hero->visitablePos());
+	const std::vector<Component> chest = {Component(ComponentType::RESOURCE, GameResID(GameResID::GOLD), 1000), Component(ComponentType::EXPERIENCE, 500)};
+	gateway->showBlockingDialog("treasure chest", chest, QuestionID(7), 0, true, false, false);
+	gateway->asyncTasks->wait();
+	gateway->status.removeQuestion(QuestionID(7));
+
+	// the components are numbered from 1, experience is the second
+	ASSERT_EQ(client.answers.size(), 1u);
+	EXPECT_EQ(client.answers.front().reply, 2);
 }
 
 // the base skills below are what the hero has when asked: the rolled one is already raised

@@ -816,11 +816,11 @@ void AIGateway::showBlockingDialog(const std::string & text, const std::vector<C
 				std::unique_lock mxLock(nullkiller->aiStateMutex);
 
 				// TODO: Find better way to understand it is Chest of Treasures
+				// also under gold pressure: the main hero's levels are worth more than the gold of a chest
 				if(heroPtr.isVerified()
 					&& components.size() == 2
 					&& components.front().type == ComponentType::RESOURCE
-					&& (nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) != HeroRole::MAIN
-						|| nullkiller->buildAnalyzer->isGoldPressureOverMax()))
+					&& nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) != HeroRole::MAIN)
 				{
 					sel = 1;
 				}
