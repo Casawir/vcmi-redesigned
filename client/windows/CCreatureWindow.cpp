@@ -501,6 +501,11 @@ CStackWindow::CommanderMainSection::CommanderMainSection(CStackWindow * owner, i
 				stackWindow->setSelection(index, icon);
 			};
 		}
+		else if(stackWindow->info->levelupInfo)
+		{
+			// the level-up question holds back dialogs, so a left click would show its text only after the window closes
+			icon->removeUsedEvents(LCLICK);
+		}
 
 		skillIcons.push_back(icon);
 	}
@@ -516,6 +521,10 @@ CStackWindow::CommanderMainSection::CommanderMainSection(CStackWindow * owner, i
 		const auto commanderArt = equippedArtifact.second.getArt();
 		assert(commanderArt);
 		auto artPlace = std::make_shared<CCommanderArtPlace>(artPos, stackWindow->info->owner, equippedArtifact.first, commanderArt->getTypeId());
+		// closing its "return the artifact?" question marks no dialog as open while the level-up
+		// question still waits, and then the interface drops all input
+		if(stackWindow->info->levelupInfo)
+			artPlace->removeUsedEvents(LCLICK);
 		artifacts.push_back(artPlace);
 	}
 
@@ -697,6 +706,12 @@ CStackWindow::MainSection::MainSection(CStackWindow * owner, int yOffset, bool s
 		luck->set(stackWindow->info->stackNode);
 	}
 
+	if(stackWindow->info->levelupInfo)
+	{
+		morale->removeUsedEvents(LCLICK);
+		luck->removeUsedEvents(LCLICK);
+	}
+
 	if(showExp)
 	{
 		const CStackInstance * stack = stackWindow->info->stackNode;
@@ -707,6 +722,8 @@ CStackWindow::MainSection::MainSection(CStackWindow * owner, int yOffset, bool s
 			expRankIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("PSKIL42"), 4, 0, pos.x, pos.y);
 
 			auto area = std::make_shared<LRClickableAreaWTextComp>(Rect(pos.x, pos.y, 44, 44), ComponentType::EXPERIENCE);
+			if(stackWindow->info->levelupInfo)
+				area->removeUsedEvents(LCLICK);
 			expArea = area;
 			MetaString expText;
 			if(commander->level >= commander->cb->getHeroLevelLimit())
