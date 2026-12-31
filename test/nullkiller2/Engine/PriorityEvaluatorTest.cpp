@@ -17,6 +17,7 @@
 #include "AI/Nullkiller2/Goals/Composition.h"
 #include "AI/Nullkiller2/Goals/ExploreNeighbourTile.h"
 #include "AI/Nullkiller2/Goals/ExecuteHeroChain.h"
+#include "AI/Nullkiller2/Markers/ArmyUpgrade.h"
 #include "AI/Nullkiller2/Markers/ExplorationPoint.h"
 
 #include "mock/TinyH3MBuilder.h"
@@ -25,6 +26,7 @@
 #include "lib/mapObjects/CGCreature.h"
 #include "lib/mapObjects/CGDwelling.h"
 #include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/mapObjects/CGTownInstance.h"
 
 namespace
 {
@@ -558,4 +560,28 @@ TEST(Nullkiller2_Engine_PriorityEvaluator, ordinaryTargetsKeepArmyLossLimit)
 		NK2AI::evaluateMaxArmyLossForConquest(0.35f, 5.25f, false),
 		0.35f)
 		<< "the relaxed loss cap is only for enemy-town conquest";
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, armyWaitingInTownCountsInFullForTheMainHero)
+{
+	startWithMap(makePlannedArmyEvaluationMap());
+	const auto gateway = makeGateway(PLAYER);
+	auto & ai = *gateway->nullkiller;
+	NK2AI::NullkillerTestAccess::prepareState(ai);
+
+	NK2AI::ArmyUpgradeInfo army;
+	army.upgradeValue = 10000;
+	const auto * town = findFirst<CGTownInstance>();
+	const NK2AI::PriorityEvaluator evaluator(&ai);
+	const auto growthFor = [&](const CGHeroInstance * hero)
+	{
+		return evaluator.buildEvaluationContext(NK2AI::Goals::sptr(NK2AI::Goals::ArmyUpgrade(hero, town, army))).armyGrowth;
+	};
+
+	std::map<NK2AI::HeroRole, uint64_t> growth;
+	for(const auto * hero : ai.cc->getHeroesInfo())
+		growth[ai.heroManager->getHeroRoleOrDefaultInefficient(hero)] = growthFor(hero);
+
+	EXPECT_EQ(growth.at(NK2AI::HeroRole::MAIN), 10000u);
+	EXPECT_EQ(growth.at(NK2AI::HeroRole::SCOUT), 2000u);
 }

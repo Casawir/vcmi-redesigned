@@ -967,8 +967,11 @@ public:
 		const auto & armyUpgrade = dynamic_cast<Goals::ArmyUpgrade &>(*task);
 		const uint64_t additionalArmyStrength = armyUpgrade.getUpgradeValue();
 
-		// No strategical value and reduce the strength a bit to don't explode the final score so nothing else gets done by no one
-		evaluationContext.armyGrowth = additionalArmyStrength / 5.0f;
+		const auto * heroManager = evaluationContext.evaluator.aiNk->heroManager.get();
+		const bool forMainHero = heroManager->getHeroRoleOrDefaultInefficient(armyUpgrade.hero) == HeroRole::MAIN;
+
+		// No strategical value. Other heroes count a fifth of the strength, so that their upgrades do not outscore everything else
+		evaluationContext.armyGrowth = forMainHero ? additionalArmyStrength : additionalArmyStrength / 5;
 		evaluationContext.isArmyUpgrade = true;
 	}
 };
