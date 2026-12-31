@@ -109,6 +109,9 @@ public:
 	/// Battlefield area available for prompts, excluding visible queue and side panels.
 	Rect controllerPromptArea(Rect field) const;
 
+	/// Asks to load the quick save, on the turn of a player while nothing is animated
+	void proposeQuickLoad();
+
 	/// Closes window once battle finished
 	void close();
 

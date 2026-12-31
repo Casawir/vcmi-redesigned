@@ -13,6 +13,7 @@
 
 #include "../gui/CIntObject.h"
 
+class CButton;
 class CFilledTexture;
 class TransparentFilledRectangle;
 class CToggleButton;
@@ -25,10 +26,17 @@ private:
 	std::shared_ptr<CFilledTexture> background;
 	std::shared_ptr<TransparentFilledRectangle> rect;
 	std::vector<std::shared_ptr<CToggleButton>> buttons;
+	/// takes the last slot of the column, away from the actions of the unit
+	std::shared_ptr<CButton> quickLoadButton;
+	std::shared_ptr<CIntObject> quickLoadIcon;
+	/// darkens the icon of the blocked button, whose own frames leave the icon bright
+	std::shared_ptr<TransparentFilledRectangle> quickLoadShade;
 
 	BattleInterface & owner;
 
 	void addButton(const UnitActionButton & button, const BattleActionEntries & entries);
+	void createQuickLoadButton();
+	void updateQuickLoadButton();
 
 	void restoreAllActions();
 	void setActions(int buttonIndex, const BattleActionEntries & newActions);

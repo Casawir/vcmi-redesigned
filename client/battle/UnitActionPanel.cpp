@@ -12,7 +12,9 @@
 
 #include "BattleInterface.h"
 #include "BattleActionsController.h"
+#include "BattleWindow.h"
 
+#include "../CServerHandler.h"
 #include "../GameEngine.h"
 #include "events/InputHandler.h"
 #include "../gui/WindowHandler.h"
@@ -25,6 +27,7 @@
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
+#include "../../lib/filesystem/Filesystem.h"
 #include "../../lib/json/JsonUtils.h"
 #include "../../lib/mapObjects/CGHeroInstance.h"
 #include "../../lib/spells/CSpell.h"
@@ -41,6 +44,32 @@ UnitActionPanel::UnitActionPanel(BattleInterface & owner)
 	pos = Rect(0, 0, 52, 600);
 	background = std::make_shared<CFilledTexture>(ImagePath::builtin("DIBOXBCK"), pos);
 	rect = std::make_shared<TransparentFilledRectangle>(Rect(0, 0, pos.w + 1, pos.h + 1), ColorRGBA(0, 0, 0, 0), ColorRGBA(241, 216, 120, 255));
+	createQuickLoadButton();
+}
+
+void UnitActionPanel::createQuickLoadButton()
+{
+	const Point position(2, 7 + 50 * (ACTION_SLOTS - 1));
+
+	quickLoadButton = std::make_shared<CButton>(position, AnimationPath::builtin("battleUnitAction"),
+		CButton::tooltipLocalized("vcmi.adventureMap.quickLoad"), [this](){ owner.windowObject->proposeQuickLoad(); });
+
+	// the icon of the adventure map button comes with a mod, without it an orb of the game is shown
+	const auto mapIcon = ImagePath::builtin("iam-quickload");
+	if(CResourceHandler::get()->existsResource(mapIcon.addPrefix("SPRITES/")))
+		quickLoadIcon = std::make_shared<CPicture>(mapIcon);
+	else
+		quickLoadIcon = std::make_shared<CAnimImage>(AnimationPath::builtin("artifact"), ArtifactID::decode("orbOfDrivingRain"));
+	quickLoadButton->setOverlay(quickLoadIcon);
+	quickLoadShade = std::make_shared<TransparentFilledRectangle>(Rect(position, quickLoadButton->pos.dimensions()), ColorRGBA(0, 0, 0, 144));
+	updateQuickLoadButton();
+}
+
+void UnitActionPanel::updateQuickLoadButton()
+{
+	const bool hasQuickSave = GAME->server().hasQuickSave();
+	quickLoadButton->block(!hasQuickSave);
+	quickLoadShade->setEnabled(!hasQuickSave);
 }
 
 void UnitActionPanel::restoreAllActions()
@@ -99,6 +128,7 @@ void UnitActionPanel::setPossibleActions(const BattleActionEntries & newActions)
 	OBJECT_CONSTRUCTION;
 
 	buttons.clear();
+	updateQuickLoadButton();
 
 	std::vector<std::pair<UnitActionButton, BattleActionEntries>> groups;
 
