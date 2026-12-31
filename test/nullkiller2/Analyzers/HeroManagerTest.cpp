@@ -275,6 +275,21 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, anOwnedSkillThatGrantsALevelBea
 	EXPECT_EQ(chosen(support, {SecondarySkill::EAGLE_EYE, granting}, {SecondarySkill::EAGLE_EYE, granting}), granting);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, onlyTheFightingHeroTakesASkillThatGrantsALevelFirst)
+{
+	startGame();
+
+	const SecondarySkill granting(SecondarySkill::decode("vcmi-test:levelGranting"));
+	ASSERT_TRUE(granting.toSkill()->grantsLevelUp());
+
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::EARTH_MAGIC, granting}), granting);
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::LOGISTICS, granting}), SecondarySkill::LOGISTICS);
+
+	// at the level limit the skill grants no level
+	fighter->level = gameState()->getHeroLevelLimit();
+	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::EARTH_MAGIC, granting}), SecondarySkill::EARTH_MAGIC);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroSpecialtyCountsForASkill)
 {
 	// Orrin's specialty is archery

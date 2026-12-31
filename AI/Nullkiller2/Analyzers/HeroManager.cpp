@@ -331,19 +331,22 @@ std::optional<PrimarySkill> HeroManager::selectPrimarySkill(const HeroPtr & hero
 int HeroManager::selectBestSkillIndex(const HeroPtr & heroPtr, const std::vector<SecondarySkill> & skills) const
 {
 	const auto * hero = heroPtr.getUnverified();
-	const auto & evaluator = isFighter(heroPtr) ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
+	const bool fighter = isFighter(heroPtr);
+	const auto & evaluator = fighter ? fighterLevelUpEvaluator : supportLevelUpEvaluator;
 	const bool wholeList = offersEverySkill(hero, skills);
 	int result = 0;
-	float resultScore = -100;
+	std::pair<bool, float> resultScore(false, -100);
 
 	for(int i = 0; i < skills.size(); i++)
 	{
 		auto score = scoreLevelUp(hero, skills[i], evaluator.evaluateSecSkill(hero, skills[i]), wholeList);
 		// added last: the minimum of an owned skill must not swallow the extra level
 		LevelUpGrantingSkillRule().evaluateScore(hero, skills[i], score);
-		if(score > resultScore)
+		// a fighter who can still gain levels takes a skill that grants one before any other offered skill
+		const bool first = fighter && hero->canGainExperience() && skills[i].hasValue() && skills[i].toSkill()->grantsLevelUp();
+		if(std::pair(first, score) > resultScore)
 		{
-			resultScore = score;
+			resultScore = {first, score};
 			result = i;
 		}
 
