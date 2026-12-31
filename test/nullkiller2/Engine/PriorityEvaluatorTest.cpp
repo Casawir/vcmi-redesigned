@@ -17,7 +17,9 @@
 #include "AI/Nullkiller2/Goals/Composition.h"
 #include "AI/Nullkiller2/Goals/ExploreNeighbourTile.h"
 #include "AI/Nullkiller2/Goals/ExecuteHeroChain.h"
+#include "AI/Nullkiller2/Analyzers/ObjectClusterizer.h"
 #include "AI/Nullkiller2/Markers/ArmyUpgrade.h"
+#include "AI/Nullkiller2/Markers/UnlockCluster.h"
 #include "AI/Nullkiller2/Markers/ExplorationPoint.h"
 
 #include "mock/TinyH3MBuilder.h"
@@ -26,6 +28,8 @@
 #include "lib/mapObjects/CGCreature.h"
 #include "lib/mapObjects/CGDwelling.h"
 #include "lib/mapObjects/CGHeroInstance.h"
+#include "lib/mapObjects/CGResource.h"
+#include "lib/mapObjects/MiscObjects.h"
 #include "lib/mapObjects/CGTownInstance.h"
 
 namespace
@@ -584,4 +588,75 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, armyWaitingInTownCountsInFullFor
 
 	EXPECT_EQ(growth.at(NK2AI::HeroRole::MAIN), 10000u);
 	EXPECT_EQ(growth.at(NK2AI::HeroRole::SCOUT), 2000u);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, aGoldMineIsWorthALargerLossToNeutrals)
+{
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2GoldMine")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 100}})
+		.abandonedMine({12, 5, 0})
+		.resource({5, 8, 0}, GameResID::GOLD, 500)
+		.resource({5, 10, 0}, GameResID::GOLD, 500)
+		.resource({5, 12, 0}, GameResID::GOLD, 500)
+		.resource({5, 14, 0}, GameResID::GOLD, 500)
+		.resource({5, 16, 0}, GameResID::GOLD, 500);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	const auto * hero = findHeroByOwner(PLAYER);
+	ASSERT_NE(hero, nullptr);
+	gateway->nullkiller->armyManager->update();
+
+	NK2AI::AIPath path;
+	path.targetHero = hero;
+	path.heroArmy = hero;
+	path.exchangeCount = 1;
+	path.targetObjectDanger = 0;
+	path.armyLoss = 0;
+	path.targetObjectArmyLoss = 0;
+	path.chainMask = 1;
+	auto node = pathNode(*hero, {8, 5, 0});
+	node.cost = 0.5f;
+	path.nodes.push_back(node);
+	gateway->nullkiller->dangerHitMap->updateHitMap();
+
+	const auto contextFor = [&](const CGObjectInstance * target)
+	{
+		return gateway->nullkiller->priorityEvaluator->buildEvaluationContext(sptr(NK2AI::Goals::ExecuteHeroChain(path, target)));
+	};
+	EXPECT_TRUE(contextFor(findFirst<CGMine>()).opensGoldMine);
+	EXPECT_FALSE(contextFor(findFirst<CGResource>()).opensGoldMine);
+
+	// the guard of a cluster stands for the mine behind it
+	const auto cluster = std::make_shared<NK2AI::ObjectCluster>(findFirst<CGResource>());
+	cluster->addObject(findFirst<CGMine>(), path, 1);
+	// the mine is the least wanted of five
+	for(const auto * gold : findAll<CGResource>())
+	{
+		if(gold != cluster->blocker)
+			cluster->addObject(gold, path, 2);
+	}
+	EXPECT_TRUE(gateway->nullkiller->priorityEvaluator->buildEvaluationContext(sptr(NK2AI::Goals::UnlockCluster(cluster, path))).opensGoldMine);
+
+	const auto task = sptr(NK2AI::Goals::Composition()
+		.addNext(NK2AI::Goals::ExplorationPoint({8, 5, 0}, 80))
+		.addNext(NK2AI::Goals::ExecuteHeroChain(path, nullptr)));
+	auto context = gateway->nullkiller->priorityEvaluator->buildEvaluationContext(task);
+	context.powerRatio = 1;
+	// more than is risked for anything else from a neutral guard
+	context.armyLossRatio = 2 * gateway->nullkiller->settings->getMaxNeutralArmyLossTarget();
+
+	const auto worth = [&]()
+	{
+		return gateway->nullkiller->priorityEvaluator->evaluate(task, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER, context);
+	};
+	EXPECT_FLOAT_EQ(worth(), 0.0f);
+	context.opensGoldMine = true;
+	EXPECT_GT(worth(), 0.0f);
 }

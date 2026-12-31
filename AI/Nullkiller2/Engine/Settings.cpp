@@ -33,6 +33,7 @@ namespace NK2AI
 		retreatThresholdAbsolute(10000),
 		safeAttackRatio(1.1),
 		maxNeutralArmyLossTarget(0.1f),
+		maxGoldMineArmyLossTarget(0.5f),
 		maxPass(10),
 		maxPriorityPass(10),
 		pathfinderBucketsCount(1),
@@ -57,6 +58,7 @@ namespace NK2AI
 		retreatThresholdAbsolute = node["retreatThresholdAbsolute"].Float();
 		maxArmyLossTarget = node["maxArmyLossTarget"].Float();
 		maxNeutralArmyLossTarget = node["maxNeutralArmyLossTarget"].Float();
+		maxGoldMineArmyLossTarget = node["maxGoldMineArmyLossTarget"].Float();
 		safeAttackRatio = node["safeAttackRatio"].Float();
 		allowObjectGraph = node["allowObjectGraph"].Bool();
 		updateHitmapOnTileReveal = node["updateHitmapOnTileReveal"].Bool();

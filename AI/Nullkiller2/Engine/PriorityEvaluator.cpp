@@ -114,6 +114,7 @@ EvaluationContext::EvaluationContext(const Nullkiller* aiNk)
 	isArmyUpgrade(false),
 	isHero(false),
 	isEnemy(false),
+	opensGoldMine(false),
 	fightsPlayerOnTheWay(false),
 	isOneWayPortalProbe(false),
 	knownToFail(false),
@@ -923,6 +924,14 @@ int32_t RewardEvaluator::getGoldReward(const CGObjectInstance * target, const CG
 	return 0;
 }
 
+/// A gold mine which is neutral or an enemy's
+static bool isGoldMineToTake(const Nullkiller * aiNk, const CGObjectInstance * target)
+{
+	const auto * mine = dynamic_cast<const CGMine *>(target);
+	return mine && mine->producedResource == GameResID::GOLD
+		&& aiNk->cc->getPlayerRelations(aiNk->playerID, mine->getOwner()) == PlayerRelations::ENEMIES;
+}
+
 class HeroExchangeEvaluator : public IEvaluationContextBuilder
 {
 public:
@@ -1273,6 +1282,7 @@ public:
 			evaluationContext.recruitsAtDwelling = isDwelling && target->getOwner() == hero->getOwner();
 			if (target->ID == Obj::HERO)
 				evaluationContext.isHero = true;
+			evaluationContext.opensGoldMine |= isGoldMineToTake(aiNk, target);
 			if (target->getOwner().isValidPlayer() && aiNk->cc->getPlayerRelations(aiNk->playerID, target->getOwner()) == PlayerRelations::ENEMIES)
 				evaluationContext.isEnemy = true;
 			if (target->ID == Obj::TOWN)
@@ -1331,6 +1341,10 @@ public:
 		{
 			return o1.second.priority > o2.second.priority;
 		});
+
+		// all of them, the rewards below come from the first four only
+		for(const auto & objInfo : objects)
+			evaluationContext.opensGoldMine |= isGoldMineToTake(evaluationContext.evaluator.aiNk, evaluationContext.evaluator.aiNk->cc->getObj(objInfo.first));
 
 		int boost = 1;
 
@@ -1649,9 +1663,12 @@ float PriorityEvaluator::evaluate(
 		float maxWillingToLose = 1.0f;
 		const bool isFightForTownOrAgainstPlayer = evaluationContext.isEnemy || evaluationContext.fightsPlayerOnTheWay
 			|| evaluationContext.isDefend || evaluationContext.conquestValue > 0;
+		const float neutralArmyLossTarget = evaluationContext.opensGoldMine
+			? aiNk->settings->getMaxGoldMineArmyLossTarget()
+			: aiNk->settings->getMaxNeutralArmyLossTarget();
 		const float armyLossTarget = isFightForTownOrAgainstPlayer
 			? aiNk->settings->getMaxArmyLossTarget()
-			: aiNk->settings->getMaxNeutralArmyLossTarget();
+			: neutralArmyLossTarget;
 		if(!amIWithoutCastle && evaluationContext.powerRatio > 0)
 		{
 			// Convert the player-wide loss budget to a fraction of the committed army.

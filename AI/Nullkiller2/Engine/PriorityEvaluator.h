@@ -92,6 +92,7 @@ struct DLL_EXPORT EvaluationContext
 	bool isArmyUpgrade;
 	bool isHero;
 	bool isEnemy;
+	bool opensGoldMine; ///< the target is a gold mine to take, or the guard of a cluster that holds one
 	bool fightsPlayerOnTheWay; ///< the path goes through a hero or a garrison of an enemy player
 	bool isOneWayPortalProbe;
 	bool knownToFail; ///< hero chain of the task already failed to reach its destination during this turn

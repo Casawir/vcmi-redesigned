@@ -31,6 +31,7 @@ namespace NK2AI
 		float safeAttackRatio;
 		float maxArmyLossTarget;
 		float maxNeutralArmyLossTarget;
+		float maxGoldMineArmyLossTarget;
 		bool allowObjectGraph;
 		bool useTroopsFromGarrisons;
 		bool updateHitmapOnTileReveal;
@@ -47,6 +48,7 @@ namespace NK2AI
 		float getSafeAttackRatio() const { return safeAttackRatio; }
 		float getMaxArmyLossTarget() const { return maxArmyLossTarget; }
 		float getMaxNeutralArmyLossTarget() const { return maxNeutralArmyLossTarget; }
+		float getMaxGoldMineArmyLossTarget() const { return maxGoldMineArmyLossTarget; }
 		int getMaxRoamingHeroes() const { return maxRoamingHeroes; }
 		int getMaxRoamingHeroesPerTown() const { return maxRoamingHeroesPerTown; }
 		int getMainHeroTurnDistanceLimit() const { return mainHeroTurnDistanceLimit; }

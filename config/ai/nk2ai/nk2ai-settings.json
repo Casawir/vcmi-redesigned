@@ -39,6 +39,7 @@
 	// - example: the higher the value, the higher the chance it will die in a battle
 	// - used for fights for towns, against other players and in defence
 	// maxNeutralArmyLossTarget: the same limit for all other fights, e.g. with wandering creatures
+	// maxGoldMineArmyLossTarget: the limit for a fight with neutral creatures that opens a way to a gold mine
 
 	"maxRoamingHeroes" : 3,
 	"maxRoamingHeroesPerTown" : 1,
@@ -58,5 +59,6 @@
 	"retreatThresholdAbsolute" : 10000,
 	"safeAttackRatio" : 1.1,
 	"maxArmyLossTarget" : 0.2,
-	"maxNeutralArmyLossTarget" : 0.1
+	"maxNeutralArmyLossTarget" : 0.1,
+	"maxGoldMineArmyLossTarget" : 0.5
 }
