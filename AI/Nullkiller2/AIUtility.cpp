@@ -671,6 +671,11 @@ int getDuplicatingSlots(const CArmedInstance * army)
 	return duplicatingSlots;
 }
 
+bool isAlternateOf(CreatureID creature, CreatureID upgrade)
+{
+	return vstd::contains(upgrade.toCreature()->upgrades, creature);
+}
+
 // todo: move to obj manager
 bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGObjectInstance * obj)
 {
@@ -756,8 +761,12 @@ bool shouldVisit(const Nullkiller * aiNk, const CGHeroInstance * hero, const CGO
 	{
 		for(const auto & slot : hero->Slots())
 		{
-			if(slot.second->getType()->hasUpgrades())
-				return true; //TODO: check price?
+			const auto creature = slot.second->getCreatureID();
+			for(const auto upgrade : creature.toCreature()->upgrades)
+			{
+				if(!isAlternateOf(creature, upgrade))
+					return true; //TODO: check price?
+			}
 		}
 		return false;
 	}

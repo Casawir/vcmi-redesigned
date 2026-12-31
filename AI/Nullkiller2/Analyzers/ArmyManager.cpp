@@ -687,6 +687,11 @@ std::vector<StackUpgradeInfo> ArmyManager::getHillFortUpgrades(const CCreatureSe
 		CreatureID initial = creature.second->getCreatureID();
 		auto possibleUpgrades = initial.toCreature()->upgrades;
 
+		vstd::erase_if(possibleUpgrades, [initial](CreatureID creID) -> bool
+		{
+			return isAlternateOf(initial, creID);
+		});
+
 		if(possibleUpgrades.empty())
 			continue;
 
@@ -720,7 +725,7 @@ std::vector<StackUpgradeInfo> ArmyManager::getDwellingUpgrades(const CCreatureSe
 			for(auto pair : dwelling->creatures)
 			{
 				if(vstd::contains(pair.second, creID))
-					return false;
+					return isAlternateOf(initial, creID);
 			}
 
 			return true;

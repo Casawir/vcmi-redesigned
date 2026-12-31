@@ -203,6 +203,9 @@ int64_t getArtifactScoreForHero(const CGHeroInstance * hero, const CArtifact * t
 int64_t getPotentialArtifactScore(const CArtifact * art);
 bool townHasFreeTavern(const CGTownInstance * town);
 
+/// True if `upgrade` upgrades back into `creature`: the two are alternates, and the AI does not exchange one for the other
+bool isAlternateOf(CreatureID creature, CreatureID upgrade);
+
 uint64_t getHeroArmyStrengthWithCommander(const CGHeroInstance * hero, const CCreatureSet * heroArmy, int fortLevel = 0);
 
 uint64_t timeElapsed(std::chrono::time_point<std::chrono::high_resolution_clock> start);

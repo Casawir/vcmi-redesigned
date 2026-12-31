@@ -9,6 +9,7 @@
 #include "StdInc.h"
 
 #include "AI/Nullkiller2/AIGateway.h"
+#include "AI/Nullkiller2/Analyzers/ArmyManager.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
 
 #include "mock/GameHandlerTestClient.h"
@@ -49,6 +50,33 @@ public:
 private:
 	std::vector<ArtifactPosition> & slots;
 	const std::vector<ArtifactPosition> original;
+};
+
+/// Makes two creatures alternates of each other for the time of a test, as a mod's alternate upgrade is
+class Alternates
+{
+public:
+	Alternates(CreatureID first, CreatureID second)
+		: first(const_cast<CCreature *>(first.toCreature()))
+		, second(const_cast<CCreature *>(second.toCreature()))
+		, firstUpgrades(this->first->upgrades)
+		, secondUpgrades(this->second->upgrades)
+	{
+		this->first->upgrades.insert(second);
+		this->second->upgrades.insert(first);
+	}
+
+	~Alternates()
+	{
+		first->upgrades = firstUpgrades;
+		second->upgrades = secondUpgrades;
+	}
+
+private:
+	CCreature * first;
+	CCreature * second;
+	const std::set<CreatureID> firstUpgrades;
+	const std::set<CreatureID> secondUpgrades;
 };
 
 class Nullkiller2_TownVisit : public NullkillerTest
@@ -232,6 +260,31 @@ TEST_F(Nullkiller2_TownVisit, mainHeroKeepsUnitsThatOnlyTakeTheMoraleBonus)
 	const auto * hero = visitTownWith(MAIN_POS, 0);
 
 	EXPECT_EQ(hero->stacksCount(), 2);
+}
+
+TEST_F(Nullkiller2_TownVisit, stackIsNotExchangedForItsAlternate)
+{
+	start(FactionID::CASTLE, "griffin");
+	const auto pikeman = CreatureID(CreatureID::decode("pikeman"));
+	const auto halberdier = CreatureID(CreatureID::decode("halberdier"));
+	// stands in for an alternate which the AI rates higher than the stack
+	const auto swordsman = CreatureID(CreatureID::decode("swordsman"));
+	const Alternates alternates(halberdier, swordsman);
+	findHeroAt(MAIN_POS)->setCreature(SlotID(1), halberdier, 10);
+	findHeroAt(MAIN_POS)->setCreature(SlotID(2), pikeman, 10);
+	auto * town = expectAt<CGTownInstance>(TOWN_POS);
+	town->creatures.at(0) = {0, {pikeman, halberdier, swordsman}};
+
+	const auto * hero = visitTownWith(MAIN_POS, 20000);
+	gateway->makePossibleUpgrades(hero);
+
+	EXPECT_EQ(hero->getCreature(SlotID(1))->getId(), halberdier);
+	// an ordinary upgrade is still taken, and it ends at the usual creature or the alternate, without a swap after it
+	EXPECT_EQ(hero->getCreature(SlotID(2))->getId(), halberdier);
+	// nor does a swap count as something to walk to the town for
+	TResources resources;
+	resources[EGameResID::GOLD] = 100000;
+	EXPECT_EQ(gateway->nullkiller->armyManager->calculateCreaturesUpgrade(hero, town, resources).upgradeValue, 0);
 }
 
 TEST_F(Nullkiller2_TownVisit, necromancerTurnsCheapUnitsIntoSkeletons)

@@ -942,8 +942,17 @@ bool AIGateway::makePossibleUpgrades(const CArmedInstance * obj)
 
 				if(upgradeInfo.hasUpgrades())
 				{
-					// creature at given slot might have alternative upgrades, pick best one
-					CreatureID upgID = *vstd::maxElementByFun(upgradeInfo.getAvailableUpgrades(), [](const CreatureID & id)
+					auto upgrades = upgradeInfo.getAvailableUpgrades();
+					vstd::erase_if(upgrades, [&upgradeInfo](CreatureID id)
+						{
+							return isAlternateOf(upgradeInfo.oldID, id);
+						});
+
+					if(upgrades.empty())
+						break;
+
+					// creature at given slot might have several upgrades, pick best one
+					CreatureID upgID = *vstd::maxElementByFun(upgrades, [](const CreatureID & id)
 						{
 							return LIBRARY->creh->getCombatValue().getAIValue(id.toCreature());
 						});
