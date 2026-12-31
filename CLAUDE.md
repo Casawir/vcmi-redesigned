@@ -28,7 +28,7 @@
     cmake --build build -j4
     cd build/bin && XDG_DATA_HOME=<tmp>/data XDG_CONFIG_HOME=<tmp>/config XDG_CACHE_HOME=<tmp>/cache ./vcmitest
 
-`<tmp>/data/vcmi/Data` links to the Heroes III data. With Polish data 7 tests fail without any change: two in `CGCreatureJoiningTest`, four `AcidBreathTest` cases and one `DeathStareTest` case.
+`<tmp>/data/vcmi/Data` links to the Heroes III data. Creature and spell names come from that data in its language, so a test builds an expected text from text IDs (`MetaString`) instead of writing the English sentence.
 
 For ownership, lifetime or index changes, also run the tests in `build-asan`: `CMAKE_BUILD_TYPE=Debug`, `-O1 -g1 -fsanitize=address -fno-omit-frame-pointer`, client, launcher and editor off, `ASAN_OPTIONS=detect_leaks=0`.
 

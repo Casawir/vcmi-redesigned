@@ -63,7 +63,14 @@ TEST_F(CGCreatureJoiningTest, PartialJoinForGoldNamesJoiningAndTotalCountAndWhol
 	monster->joiningPercentage = 50;
 	monster->joinOnlyForMoney = true;
 
-	EXPECT_EQ(offerText(monster), "5 of the 10 Pikemen will join your army for the sum of 600 gold. Do you accept?");
+	// creature names come from the H3 data, so their language depends on the installed game
+	MetaString expected;
+	expected.appendTextID("vcmi.adventureMap.monsterJoinPartialForGold");
+	expected.replaceNumber(5);
+	expected.replaceNumber(10);
+	expected.replaceNamePlural(pikeman);
+	expected.replaceNumber(600);
+	EXPECT_EQ(offerText(monster), expected.toString(LIBRARY->staticTexts()));
 }
 
 TEST_F(CGCreatureJoiningTest, PartialFreeJoinNamesJoiningAndTotalCount)
@@ -72,7 +79,12 @@ TEST_F(CGCreatureJoiningTest, PartialFreeJoinNamesJoiningAndTotalCount)
 	ASSERT_NE(monster, nullptr);
 	monster->joiningPercentage = 50;
 
-	EXPECT_EQ(offerText(monster), "{Followers}\n\n5 of the 10 Pikemen with a desire for greater glory wish to join you. Do you accept?");
+	MetaString expected;
+	expected.appendTextID("vcmi.adventureMap.monsterJoinPartial");
+	expected.replaceNumber(5);
+	expected.replaceNumber(10);
+	expected.replaceNamePlural(pikeman);
+	EXPECT_EQ(offerText(monster), expected.toString(LIBRARY->staticTexts()));
 }
 
 TEST_F(CGCreatureJoiningTest, WholeStackJoinForGoldKeepsOriginalText)

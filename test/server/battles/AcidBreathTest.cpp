@@ -20,7 +20,6 @@ struct AcidBreathCase
 	const char * name;
 	int defendingCreature;
 	int64_t expectedDamage;
-	const char * expectedLogLine;
 };
 
 }
@@ -76,6 +75,14 @@ TEST_P(AcidBreathTest, dealsExpectedDamage)
 	const auto casts = server.castsOf(SpellID::ACID_BREATH_DAMAGE);
 	ASSERT_FALSE(casts.empty()) << scenario.name << ": acid breath never triggered";
 
+	// spell and creature names come from the H3 data, so their language depends on the installed game
+	MetaString damageLine;
+	damageLine.appendTextID("vcmi.battleWindow.log.damageToTarget.1");
+	damageLine.replaceName(SpellID(SpellID::ACID_BREATH_DAMAGE));
+	damageLine.replaceNamePlural(CreatureID(scenario.defendingCreature));
+	damageLine.replaceNumber(scenario.expectedDamage);
+	const std::string expectedLogLine = damageLine.toString(LIBRARY->staticTexts());
+
 	for(const auto & cast : casts)
 	{
 		EXPECT_EQ(cast.damage, scenario.expectedDamage) << scenario.name;
@@ -84,7 +91,7 @@ TEST_P(AcidBreathTest, dealsExpectedDamage)
 		// so only the damage line is the same every time. The line about the dead is there exactly
 		// when the damage killed somebody, and starts with the newline that H3 puts in front of it
 		ASSERT_FALSE(cast.logLines.empty()) << scenario.name;
-		EXPECT_EQ(cast.logLines.front(), scenario.expectedLogLine) << scenario.name;
+		EXPECT_EQ(cast.logLines.front(), expectedLogLine) << scenario.name;
 		EXPECT_EQ(cast.logLines.size(), cast.killed > 0 ? 2u : 1u) << scenario.name;
 
 		if(cast.killed > 0)
@@ -119,9 +126,9 @@ constexpr int diamondGolem = 117;
 // target with no magic damage reduction. Golems reduce it by their own percentage, which is why
 // they are here: the ability is cast as a spell, and a script dealing raw damage would skip that.
 INSTANTIATE_TEST_SUITE_P(Scenarios, AcidBreathTest, ::testing::Values(
-	AcidBreathCase{"plainTarget",  pikeman,      250, "The Acid breath does 250 damage to the Pikemen."},
-	AcidBreathCase{"ironGolem",    ironGolem,     62, "The Acid breath does 62 damage to the Iron Golems."},
-	AcidBreathCase{"goldGolem",    goldGolem,     37, "The Acid breath does 37 damage to the Gold Golems."},
-	AcidBreathCase{"diamondGolem", diamondGolem,  12, "The Acid breath does 12 damage to the Diamond Golems."}
+	AcidBreathCase{"plainTarget",  pikeman,      250},
+	AcidBreathCase{"ironGolem",    ironGolem,     62},
+	AcidBreathCase{"goldGolem",    goldGolem,     37},
+	AcidBreathCase{"diamondGolem", diamondGolem,  12}
 ),
 	[](const ::testing::TestParamInfo<AcidBreathCase> & info) { return info.param.name; });
