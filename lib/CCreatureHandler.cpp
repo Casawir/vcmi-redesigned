@@ -84,6 +84,48 @@ const IBonusBearer * CCreature::getBonusBearer() const
 	return this;
 }
 
+BonusList CCreature::getAbilities() const
+{
+	const auto own = getBonuses(Selector::all);
+	const BonusList undecided;
+	BonusList abilities = *own;
+
+	for(const auto & bonus : getExportedBonusList())
+	{
+		// stack experience is a property of a stack of some rank, not of the creature
+		if(bonus->source == BonusSource::STACK_EXPERIENCE)
+			continue;
+
+		bool leftOut = false;
+
+		if(bonus->propagator)
+		{
+			leftOut = !vstd::contains(*own, bonus);
+		}
+		else if(bonus->limiter)
+		{
+			const bool applied = std::any_of(own->begin(), own->end(), [&bonus](const auto & b)
+			{
+				// an updater puts a copy into getBonuses(), with the same limiter
+				const bool copy = b->limiter == bonus->limiter;
+				// stacking keeps only the strongest bonus of a group
+				const bool stackedAway = !bonus->stacking.empty() && bonus->stacking != "ALWAYS" && b->stacking == bonus->stacking
+					&& b->valType == bonus->valType && std::abs(b->val) >= std::abs(bonus->val);
+
+				return b->type == bonus->type && b->subtype == bonus->subtype && (copy || stackedAway);
+			});
+
+			// asked only for the rest: here the limiter sees the list after stacking, which can change its decision
+			leftOut = !applied && bonus->limiter->limit({*bonus, *this, *own, undecided}) != ILimiter::EDecision::ACCEPT;
+		}
+
+		if(leftOut)
+			abilities.push_back(bonus);
+	}
+
+	return abilities;
+}
+
 int32_t CCreature::getAdvMapAmountMin() const
 {
 	return ammMin;

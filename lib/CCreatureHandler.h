@@ -138,6 +138,9 @@ public:
 	CreatureID getId() const override;
 	const IBonusBearer * getBonusBearer() const override;
 
+	/// getBonuses() and the abilities that it leaves out: ones propagated to other nodes and ones behind a limiter that does not apply to the creature itself
+	BonusList getAbilities() const;
+
 	int32_t getAdvMapAmountMin() const override;
 	int32_t getAdvMapAmountMax() const override;
 	int32_t getAIValue() const override;

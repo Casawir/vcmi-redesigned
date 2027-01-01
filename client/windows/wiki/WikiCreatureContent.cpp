@@ -296,13 +296,16 @@ std::vector<std::shared_ptr<CIntObject>> buildCreatureContent( // NOSONAR (compl
 		std::vector<AbilityRow> abilityRows;
 		std::set<std::tuple<int, int, std::string>> seen;
 
-		auto bonusList = creature->getBonuses(Selector::all);
-		for(const auto & b : *bonusList)
+		const auto applied = creature->getBonuses(Selector::all);
+		for(const auto & b : creature->getAbilities())
 		{
 			if(b->hidden) continue;
+			// the creature has a total only for the bonuses that apply to it
 			const std::string text = !b->description.empty()
 				? b->description.toString(&GAME->translator())
-				: LIBRARY->bth->bonusToString(b, creature);
+				: vstd::contains(*applied, b)
+					? LIBRARY->bth->bonusToString(b, creature)
+					: LIBRARY->bth->bonusToString(b);
 			if(text.empty()) continue;
 			const auto key = std::make_tuple(static_cast<int>(b->type), b->subtype.getNum(), text);
 			if(!seen.insert(key).second) continue;
