@@ -725,6 +725,24 @@ void BattleStacksController::stackAttacking( const StackAttackInfo & info )
 		});
 	}
 
+	const auto * creature = attacker->unitType();
+	if (!creature->animation.hitEffect.empty())
+	{
+		BattleHexArray targets;
+		// EffectAnimation shifts a two-hex unit's effect from its head hex, and the attacked hex may be the rear one
+		targets.insert(defender ? defender->getPosition() : tile);
+		for (const auto * secondary : info.secondaryDefender)
+			targets.insert(secondary->getPosition());
+
+		owner.addToAnimationStage(EAnimationEvents::HIT, [this, creature, targets]()
+		{
+			if (!creature->sounds.hit.empty())
+				ENGINE->sound().playSound(creature->sounds.hit);
+
+			addNewAnim(new EffectAnimation(owner, creature->animation.hitEffect, targets));
+		});
+	}
+
 	//return, animation playback will be handled by stacksAreAttacked
 }
 

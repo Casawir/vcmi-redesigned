@@ -105,6 +105,8 @@ public:
 		AnimationPath projectileImageName;
 		std::vector<RayColor> projectileRay;
 
+		AnimationPath hitEffect; ///< played on every target of this creature's attack or shot
+
 	} animation;
 
 	//sound info
@@ -119,6 +121,7 @@ public:
 		AudioPath wince; // attacked but did not die
 		AudioPath startMoving;
 		AudioPath endMoving;
+		AudioPath hit; ///< played together with CreatureAnimation::hitEffect
 	} sounds;
 
 	ArtifactID warMachine;

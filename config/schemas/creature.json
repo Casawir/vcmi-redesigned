@@ -188,6 +188,11 @@
 					"description" : "File with animation of this creature on adventure map",
 					"format" : "animationFile"
 				},
+				"hitEffect" : {
+					"type" : "string",
+					"description" : "Animation played on every target of this creature's attack or shot",
+					"format" : "animationFile"
+				},
 				"mapMask" : {
 					"type" : "array",
 					"items" : { "type" : "string" },
@@ -324,7 +329,8 @@
 				"move" :        { "type" : "string", "format" : "soundFile" },
 				"shoot" :       { "type" : "string", "format" : "soundFile" },
 				"cast" :        { "type" : "string", "format" : "soundFile" },
-				"wince" :       { "type" : "string", "format" : "soundFile" }
+				"wince" :       { "type" : "string", "format" : "soundFile" },
+				"hit" :         { "type" : "string", "format" : "soundFile" }
 			}
 		},
 		"stackExperience" : {

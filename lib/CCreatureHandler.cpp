@@ -826,6 +826,8 @@ void CCreatureHandler::loadCreatureJson(LibraryLoadContext & context, CCreature 
 	for(const JsonNode & value : config["graphics"]["missile"]["ray"].Vector())
 		creature->animation.projectileRay.push_back(RayColor::fromJson(value));
 
+	creature->animation.hitEffect = AnimationPath::fromJson(config["graphics"]["hitEffect"]);
+
 	creature->special = config["special"].Bool() || config["disabled"].Bool();
 	creature->excludeFromRandomization = config["excludeFromRandomization"].Bool();
 
@@ -839,6 +841,7 @@ void CCreatureHandler::loadCreatureJson(LibraryLoadContext & context, CCreature 
 	creature->sounds.wince = AudioPath::fromJson(sounds["wince"]);
 	creature->sounds.startMoving = AudioPath::fromJson(sounds["startMoving"]);
 	creature->sounds.endMoving = AudioPath::fromJson(sounds["endMoving"]);
+	creature->sounds.hit = AudioPath::fromJson(sounds["hit"]);
 }
 
 namespace

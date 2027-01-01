@@ -162,6 +162,9 @@ In order to make functional creature you also need:
 			// This is H3 behaviour, likely for proper synchronization of attack/defense animations
 			"attack" : 1.00,
 		},
+		// optional animation played on every target of this creature's attack or shot
+		"hitEffect" : "",
+
 		"missile" :
 		{
 			// name of file for missile
@@ -218,7 +221,9 @@ In order to make functional creature you also need:
 		
 		// Creature start/end movement or teleports
 		"startMoving" : "",
-		"endMoving" : ""
+		"endMoving" : "",
+		// Plays together with graphics.hitEffect
+		"hit" : ""
 	},
 	
 	// Stack experience, using bonus system
