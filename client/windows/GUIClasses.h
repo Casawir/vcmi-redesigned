@@ -178,6 +178,10 @@ class CLevelWindow : public CWindowObject
 	void createSkillGrid();
 	/// icon of the skill at this place of the grid, or an empty frame for -1
 	void showStartingSkillIcon(int index);
+	/// every choice the window asks for is made
+	bool choiceComplete();
+	/// blocks the OK button until the choice is complete
+	void updateOkButton();
 	void submitSelection();
 	void answer(ui32 selection);
 

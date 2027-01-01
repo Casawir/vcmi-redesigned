@@ -624,6 +624,7 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 	portrait->addClickCallback(nullptr);
 	portrait->addRClickCallback([hero = hero](){ ENGINE->windows().createAndPushWindow<CRClickPopupInt>(std::make_shared<CHeroWindow>(hero)); });
 	ok = std::make_shared<CButton>(Point(296, gridExtension ? 413 + GRID_EXTRA_HEIGHT : 413), AnimationPath::builtin("IOKAY"), CButton::tooltip(), std::bind(&CLevelWindow::submitSelection, this), EShortcut::GLOBAL_ACCEPT);
+	updateOkButton();
 
 	//%s has gained a level.
 	MetaString mainTitleText;
@@ -685,8 +686,8 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 			comp->pos.w = widest;
 		}
 
-		// the level can not be accepted before the player picks, so nothing starts selected and OK is blocked
-		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), [this](int picked){ ok->block(picked < 0); }, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
+		// the level can not be accepted before the player picks, so nothing starts selected
+		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), [this](int){ updateOkButton(); }, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
 		primaryBox->deselect();
 		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
 			primaryFrames[i]->moveTo(comps[i]->image->pos.topLeft() - Point(3, 2));
@@ -749,7 +750,10 @@ void CLevelWindow::createSkillBox()
 			comps.push_back(comp);
 		}
 
-		box = std::make_shared<CComponentBox>(comps, Rect(75, 300, pos.w - 150, 100));
+		box = std::make_shared<CComponentBox>(comps, Rect(75, 300, pos.w - 150, 100), [this](int){ updateOkButton(); });
+		// a single offered skill is not a choice, so only it stays selected
+		if(comps.size() > 1)
+			box->deselect();
 	}
 
 	setRedrawParent(true);
@@ -820,6 +824,7 @@ void CLevelWindow::createSkillGrid()
 			skillGrid[i]->select(true);
 			skillName->setText(name);
 			showStartingSkillIcon(i);
+			updateOkButton();
 			redraw();
 		};
 		comp->onChoose = std::bind(&CLevelWindow::submitSelection, this);
@@ -843,41 +848,40 @@ void CLevelWindow::showStartingSkillIcon(int index)
 	redraw();
 }
 
+bool CLevelWindow::choiceComplete()
+{
+	if(primaryBox && primaryBox->selectedIndex() < 0)
+		return false;
+	if(box)
+		return box->selectedIndex() >= 0;
+	return skillGrid.empty() || gridSelection >= 0;
+}
+
+void CLevelWindow::updateOkButton()
+{
+	// the skill box is built, and selects its first skill, before the button
+	if(ok)
+		ok->block(!choiceComplete());
+}
+
 void CLevelWindow::submitSelection()
 {
 	if(!selectionSubmitted)
 	{
 		// a double click on a secondary skill also gets here, while the OK button is blocked
-		if(primaryBox && primaryBox->selectedIndex() < 0)
+		if(!choiceComplete())
 			return;
-
-		int idx = -1;
-
-		if(box)
-			idx = box->selectedIndex();
-		else if(!skillGrid.empty())
-			idx = gridSelection;
 
 		// the server takes the picked primary skill in the answer: skill + choices * (primary + 1)
 		const int primaryPart = primaryBox ? std::max<int>(1, skills.size()) * (primaryBox->selectedIndex() + 1) : 0;
 
-		// If there are skills available, we must not close without producing a valid choice
-		// For a single available option, auto-pick it
 		if(skills.empty())
 		{
 			answer(primaryPart);
 		}
 		else
 		{
-			if(idx == -1)
-			{
-				if(skills.size() == 1)
-					idx = 0;
-				else
-					return; // require explicit selection
-			}
-
-			const auto & chosen = sortedSkills.at(idx);
+			const auto & chosen = sortedSkills.at(box ? box->selectedIndex() : gridSelection);
 			auto it = std::find(skills.begin(), skills.end(), chosen);
 
 			answer(primaryPart + std::distance(skills.begin(), it));
