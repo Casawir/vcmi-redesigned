@@ -381,10 +381,8 @@ std::vector<std::shared_ptr<CIntObject>> buildCreatureContent( // NOSONAR (compl
 		};
 		std::vector<DwellingEntry> dwellings;
 
-		static constexpr std::array<int, 4> dwellingObjTypes = {
-			Obj::CREATURE_GENERATOR1, Obj::CREATURE_GENERATOR2,
-			Obj::CREATURE_GENERATOR3, Obj::CREATURE_GENERATOR4
-		};
+		// config defines no object types for CREATURE_GENERATOR2 and CREATURE_GENERATOR3
+		static constexpr std::array<int, 2> dwellingObjTypes = {Obj::CREATURE_GENERATOR1, Obj::CREATURE_GENERATOR4};
 		for(const int objTypeId : dwellingObjTypes)
 		{
 			const MapObjectID objType(objTypeId);

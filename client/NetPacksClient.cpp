@@ -277,9 +277,19 @@ static void dispatchGarrisonChange(CClient & cl, ObjectInstanceID army1, ObjectI
 
 	// army affects movement, e.g. creatures that are not native to the terrain slow the hero down
 	callAllInterfaces(cl, &CGameInterface::invalidatePaths);
+
+	const bool singleArmy = army2 == ObjectInstanceID() || army2 == army1;
+
+	// the army of a Pandora's box or a bank has no owner, but it is rearranged in the garrison window of a player
+	if(singleArmy && obj1->tempOwner == PlayerColor::UNFLAGGABLE)
+	{
+		callAllInterfaces(cl, &IGameEventsReceiver::garrisonsChanged, army1, army2);
+		return;
+	}
+
 	callInterfaceIfPresent(cl, obj1->tempOwner, &IGameEventsReceiver::garrisonsChanged, army1, army2);
 
-	if(army2 != ObjectInstanceID() && army2 != army1)
+	if(!singleArmy)
 	{
 		auto obj2 = cl.gameInfo().tryGetObj(army2);
 		if(!obj2)

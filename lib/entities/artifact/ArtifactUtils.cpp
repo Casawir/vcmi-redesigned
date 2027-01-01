@@ -254,8 +254,15 @@ DLL_LINKAGE std::vector<const CArtifact*> ArtifactUtils::assemblyPossibilities(
 
 DLL_LINKAGE void ArtifactUtils::insertScrrollSpellName(std::string & description, const SpellID & sid)
 {
-	std::string replacement = sid.getNum() >= 0 ? sid.toEntity(LIBRARY)->getNameTranslated()
-												: LIBRARY->generaltexth->translate("artifact.core.spellScroll.spellName.default");
+	// english.json and polish.json leave this text empty, and empty strings are not registered
+	const TextIdentifier unknownSpell("artifact.core.spellScroll.spellName.default");
+
+	std::string replacement;
+	if(sid.getNum() >= 0)
+		replacement = sid.toEntity(LIBRARY)->getNameTranslated();
+	else if(LIBRARY->generaltexth->identifierExists(unknownSpell))
+		replacement = LIBRARY->generaltexth->translate(unknownSpell.get());
+
 	const static std::string placeholder = "[spell name]";
 
 	MetaString text = MetaString::createFromRawString(description);

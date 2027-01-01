@@ -47,10 +47,12 @@ void ButtonBase::update()
 	{
 		// checkbox - has only have two frames: normal and pressed/highlighted
 		// hero movement speed buttons: only three frames: normal, pressed and blocked/highlighted
+		// two-frame buttons have no blocked frame either and keep the current one, so a checkbox still shows its value
+		const size_t stateFrame = stateToIndex[vstd::to_underlying(state)];
 		if (state == EButtonState::HIGHLIGHTED && image->size() < 4)
 			image->setFrame(image->size()-1);
-		else
-			image->setFrame(stateToIndex[vstd::to_underlying(state)]);
+		else if (state != EButtonState::BLOCKED || stateFrame < image->size())
+			image->setFrame(stateFrame);
 	}
 
 	if (isActive())
