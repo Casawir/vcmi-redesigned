@@ -142,10 +142,12 @@ static std::string checkQuickSave(const CGameState & gs, const std::string & pat
 		return std::string("Failed to load quick save: ") + e.what();
 	}
 
-	// initial start info from quick load slot
+	// start info from quick load slot, as it was when the save was written
 	const auto * startInfo1 = mapInfo.scenarioOptionsOfSave.get();
 	// initial start info from game state (not current start info)
 	const auto * startInfo2 = gs.getInitialStartInfo();
+	// the save header holds current start info, so its players are compared with the current ones
+	const auto * currentStartInfo = gs.getStartInfo();
 
 	if(!startInfo1)
 		return "Missing quick load start info.";
@@ -158,11 +160,13 @@ static std::string checkQuickSave(const CGameState & gs, const std::string & pat
 	if(startInfo1->difficulty != startInfo2->difficulty)
 		return "Different difficulty.";
 	const auto & playerInfos1 = startInfo1->playerInfos;
-	const auto & playerInfos2 = startInfo2->playerInfos;
+	const auto & playerInfos2 = currentStartInfo->playerInfos;
 	if(playerInfos1.size() != playerInfos2.size())
 		return "Different number of players.";
+	// connection IDs are not compared: every load from the lobby assigns them anew, and quick load keeps the current ones.
+	// Human or AI control must match: with a human on a color that is eliminated in the save, the load fails after the running game is closed
 	if(!std::equal(playerInfos1.begin(), playerInfos1.end(), playerInfos2.begin(), playerInfos2.end(),
-		[](const auto & p1, const auto & p2) { return p1.first == p2.first && p1.second.connectedPlayerIDs == p2.second.connectedPlayerIDs; }))
+		[](const auto & p1, const auto & p2) { return p1.first == p2.first && p1.second.isControlledByHuman() == p2.second.isControlledByHuman(); }))
 		return "Different players.";
 	return {};
 }
