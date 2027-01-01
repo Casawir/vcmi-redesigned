@@ -301,12 +301,15 @@ std::vector<std::shared_ptr<CIntObject>> buildCreatureContent( // NOSONAR (compl
 		{
 			if(b->hidden) continue;
 			// the creature has a total only for the bonuses that apply to it
-			const std::string text = !b->description.empty()
+			std::string text = !b->description.empty()
 				? b->description.toString(&GAME->translator())
 				: vstd::contains(*applied, b)
 					? LIBRARY->bth->bonusToString(b, creature)
 					: LIBRARY->bth->bonusToString(b);
 			if(text.empty()) continue;
+			const std::string spellEffect = LIBRARY->bth->spellEffectDescription(b);
+			if(!spellEffect.empty())
+				text += "\n\n" + spellEffect;
 			const auto key = std::make_tuple(static_cast<int>(b->type), b->subtype.getNum(), text);
 			if(!seen.insert(key).second) continue;
 			const ImagePath icon = !b->customIconPath.empty()

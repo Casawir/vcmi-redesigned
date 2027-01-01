@@ -333,7 +333,7 @@ CStackWindow::BonusLineSection::BonusLineSection(CStackWindow * owner, size_t li
 
 			description[leftRight] = std::make_shared<CMultiLineLabel>(Rect(position.x + 60, position.y, 137, 50), FONT_TINY, ETextAlignment::TOPLEFT, Colors::WHITE, bi.description);
 			drawBonusSource(leftRight, Point(position.x - 1, position.y - 1), bi);
-			help[leftRight] = std::make_shared<LRClickableAreaWText>(Rect(position.x, position.y, 197, 52), "", bi.description);
+			help[leftRight] = std::make_shared<LRClickableAreaWText>(Rect(position.x, position.y, 197, 52), "", bi.popupText);
 			// right click only: this window also opens in the lobby, without a player interface, and while the level-up question holds back dialogs
 			help[leftRight]->removeUsedEvents(LCLICK);
 		}
@@ -558,16 +558,21 @@ CStackWindow::CommanderMainSection::CommanderMainSection(CStackWindow * owner, i
 				stackWindow->setSelection(skillID, icon);
 			};
 			std::string abilityDescription;
+			std::string spellEffects;
 			for(size_t i = 0; i < bonuses.size(); i++)
 			{
 				if(!abilityDescription.empty())
 					abilityDescription += "\n";
 
 				abilityDescription += LIBRARY->bth->bonusToString(bonuses[i]);
+
+				const std::string spellEffect = LIBRARY->bth->spellEffectDescription(bonuses[i]);
+				if(!spellEffect.empty())
+					spellEffects += "\n\n" + spellEffect;
 			}
 
 			icon->hoverText = abilityDescription;
-			icon->text = abilityDescription;
+			icon->text = abilityDescription + spellEffects;
 
 			if(stackWindow->selectedSkill == static_cast<si32>(skillID))
 				stackWindow->setSelection(skillID, icon);
@@ -995,20 +1000,29 @@ void CStackWindow::initBonusesList()
 	? static_cast<const IBonusBearer*>(info->stack)  // Use CStack in battle
 	: static_cast<const IBonusBearer*>(info->stackNode);  // Use CStackInstance outside of battle
 
-	auto bonusToString = [bonusSource](const std::shared_ptr<Bonus> & bonus) -> std::string
+	const auto applied = bonusSource->getBonuses(Selector::all);
+
+	auto bonusToString = [bonusSource, applied](const std::shared_ptr<Bonus> & bonus) -> std::string
 	{
 		if(!bonus->description.empty())
 			return bonus->description.toString(&GAME->translator());
-		else
+
+		// the stack has a total only for the bonuses that apply to it
+		if(vstd::contains(*applied, bonus))
 			return LIBRARY->getBth()->bonusToString(bonus, bonusSource);
+
+		return LIBRARY->bth->bonusToString(bonus);
 	};
 
-	BonusList receivedBonuses = *bonusSource->getBonuses(Selector::all);
+	BonusList receivedBonuses = *applied;
 	BonusList abilities = info->creature->getExportedBonusList();
 
-	// remove all bonuses that are not propagated away
-	// such bonuses should be present in received bonuses, and if not - this means that they are behind inactive limiter, such as inactive stack experience bonuses
-	abilities.remove_if([](const Bonus* b){ return b->propagator == nullptr;});
+	// keep the abilities that act on other nodes or only under a condition, the rest are in received bonuses
+	// stack experience behind a limiter is a rank that the stack does not have
+	abilities.remove_if([](const Bonus * b)
+	{
+		return b->propagator == nullptr && (b->limiter == nullptr || b->source == BonusSource::STACK_EXPERIENCE);
+	});
 
 	const auto & bonusSortingPredicate = [bonusToString](const std::shared_ptr<Bonus> & v1, const std::shared_ptr<Bonus> & v2){
 		if (v1->source != v2->source)
@@ -1087,6 +1101,10 @@ void CStackWindow::initBonusesList()
 	for(auto b : visibleBonuses)
 	{
 		bonusInfo.description = bonusToString(b);
+		bonusInfo.popupText = bonusInfo.description;
+		const std::string spellEffect = LIBRARY->bth->spellEffectDescription(b);
+		if(!spellEffect.empty())
+			bonusInfo.popupText += "\n\n" + spellEffect;
 		//FIXME: we possibly use fakeNode, which does not have the correct bonus value
 		bonusInfo.imagePath = info->stackNode->bonusToGraphics(b);
 		bonusInfo.bonusSource = b->source;

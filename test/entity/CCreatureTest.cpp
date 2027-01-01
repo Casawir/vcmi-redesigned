@@ -9,11 +9,17 @@
  */
 #include "StdInc.h"
 
+#include "../../lib/CBonusTypeHandler.h"
 #include "../../lib/CCreatureHandler.h"
+#include "../../lib/bonuses/BonusParameters.h"
+#include "../../lib/GameLibrary.h"
 #include "../../lib/bonuses/Limiters.h"
 #include "../../lib/bonuses/Propagators.h"
 #include "../../lib/bonuses/Updaters.h"
 #include "../../lib/json/JsonNode.h"
+#include "../../lib/modding/IdentifierStorage.h"
+#include "../../lib/modding/ModScope.h"
+#include "../../lib/spells/CSpellHandler.h"
 
 namespace test
 {
@@ -53,6 +59,45 @@ TEST_F(CCreatureTest, RegistersIcons)
 static std::shared_ptr<Bonus> makeBonus(BonusType type, BonusSource source = BonusSource::CREATURE_ABILITY, int value = 1)
 {
 	return std::make_shared<Bonus>(BonusDuration::PERMANENT, type, source, value, BonusSourceID());
+}
+
+TEST_F(CCreatureTest, OnlyASpellWithoutAnEncyclopediaPageHasItsEffectDescribed)
+{
+	const auto describe = [](BonusType type, SpellID spell)
+	{
+		auto bonus = makeBonus(type);
+		bonus->subtype = BonusSubtypeID(spell);
+		return LIBRARY->bth->spellEffectDescription(bonus);
+	};
+
+	EXPECT_EQ(describe(BonusType::SPELL_AFTER_ATTACK, SpellID::STONE_GAZE), SpellID(SpellID::STONE_GAZE).toSpell()->getDescriptionTranslated(0));
+	EXPECT_EQ(describe(BonusType::SPELLCASTER, SpellID::BLESS), "");
+	// the config of this spell has no description
+	EXPECT_EQ(describe(BonusType::SPELL_LIKE_ATTACK, SpellID(LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "spell", "fireballAbility", false).value())), "");
+	EXPECT_EQ(describe(BonusType::FLYING, SpellID::STONE_GAZE), "");
+
+	// the 1.6 list format stores the level as a number instead of a list
+	auto oldFormat = makeBonus(BonusType::SPELL_AFTER_ATTACK);
+	oldFormat->subtype = BonusSubtypeID(SpellID(SpellID::STONE_GAZE));
+	oldFormat->parameters = std::make_shared<BonusParameters>(static_cast<int32_t>(0));
+	EXPECT_EQ(LIBRARY->bth->spellEffectDescription(oldFormat), SpellID(SpellID::STONE_GAZE).toSpell()->getDescriptionTranslated(0));
+
+	const auto enchanted = [](const std::string & spell, const std::string & ownDescription = "")
+	{
+		auto bonus = makeBonus(BonusType::BATTLE_EVENT_TRIGGER);
+		bonus->subtype = BonusSubtypeID(ScriptID(LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "script", "enchanted", false).value()));
+		JsonNode parameters;
+		parameters["spell"].String() = spell;
+		bonus->parameters = std::make_shared<BonusParameters>(parameters);
+		if(!ownDescription.empty())
+			bonus->description.appendRawString(ownDescription);
+		return LIBRARY->bth->spellEffectDescription(bonus);
+	};
+
+	EXPECT_EQ(enchanted("stoneGaze"), SpellID(SpellID::STONE_GAZE).toSpell()->getDescriptionTranslated(0));
+	EXPECT_EQ(enchanted("bless"), "");
+	// an own description replaces the text of the script, so the ability does not name the spell
+	EXPECT_EQ(enchanted("stoneGaze", "Cleanses itself"), "");
 }
 
 TEST_F(CCreatureTest, AbilitiesIncludePropagatedAndLimitedBonuses)

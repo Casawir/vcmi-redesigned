@@ -61,6 +61,7 @@ class CStackWindow : public CWindowObject
 	struct BonusInfo
 	{
 		std::string description;
+		std::string popupText; ///< description and the effect of the spell that the ability casts
 		ImagePath imagePath;
 		BonusSource bonusSource;
 	};

@@ -55,6 +55,8 @@ public:
 	void loadObject(LibraryLoadContext & context, const std::string & scope, const std::string & name, const JsonNode & data, size_t index) override;
 
 	const std::string & bonusToString(BonusType bonus) const;
+	/// Description of the spell that the bonus casts, if the encyclopedia has no page for that spell. Empty otherwise
+	std::string spellEffectDescription(const std::shared_ptr<Bonus> & bonus) const;
 
 	bool isCreatureNatureBonus(BonusType bonus) const;
 	bool shouldPropagateDescription(BonusType bonus) const;

@@ -87,6 +87,72 @@ std::string CBonusTypeHandler::bonusToString(const std::shared_ptr<Bonus> & bonu
 	return bonusToString(bonus, bonus->val);
 }
 
+std::string CBonusTypeHandler::spellEffectDescription(const std::shared_ptr<Bonus> & bonus) const
+{
+	SpellID id;
+	int level = 0;
+
+	switch(bonus->type)
+	{
+		case BonusType::SPELLCASTER:
+		case BonusType::ADJACENT_SPELLCASTER:
+		case BonusType::ENCHANTER:
+		case BonusType::SPELL_LIKE_ATTACK:
+			id = bonus->subtype.as<SpellID>();
+			level = bonus->val;
+			break;
+		case BonusType::SPELL_AFTER_ATTACK:
+		case BonusType::SPELL_BEFORE_ATTACK:
+			id = bonus->subtype.as<SpellID>();
+			// the 1.6 list format of a bonus stores the level as a number
+			if(bonus->parameters)
+				level = bonus->parameters->isVector() ? bonus->parameters->toVector().at(0) : bonus->parameters->toNumber();
+			break;
+		case BonusType::BATTLE_EVENT_TRIGGER:
+		{
+			// a script such as "enchanted" names the spell of its "spell" parameter, in a text that the bonus' own description replaces
+			const ScriptID scriptID = bonus->subtype.as<ScriptID>();
+
+			if(!bonus->description.empty() || !scriptID.hasValue() || !bonus->parameters)
+				return {};
+
+			const std::string & scriptTextID = LIBRARY->scriptTypes()->getById(scriptID).descriptionTextID;
+
+			if(scriptTextID.empty() || LIBRARY->generaltexth->translate(scriptTextID).find("${spell}") == std::string::npos)
+				return {};
+
+			const JsonNode & parameters = bonus->parameters->toCustom<JsonNode>();
+			const auto * named = LIBRARY->spells()->getByName(parameters["spell"].String());
+
+			if(!named)
+				return {};
+
+			id = named->getId();
+			level = parameters["level"].isNull() ? bonus->val : parameters["level"].Integer();
+			break;
+		}
+		default:
+			return {};
+	}
+
+	if(!id.hasValue())
+		return {};
+
+	const auto * spell = id.toSpell();
+
+	// the encyclopedia has a page for every other spell
+	if(!spell->isSpecial() && !spell->isCreatureAbility())
+		return {};
+
+	const std::string textID = spell->getDescriptionTextID(std::clamp(level, 0, GameConstants::SPELL_SCHOOL_LEVELS - 1));
+
+	// a spell config without a description registers no text
+	if(!LIBRARY->generaltexth->identifierExists(textID))
+		return {};
+
+	return LIBRARY->generaltexth->translate(textID);
+}
+
 /// A json key on its own can name a creature and a spell at once, and an ordinary string parameter
 /// must not be mistaken for either, so what a parameter denotes is taken from its schema rather
 /// than guessed by asking every service in turn.
