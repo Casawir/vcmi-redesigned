@@ -116,6 +116,8 @@ class CComponentBox : public CIntObject
 public:
 	/// return index of selected item
 	int selectedIndex();
+	/// leaves no item selected; selectable boxes start with their first one selected
+	void deselect();
 
 	/// constructors for non-selectable components
 	CComponentBox(std::vector<std::shared_ptr<CComponent>> components, Rect position);

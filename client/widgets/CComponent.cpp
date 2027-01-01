@@ -482,6 +482,11 @@ int CComponentBox::selectedIndex()
 	return -1;
 }
 
+void CComponentBox::deselect()
+{
+	selectionChanged(nullptr);
+}
+
 Point CComponentBox::getOrTextPos(CComponent *left, CComponent *right)
 {
 	int leftSubtitle  = ( left->pos.w -  left->image->pos.w) / 2;

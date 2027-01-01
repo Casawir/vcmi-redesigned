@@ -553,7 +553,7 @@
 			/// movement points hero can get on start of the turn when on sea, depending on speed of slowest creature (0-based list)
 			"movementPointsSea" : [ 1500 ],
 
-			/// If set, the player picks the primary skill gained with a level, the rolled one is preselected
+			/// If set, the player picks the primary skill gained with a level and can not accept the level before that
 			"levelupChoosePrimarySkill" : false,
 
 			/// If set, the player is offered every secondary skill the hero's class can gain, instead of a rolled few

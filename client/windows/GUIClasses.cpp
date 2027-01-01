@@ -685,10 +685,11 @@ void CLevelWindow::createLevelUpControls(PrimarySkill pskill)
 			comp->pos.w = widest;
 		}
 
-		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), nullptr, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
+		// the level can not be accepted before the player picks, so nothing starts selected and OK is blocked
+		primaryBox = std::make_shared<CComponentBox>(comps, Rect(40, 186, pos.w - 80, 90), [this](int picked){ ok->block(picked < 0); }, 20, 8, 22, GameConstants::PRIMARY_SKILLS);
+		primaryBox->deselect();
 		for(int i = 0; i < GameConstants::PRIMARY_SKILLS; ++i)
 			primaryFrames[i]->moveTo(comps[i]->image->pos.topLeft() - Point(3, 2));
-		comps.at(pskill.getNum())->onSelect(); // the rolled skill is preselected
 		// the number keys pick the secondary skill only, one key press must not change both choices
 		for(auto & comp : comps)
 			comp->assignedKey = EShortcut::NONE;
@@ -846,6 +847,10 @@ void CLevelWindow::submitSelection()
 {
 	if(!selectionSubmitted)
 	{
+		// a double click on a secondary skill also gets here, while the OK button is blocked
+		if(primaryBox && primaryBox->selectedIndex() < 0)
+			return;
+
 		int idx = -1;
 
 		if(box)
@@ -896,7 +901,7 @@ void CLevelWindow::answer(ui32 selection)
 
 void CLevelWindow::close()
 {
-	if(!selectionSubmitted && !skills.empty())
+	if(!selectionSubmitted && (!skills.empty() || primaryBox))
 		return;
 
 	CWindowObject::close();
