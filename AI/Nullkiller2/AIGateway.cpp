@@ -721,7 +721,12 @@ void AIGateway::commanderGotLevel(const CCommanderInstance * commander, std::vec
 {
 	LOG_TRACE_PARAMS(logAi, "questionID '%i'", questionID);
 	status.addQuestion(questionID, boost::str(boost::format("Commander %s of %s got level %d") % commander->name % commander->getArmy()->nodeName() % (int)commander->level));
-	executeActionAsync("commanderGotLevel", [this, questionID](){ answerQuestion(questionID, 0); });
+	const int sel = chooseCommanderSkill(*commander, skills);
+
+	if(!skills.empty())
+		logAi->info("Commander of %s takes skill %d at level %d", commander->getArmy()->nodeName(), skills.at(sel), commander->getLevel());
+
+	executeActionAsync("commanderGotLevel", [this, questionID, sel](){ answerQuestion(questionID, sel); });
 }
 
 void AIGateway::showBlockingDialog(const std::string & text, const std::vector<Component> & components, QuestionID questionID, const int soundID, bool selection, bool cancel, bool safeToAutoaccept)
@@ -2235,6 +2240,45 @@ void AIGateway::memorizeRevisitableObjs(const std::unique_ptr<AIMemory> & memory
 
 namespace
 {
+/// Moves the commander artifacts of `from` - its backpack, and what another commander wears - to free slots of the commander of `to`
+void equipCommander(CCallback & cc, const CGHeroInstance * to, const CGHeroInstance * from)
+{
+	const auto * commander = to->getCommander();
+	std::vector<const CArtifactInstance *> offered;
+
+	for(const auto & slot : from->artifactsInBackpack)
+		offered.push_back(slot.getArt());
+
+	const auto * giver = from == to ? nullptr : from->getCommander();
+
+	if(giver)
+	{
+		for(const auto & [position, slot] : giver->artifactsWorn)
+		{
+			if(!slot.locked && slot.getArt())
+				offered.push_back(slot.getArt());
+		}
+	}
+
+	for(const auto * artifact : offered)
+	{
+		// PRE_FIRST for an artifact a commander can not wear, and with no free slot left
+		const auto target = ArtifactUtils::getArtAnyPosition(commander, artifact->getTypeId());
+
+		if(target == ArtifactPosition::PRE_FIRST)
+			continue;
+
+		// moves shift the backpack, so the position is read anew for each one
+		const auto inBackpack = from->getArtPos(artifact);
+		const auto source = inBackpack != ArtifactPosition::PRE_FIRST
+			? ArtifactLocation(from->id, inBackpack)
+			: ArtifactLocation(from->id, SlotID::COMMANDER_SLOT_PLACEHOLDER, giver->getArtPos(artifact));
+
+		logAi->info("Commander of %s wears %s", to->getNameTextID(), artifact->getType()->getJsonKey());
+		cc.swapArtifacts(source, ArtifactLocation(to->id, SlotID::COMMANDER_SLOT_PLACEHOLDER, target));
+	}
+}
+
 /// Wears all parts of the combined artifact, false if that is not possible or takes off more than it gives
 bool wearParts(CCallback & cc, const CGHeroInstance * hero, const CArtifact & combined)
 {
@@ -2489,10 +2533,22 @@ void AIGateway::pickBestArtifacts(const std::shared_ptr<CCallback> & cc, const C
 	// before the other hero takes what h does not wear, parts among it
 	assemble(h);
 
+	if(h->getCommander())
+	{
+		equipCommander(*cc, h, h);
+
+		// a dead commander takes nothing from the living one of the other hero
+		if(other && h->getCommander()->alive)
+			equipCommander(*cc, h, other);
+	}
+
 	if(other)
 	{
 		equipBest(h, other, false);
 		assemble(other);
+
+		if(other->getCommander())
+			equipCommander(*cc, other, other);
 	}
 }
 

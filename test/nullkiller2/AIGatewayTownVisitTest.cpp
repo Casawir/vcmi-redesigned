@@ -20,6 +20,7 @@
 #include "lib/gameState/CGameState.h"
 #include "lib/mapObjects/CGHeroInstance.h"
 #include "lib/mapObjects/CGTownInstance.h"
+#include "lib/mapObjects/army/CCommanderInstance.h"
 #include "lib/networkPacks/PacksForClient.h"
 
 namespace
@@ -30,6 +31,8 @@ const PlayerColor ENEMY(1);
 const int3 MAIN_POS(5, 5, 0);
 const int3 SCOUT_POS(7, 5, 0);
 const int3 TOWN_POS(15, 15, 0);
+
+const std::string COMMANDER_ARTIFACT = "vcmi-test:testCommanderBadge";
 
 /// Lets an artifact into one more slot for the time of a test, as a mod's war machine would fit there
 class ExtraSlot
@@ -183,6 +186,27 @@ protected:
 		visit.tid = town->id;
 		visit.hid = visiting.id;
 		gameState()->apply(visit);
+	}
+
+	static bool commanderWears(const CGHeroInstance & hero, const std::string & name)
+	{
+		return hero.getCommander()->hasArt(artifact(name), true);
+	}
+
+	/// A strong and a weak hero in one town, each with a commander, the weak one's wearing a commander artifact
+	std::pair<const CGHeroInstance *, const CGHeroInstance *> meetWithCommanderArtifactOnTheScout()
+	{
+		overrideSettingBeforeInit(EGameSettings::MODULE_COMMANDERS, true);
+		start(FactionID::CASTLE, "griffin");
+		const auto * hero = findHeroAt(MAIN_POS);
+		const auto * other = findHeroAt(SCOUT_POS);
+		give(other, COMMANDER_ARTIFACT, ArtifactPosition::BACKPACK_START);
+		connect();
+		NK2AI::AIGateway::pickBestArtifacts(gateway->cc, other);
+		EXPECT_TRUE(commanderWears(*other, COMMANDER_ARTIFACT));
+		meetInTown(*hero, *other);
+
+		return {hero, other};
 	}
 
 	/// Lets the AI send requests to the server
@@ -422,6 +446,40 @@ TEST_F(Nullkiller2_TownVisit, heroAssemblesBeforeTheOtherHeroTakesTheParts)
 	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero, other);
 
 	EXPECT_TRUE(hero->hasArt(artifact("elixirOfLife"), true));
+}
+
+TEST_F(Nullkiller2_TownVisit, commanderWearsTheArtifactFromTheBackpackOfItsHero)
+{
+	overrideSettingBeforeInit(EGameSettings::MODULE_COMMANDERS, true);
+	start(FactionID::CASTLE, "griffin");
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, COMMANDER_ARTIFACT, ArtifactPosition::BACKPACK_START);
+
+	connect();
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero);
+
+	EXPECT_TRUE(commanderWears(*hero, COMMANDER_ARTIFACT));
+	EXPECT_TRUE(hero->artifactsInBackpack.empty());
+}
+
+TEST_F(Nullkiller2_TownVisit, commanderArtifactsFollowTheArmy)
+{
+	const auto [hero, other] = meetWithCommanderArtifactOnTheScout();
+
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero, other);
+
+	EXPECT_TRUE(commanderWears(*hero, COMMANDER_ARTIFACT));
+	EXPECT_FALSE(commanderWears(*other, COMMANDER_ARTIFACT));
+}
+
+TEST_F(Nullkiller2_TownVisit, deadCommanderTakesNoArtifactFromALivingOne)
+{
+	const auto [hero, other] = meetWithCommanderArtifactOnTheScout();
+	gameState()->getHero(hero->id)->getCommander()->setAlive(false);
+
+	NK2AI::AIGateway::pickBestArtifacts(gateway->cc, hero, other);
+
+	EXPECT_TRUE(commanderWears(*other, COMMANDER_ARTIFACT));
 }
 
 TEST_F(Nullkiller2_TownVisit, mainHeroBuysTheWarMachineOfTheSmithy)

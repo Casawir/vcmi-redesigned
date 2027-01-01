@@ -1,0 +1,13 @@
+// Core has no artifact a commander can wear, the ones of Heroes 3 WoG come with a mod
+{
+	"testCommanderBadge" :
+	{
+		"type" : [ "COMMANDER" ],
+		"class" : "SPECIAL",
+		"value" : 1000,
+		"bonuses" : {
+			"attack" : { "type" : "PRIMARY_SKILL", "subtype" : "primarySkill.attack", "val" : 1 }
+		},
+		"text" : { "name" : "Test Badge", "description" : "Test Badge", "event" : "Test Badge" }
+	}
+}

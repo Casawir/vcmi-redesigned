@@ -20,6 +20,7 @@
 #include "../../lib/entities/artifact/CArtifact.h"
 #include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/mapObjects/MapObjects.h"
+#include "../../lib/mapObjects/army/CCommanderInstance.h"
 #include "../../lib/mapObjects/Quest.h"
 #include "../../lib/mapping/TerrainTile.h"
 #include "../../lib/gameState/QuestInfo.h"
@@ -32,6 +33,99 @@
 
 namespace NK2AI
 {
+
+namespace
+{
+/// Relative worth in battle of a commander special ability with this bonus
+int commanderBonusValue(BonusType type)
+{
+	switch(type)
+	{
+		case BonusType::ADDITIONAL_ATTACK:
+			return 100;
+		case BonusType::SHOOTER:
+			return 90;
+		case BonusType::GENERAL_DAMAGE_REDUCTION:
+			return 60;
+		case BonusType::ALWAYS_MAXIMUM_DAMAGE:
+			return 55;
+		case BonusType::ENEMY_DEFENCE_REDUCTION:
+			return 50;
+		case BonusType::BLOCKS_RETALIATION:
+		case BonusType::FLYING:
+			return 45;
+		default:
+			return 30;
+	}
+}
+
+int commanderAbilityValue(int ability)
+{
+	int result = 0;
+
+	for(const auto & bonus : LIBRARY->creh->skillRequirements.at(ability).first)
+		result = std::max(result, commanderBonusValue(bonus->type));
+
+	return result;
+}
+}
+
+int chooseCommanderSkill(const CCommanderInstance & commander, const std::vector<ui32> & skills)
+{
+	static constexpr int FIRST_ABILITY = 100;
+	static constexpr int REQUIRED_LEVEL = ECommander::MAX_SKILL_LEVEL - 1;
+
+	std::optional<int> choice;
+	int bestValue = 0;
+
+	for(int i = 0; i < static_cast<int>(skills.size()); ++i)
+	{
+		if(skills[i] < FIRST_ABILITY)
+			continue;
+
+		const int value = commanderAbilityValue(skills[i] - FIRST_ABILITY);
+
+		if(value > bestValue)
+		{
+			bestValue = value;
+			choice = i;
+		}
+	}
+
+	if(choice)
+		return *choice;
+
+	// no ability is offered: raise the lower skill of the one with the most value per level-up still needed
+	std::optional<ui32> wanted;
+	int bestCost = 1;
+	const auto & requirements = LIBRARY->creh->skillRequirements;
+
+	for(int ability = 0; ability < static_cast<int>(requirements.size()); ++ability)
+	{
+		const auto [first, second] = requirements[ability].second;
+		const int firstLevel = commander.secondarySkills.at(first);
+		const int secondLevel = commander.secondarySkills.at(second);
+		const int missing = std::max(0, REQUIRED_LEVEL - firstLevel) + std::max(0, REQUIRED_LEVEL - secondLevel);
+
+		// offered above, or learned already
+		if(missing == 0)
+			continue;
+
+		// one more level-up takes the ability itself
+		const int cost = missing + 1;
+		const int value = commanderAbilityValue(ability);
+
+		if(value * bestCost > bestValue * cost)
+		{
+			bestValue = value;
+			bestCost = cost;
+			wanted = firstLevel <= secondLevel ? first : second;
+		}
+	}
+
+	const auto offered = wanted ? std::ranges::find(skills, *wanted) : skills.end();
+	return offered != skills.end() ? static_cast<int>(offered - skills.begin()) : 0;
+}
 
 const CGObjectInstance * findObjectOfType(const std::vector<const CGObjectInstance *> & objects, Obj type)
 {

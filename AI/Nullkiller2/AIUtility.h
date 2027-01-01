@@ -208,6 +208,9 @@ bool isAlternateOf(CreatureID creature, CreatureID upgrade);
 
 uint64_t getHeroArmyStrengthWithCommander(const CGHeroInstance * hero, const CCreatureSet * heroArmy, int fortLevel = 0);
 
+/// Index in `skills` of the level-up choice of the commander: a special ability, else a skill that unlocks one
+int chooseCommanderSkill(const CCommanderInstance & commander, const std::vector<ui32> & skills);
+
 uint64_t timeElapsed(std::chrono::time_point<std::chrono::high_resolution_clock> start);
 
 // todo: move to obj manager

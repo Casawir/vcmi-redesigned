@@ -6,6 +6,7 @@
 	"contact" : "",
 	"modType" : "Test",
 	"keepDisabled" : true,
+	"artifacts" : [ "config/artifacts.json" ],
 	"heroes" : [ "config/heroes.json" ],
 	"creatures" : [ "config/creatures.json" ],
 	"scripts" : [ "config/hotaScripts.json", "config/scripts.json" ],

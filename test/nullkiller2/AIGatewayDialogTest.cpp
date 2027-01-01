@@ -15,6 +15,7 @@
 #include "lib/CPlayerState.h"
 #include "lib/IGameSettings.h"
 #include "lib/callback/IClient.h"
+#include "lib/mapObjects/army/CCommanderInstance.h"
 #include "lib/networkPacks/PacksForServer.h"
 
 namespace
@@ -65,6 +66,27 @@ protected:
 		gateway->status.removeQuestion(QuestionID(7));
 
 		return client.answers.at(0).reply.value();
+	}
+
+	/// Skill the bot takes for the commander of its only hero, who knows the given levels of the secondary skills
+	ui32 commanderSkillTaken(const std::vector<ui8> & levels, const std::vector<ui32> & offered)
+	{
+		overrideSettingBeforeInit(EGameSettings::MODULE_COMMANDERS, true);
+
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder.size(36, false).playerActive(PLAYER).hero({5, 5, 0}, HeroTypeID(0), PLAYER);
+		startWithMap(std::move(builder));
+
+		AnswerRecordingClient client;
+		auto gateway = makeGateway(PLAYER, &client);
+		auto * commander = findHeroByOwner(PLAYER)->getCommander();
+		commander->secondarySkills = levels;
+
+		gateway->commanderGotLevel(commander, offered, false, QuestionID(8));
+		gateway->asyncTasks->wait();
+		gateway->status.removeQuestion(QuestionID(8));
+
+		return offered.at(client.answers.at(0).reply.value());
 	}
 };
 
@@ -123,6 +145,23 @@ TEST_F(Nullkiller2_AIGatewayDialog, theMainHeroTakesExperienceFromAChestUnderGol
 	// the components are numbered from 1, experience is the second
 	ASSERT_EQ(client.answers.size(), 1u);
 	EXPECT_EQ(client.answers.front().reply, 2);
+}
+
+// commander skills: attack, defense, health, damage, speed, spell power; 100 + n is the n-th special ability
+
+TEST_F(Nullkiller2_AIGatewayDialog, aNewCommanderLearnsHealthTowardsASecondAttack)
+{
+	EXPECT_EQ(commanderSkillTaken({0, 0, 0, 0, 0, 0}, {0, 1, 2, 3, 4, 5}), ECommander::HEALTH);
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, aCommanderRaisesTheLowerSkillOfTheWantedAbility)
+{
+	EXPECT_EQ(commanderSkillTaken({0, 0, 2, 1, 0, 0}, {0, 1, 2, 3, 4, 5}), ECommander::DAMAGE);
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, aCommanderTakesASpecialAbilityOnceOffered)
+{
+	EXPECT_EQ(commanderSkillTaken({0, 0, 4, 4, 0, 0}, {0, 1, 2, 3, 4, 5, 109}), 109);
 }
 
 // the base skills below are what the hero has when asked: the rolled one is already raised
