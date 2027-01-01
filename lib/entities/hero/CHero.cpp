@@ -13,7 +13,67 @@
 
 #include "../../GameLibrary.h"
 #include "../../bonuses/Bonus.h"
+#include "../../bonuses/Limiters.h"
 #include "../../texts/CGeneralTextHandler.h"
+#include "../../texts/TextOperations.h"
+
+/// Creature limiters inside the limiter, leaving out negated ones
+static void collectCreatureLimiters(const ILimiter * limiter, std::vector<const CCreatureTypeLimiter *> & result)
+{
+	if(const auto * creature = dynamic_cast<const CCreatureTypeLimiter *>(limiter))
+	{
+		result.push_back(creature);
+	}
+	else if(const auto * aggregate = dynamic_cast<const AggregateLimiter *>(limiter); aggregate && !dynamic_cast<const NoneOfLimiter *>(limiter))
+	{
+		for(const auto & entry : aggregate->limiters)
+			collectCreatureLimiters(entry.get(), result);
+	}
+}
+
+/// Units of the specialty, empty if no limiter accepts more units than an H3 description names
+static std::set<CreatureID> unitsToList(const BonusList & specialty)
+{
+	std::vector<const CCreatureTypeLimiter *> limiters;
+	for(const auto & bonus : specialty)
+		// the limiters of SPECIAL_UPGRADE accept creatures which the hero can only convert
+		if(bonus->type != BonusType::SPECIAL_UPGRADE)
+			collectCreatureLimiters(bonus->limiter.get(), limiters);
+
+	std::set<CreatureID> result;
+	bool hasUnnamed = false;
+	for(const auto * limiter : limiters)
+	{
+		// not set if the creature is from a mod which is not loaded
+		if(!limiter->creatureID.hasValue())
+			continue;
+
+		std::set<CreatureID> units = {limiter->creatureID};
+		bool isUpgrade = false;
+		for(const auto * creature : LIBRARY->creh->getObjects())
+		{
+			if(!creature)
+				continue;
+			if(limiter->includeUpgrades && creature->isUpgradeOf(limiter->creatureID))
+				units.insert(creature->getId());
+			if(limiter->creatureID.toCreature()->isUpgradeOf(creature->getId()))
+				isUpgrade = true;
+		}
+
+		// an H3 description names a creature and its upgrade, or only the creature if it is an upgrade itself
+		hasUnnamed = hasUnnamed || units.size() > (isUpgrade ? 1 : 2);
+		result.insert(units.begin(), units.end());
+	}
+	return hasUnnamed ? result : std::set<CreatureID>();
+}
+
+static bool isNamedIn(const std::string & text, const CreatureID & unit)
+{
+	const std::string name = unit.toCreature()->getNamePluralTranslated();
+	// the text writes names in lower case and icontains folds only ASCII letters, so the first letter is left out
+	const size_t skipped = name.empty() ? 0 : std::min(name.size(), TextOperations::getUnicodeCharacterSize(name.front()));
+	return boost::algorithm::icontains(text, name.substr(skipped));
+}
 
 CHero::CHero() = default;
 CHero::~CHero() = default;
@@ -65,7 +125,19 @@ std::string CHero::getSpecialtyNameTranslated() const
 
 std::string CHero::getSpecialtyDescriptionTranslated() const
 {
-	return LIBRARY->generaltexth->translate(getSpecialtyDescriptionTextID());
+	std::string result = LIBRARY->generaltexth->translate(getSpecialtyDescriptionTextID());
+
+	const auto units = unitsToList(specialty);
+	if(std::ranges::all_of(units, [&result](const CreatureID & unit){ return isNamedIn(result, unit); }))
+		return result;
+
+	std::string separator = "\n\n" + LIBRARY->generaltexth->translate("vcmi.specialization.appliesTo") + " ";
+	for(const auto & unit : units)
+	{
+		result += separator + unit.toCreature()->getNamePluralTranslated();
+		separator = ", ";
+	}
+	return result;
 }
 
 std::string CHero::getSpecialtyTooltipTranslated() const

@@ -501,6 +501,7 @@
 	"vcmi.broadcast.gameSavedAs": "gra zapisana jako",
 	"vcmi.broadcast.gameTerminated": "gra została zamknięta",
 	"vcmi.lobby.filter": "Filtr:",
+	"vcmi.specialization.appliesTo": "Premia działa na:",
 	"vcmi.specialization.chosen": "Dobrane specjalizacje:",
 	"vcmi.specialization.requires": "Wymaga:",
 	"vcmi.specialization.and": " i ",

@@ -499,6 +499,7 @@
 	"vcmi.broadcast.gameSavedAs": "game saved as",
 	"vcmi.broadcast.gameTerminated": "game was terminated",
 	"vcmi.lobby.filter": "Filter:",
+	"vcmi.specialization.appliesTo": "Bonus applies to:",
 	"vcmi.specialization.chosen": "Also chosen:",
 	"vcmi.specialization.requires": "Requires:",
 	"vcmi.specialization.and": " and ",

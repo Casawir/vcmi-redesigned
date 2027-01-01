@@ -34,6 +34,7 @@ set(test_SRCS
 		entity/StackExperienceRanksTest.cpp
 		entity/CFactionTest.cpp
 		entity/CHeroClassTest.cpp
+		entity/CHeroSpecialtyTextTest.cpp
 		entity/CHeroTest.cpp
 		entity/CSkillTest.cpp
 

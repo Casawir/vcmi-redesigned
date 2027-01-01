@@ -32,9 +32,15 @@ class CombatValue;
 class GameLibrary;
 class JsonSerializeFormat;
 
+namespace test
+{
+	class CHeroSpecialtyTextTest;
+}
+
 class DLL_LINKAGE CCreature : public Creature, public CBonusSystemNode
 {
 	friend class CCreatureHandler;
+	friend class test::CHeroSpecialtyTextTest;
 	std::string modScope;
 	std::string identifier;
 
