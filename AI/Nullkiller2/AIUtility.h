@@ -187,6 +187,7 @@ bool isObjectRemovable(const CGObjectInstance * obj); //FIXME FIXME: move logic 
 /// e.g. if object is owned by player that AI has not met yet during simultaneous turns
 bool canInteractWithObject(const Nullkiller * aiNk, const CGObjectInstance * obj);
 double normalizeHeroStrength(double heroStrength);
+/// Factor of the army value from the hero: attack, defense, magic, and what his skills add to his stacks
 double getNormalizedHeroStrength(const CGHeroInstance * hero);
 
 /// True for quest objects that block a hero's passage until their quest/key is satisfied

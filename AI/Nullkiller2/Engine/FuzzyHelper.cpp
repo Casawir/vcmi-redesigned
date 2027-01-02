@@ -100,7 +100,10 @@ ui64 FuzzyHelper::evaluateDanger(const CGObjectInstance * obj)
 	case Obj::TOWN:
 	{
 		const CGTownInstance * town = dynamic_cast<const CGTownInstance *>(obj);
-		auto danger = town->getUpperArmy()->estimateCombatValue();
+		const auto * garrisonHero = town->getGarrisonHero();
+		auto danger = garrisonHero
+			? getHeroArmyStrengthWithCommander(garrisonHero, garrisonHero)
+			: town->getUpperArmy()->estimateCombatValue();
 
 		if(danger || town->getVisitingHero())
 		{

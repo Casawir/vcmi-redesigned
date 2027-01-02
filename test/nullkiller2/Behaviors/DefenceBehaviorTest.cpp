@@ -1285,7 +1285,7 @@ TEST_F(Nullkiller2_Behaviors_DefenceAssignment, theHelperIsNotCountedForCreature
 TEST_F(Nullkiller2_Behaviors_DefenceAssignment, theDefenderIsNotCountedForHisOwnCreaturesWhichHeLeavesForMorale)
 {
 	// the walking dead of the visitor go to the helper once archers of the town join him
-	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 400}, {{14, 14, 0}, 400}}, 870);
+	startDefence({PLAIN_TOWN}, {{{10, 13, 0}, 400}, {{14, 14, 0}, 400}}, 900);
 	auto * town = townAt(PLAIN_TOWN);
 	town->addBuilding(BuildingID::CITADEL);
 	auto * visitor = station({10, 13, 0}, *town);

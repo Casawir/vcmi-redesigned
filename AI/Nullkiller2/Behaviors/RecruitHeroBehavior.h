@@ -81,7 +81,7 @@ namespace Goals
 				return false;
 
 			const auto currentDefence = town.getUpperArmy()->estimateCombatValue();
-			const auto recruitedDefence = hero.estimateHeroCombatValue();
+			const auto recruitedDefence = getHeroFightingStrength(&hero, &hero);
 
 			if(threat.turn == 0)
 				return recruitedDefence >= threat.danger;

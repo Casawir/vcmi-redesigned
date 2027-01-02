@@ -299,7 +299,7 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
 			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(
 				path.targetHero,
 				path.heroArmy,
-				path.heroArmy->estimateCombatValue(),
+				getHeroArmyStrengthWithCommander(path.targetHero, path.heroArmy),
 				path.targetObjectDanger,
 				tile);
 
@@ -371,7 +371,7 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 			path.armyLoss = entryPath.armyLoss + aiNk->pathfinder->getStorage()->evaluateArmyLoss(
 				path.targetHero,
 				path.heroArmy,
-				path.heroArmy->estimateCombatValue(),
+				getHeroArmyStrengthWithCommander(path.targetHero, path.heroArmy),
 				danger,
 				dangerTile);
 			// TODO: Preserve endpoint visit semantics in graph paths so this can distinguish visit actions
@@ -381,7 +381,7 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(
 				path.targetHero,
 				path.heroArmy,
-				path.heroArmy->estimateCombatValue(),
+				getHeroArmyStrengthWithCommander(path.targetHero, path.heroArmy),
 				path.targetObjectDanger,
 				tile);
 

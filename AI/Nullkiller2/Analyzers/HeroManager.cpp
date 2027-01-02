@@ -202,12 +202,12 @@ void HeroManager::update()
 	uint64_t strongestHeroTotalStrength = 0;
 
 	for(auto & hero : myHeroes)
-		vstd::amax(strongestHeroTotalStrength, hero->estimateHeroCombatValue());
+		vstd::amax(strongestHeroTotalStrength, getHeroFightingStrength(hero, hero));
 
 	for(auto & hero : myHeroes)
 	{
-		scores[hero] = evaluateMainHeroRoleScore(evaluateFightingStrength(hero), hero->estimateHeroCombatValue(), strongestHeroTotalStrength);
-		knownFightingStrength[hero->id] = normalizeHeroStrength(hero->getHeroStrength());
+		scores[hero] = evaluateMainHeroRoleScore(evaluateFightingStrength(hero), getHeroFightingStrength(hero, hero), strongestHeroTotalStrength);
+		knownFightingStrength[hero->id] = getNormalizedHeroStrength(hero);
 	}
 
 	auto scoreSort = [&](const CGHeroInstance * h1, const CGHeroInstance * h2) -> bool
@@ -400,7 +400,7 @@ float HeroManager::getFightingStrengthCached(const CGHeroInstance * hero) const
 	auto cached = knownFightingStrength.find(hero->id);
 
 	//FIXME: fallback to hero->getFightingStrength() is VERY slow on higher difficulties (no object graph? map reveal?)
-	return normalizeHeroStrength(cached != knownFightingStrength.end() ? cached->second : hero->getHeroStrength());
+	return cached != knownFightingStrength.end() ? normalizeHeroStrength(cached->second) : getNormalizedHeroStrength(hero);
 }
 
 float HeroManager::getMagicStrength(const CGHeroInstance * hero) const

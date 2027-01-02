@@ -57,7 +57,7 @@ namespace Goals
 		uint64_t result = town.estimateCombatValue();
 
 		if(committedDefender)
-			result = std::max(result, committedDefender->estimateHeroCombatValue());
+			result = std::max(result, getHeroFightingStrength(committedDefender, committedDefender));
 
 		return static_cast<uint64_t>(result * getTownWallAdvantage(town));
 	}
@@ -90,7 +90,7 @@ namespace Goals
 		if(!defenderMakesHomeStable)
 			return dayOfWeek != daysInWeek || remainingTownReinforcement == 0;
 
-		const uint64_t ignoredReinforcement = std::max<uint64_t>(1000, defender.estimateHeroCombatValue() / 20);
+		const uint64_t ignoredReinforcement = std::max<uint64_t>(1000, getHeroFightingStrength(&defender, &defender) / 20);
 		if(remainingTownReinforcement > ignoredReinforcement)
 			return false;
 
@@ -149,10 +149,10 @@ namespace
 		uint64_t result = town->estimateCombatValue();
 
 		if(const auto * visitingHero = getOwnedTownHero(town, town->getVisitingHero()))
-			result = std::max(result, visitingHero->estimateHeroCombatValue());
+			result = std::max(result, getHeroFightingStrength(visitingHero, visitingHero));
 
 		if(const auto * garrisonHero = getOwnedTownHero(town, town->getGarrisonHero()))
-			result = std::max(result, garrisonHero->estimateHeroCombatValue());
+			result = std::max(result, getHeroFightingStrength(garrisonHero, garrisonHero));
 
 		return result;
 	}
@@ -595,7 +595,7 @@ void DefenceBehavior::evaluateDefence(Goals::TGoalVec & tasks, const CGTownInsta
 			// main without army and visiting scout with army, very specific case
 			if(visitingHero && town->getUpperArmy()->stacksCount() == 0 && path.targetHero != visitingHero && path.exchangeCount == 1
 			   && path.turn() == 0 && aiNk->heroManager->evaluateHero(path.targetHero) > aiNk->heroManager->evaluateHero(visitingHero)
-			   && 10 * path.targetHero->estimateHeroCombatValue() < visitingHero->estimateHeroCombatValue())
+			   && 10 * getHeroFightingStrength(path.targetHero, path.targetHero) < getHeroFightingStrength(visitingHero, visitingHero))
 			{
 				path.heroArmy = visitingHero;
 
