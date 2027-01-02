@@ -50,6 +50,7 @@ set(test_SRCS
 		game/GuardStrengthTest.cpp
 		game/HeroMovementTest.cpp
 		game/HeroSecondarySkillsTest.cpp
+		game/HeroSkillGoldTest.cpp
 		game/StartingHeroTest.cpp
 		game/UniversityTest.cpp
 		game/MovementCostTest.cpp

@@ -72,6 +72,7 @@
 				"specializationLevelStep" :       { "type" : "number" },
 				"specializations" :               { "type" : "object" },
 				"skillPerHero" :                  { "type" : "number" },
+				"skillGoldEarners" :              { "type" : "number" },
 				"specialtyCreatureGrowth" :       { "type" : "number" },
 				"specialtySecondarySkillGrowth" : { "type" : "number" },
 				"specialtySpellScaling" :         { "type" : "number" },

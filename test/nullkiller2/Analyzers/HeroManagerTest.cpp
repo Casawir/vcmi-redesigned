@@ -240,6 +240,22 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, theHeroWithTheBiggestArmyFights
 	EXPECT_EQ(chosen(fighter, {}, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
 }
 
+TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroLeavesEstatesThatWouldNotBePaid)
+{
+	startGame();
+	JsonNode earners;
+	earners.Integer() = 1;
+	gameState()->getMap().overrideGameSetting(EGameSettings::HEROES_SKILL_GOLD_EARNERS, earners);
+	fighter->setSecSkillLevel(SecondarySkill::ESTATES, MasteryLevel::BASIC, ChangeValueMode::ABSOLUTE);
+
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}), SecondarySkill::OFFENCE);
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::ESTATES, SecondarySkill::EAGLE_EYE}), SecondarySkill::EAGLE_EYE)
+		<< "even a useless skill is worth more";
+
+	fighter->setSecSkillLevel(SecondarySkill::ESTATES, MasteryLevel::NONE, ChangeValueMode::ABSOLUTE);
+	EXPECT_EQ(chosen(support, {}, {SecondarySkill::ESTATES, SecondarySkill::OFFENCE}), SecondarySkill::ESTATES);
+}
+
 TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, fromTheWholeListAStartedSkillIsFinishedFirst)
 {
 	startGame();

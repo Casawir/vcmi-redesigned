@@ -110,6 +110,7 @@ const std::vector<GameSettings::SettingOption> GameSettings::settingProperties =
 		{EGameSettings::HEROES_SPECIALIZATION_LEVEL_STEP,                 "heroes",    "specializationLevelStep"              },
 		{EGameSettings::HEROES_SPECIALIZATIONS,                           "heroes",    "specializations"                      },
 		{EGameSettings::HEROES_SKILL_PER_HERO,                            "heroes",    "skillPerHero"                         },
+		{EGameSettings::HEROES_SKILL_GOLD_EARNERS,                        "heroes",    "skillGoldEarners"                     },
 		{EGameSettings::HEROES_SPECIALTY_CREATURE_GROWTH,                 "heroes",    "specialtyCreatureGrowth"              },
 		{EGameSettings::HEROES_SPECIALTY_SECONDARY_SKILL_GROWTH,          "heroes",    "specialtySecondarySkillGrowth"        },
 		{EGameSettings::HEROES_SPECIALTY_SPELL_SCALING,                   "heroes",    "specialtySpellScaling"                },

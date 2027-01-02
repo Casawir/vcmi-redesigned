@@ -19,6 +19,8 @@
 #include "../../GameLibrary.h"
 #include "../../IGameSettings.h"
 #include "../../bonuses/Bonus.h"
+#include "../../bonuses/BonusList.h"
+#include "../../bonuses/Updaters.h"
 #include "../../constants/StringConstants.h"
 #include "../../json/JsonBonus.h"
 #include "../../json/JsonNode.h"
@@ -298,6 +300,29 @@ std::vector<std::shared_ptr<Bonus>> HeroSpecialization::bonuses(const HeroTypeID
 	return result;
 }
 
+static bool givesGold(const Bonus & bonus)
+{
+	return bonus.type == BonusType::GENERATE_RESOURCE && bonus.subtype == BonusSubtypeID(GameResID(EGameResID::GOLD));
+}
+
+// a skill specialty adds nothing by itself, its gold counts with that of the skill
+static bool raisesSkillBonus(const Bonus & bonus)
+{
+	return bonus.valType == BonusValueType::PERCENT_TO_TARGET_TYPE && bonus.targetSourceType == BonusSource::SECONDARY_SKILL;
+}
+
+int HeroSpecialization::dailyGold(const CGHeroInstance & hero) const
+{
+	BonusList gold;
+	for(const auto & bonus : bonuses(hero.getHeroTypeID()))
+	{
+		// a limiter is checked only by the bonus system, so conditional gold is left out instead of counted while inactive
+		if(givesGold(*bonus) && !raisesSkillBonus(*bonus) && !bonus->limiter)
+			gold.push_back(bonus->updater ? bonus->updater->createUpdatedBonus(bonus, hero) : bonus);
+	}
+	return gold.totalValue();
+}
+
 int HeroSpecialization::aiValue(const CGHeroInstance & hero) const
 {
 	const JsonNode & value = config["aiValue"];
@@ -310,6 +335,19 @@ int HeroSpecialization::aiValue(const CGHeroInstance & hero) const
 	if(const JsonNode & required = config["requires"]["creature"]; !required.isNull())
 		if(const auto creature = creatureFromJson(required))
 			result = result * armyShare(hero, [&](const CStackInstance & stack){ return isOfCreature(stack, *creature); }) / 100;
+
+	// gold that the limit on skill gold would not pay is of no use
+	if(const int gold = dailyGold(hero); gold > 0)
+	{
+		const int current = hero.skillGold();
+		const int threshold = hero.skillGoldThreshold();
+		result = result * (std::max(current + gold, threshold) - std::max(current, threshold)) / gold;
+	}
+	else if(hero.skillGold() < hero.skillGoldThreshold()
+		&& std::ranges::any_of(bonuses(hero.getHeroTypeID()), [](const auto & bonus){ return givesGold(*bonus) && raisesSkillBonus(*bonus); }))
+	{
+		result = 0;
+	}
 
 	return result;
 }

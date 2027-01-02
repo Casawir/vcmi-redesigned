@@ -575,6 +575,10 @@
 			/// maximal secondary skills per hero
 			"skillPerHero" : 8,
 
+			/// Number of heroes of a player who are paid the gold of their secondary skills and specializations,
+			/// those with the most of it, 0 - all of them. Of a specialization, percent gold on all income and conditional gold are not limited
+			"skillGoldEarners" : 0,
+
 			/// Base scouting range for hero without any range modifiers
 			"baseScoutingRange" : 5,
 

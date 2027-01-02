@@ -2221,9 +2221,65 @@ ResourceSet CGHeroInstance::dailyIncome() const
 	for (GameResID k : LIBRARY->resourceTypeHandler->getAllObjects())
 		income[k] += valOfBonuses(BonusType::GENERATE_RESOURCE, BonusSubtypeID(k));
 
+	if(!isSkillGoldPaid())
+		income[EGameResID::GOLD] -= skillGold();
+
 	const auto & playerSettings = cb->getPlayerSettings(getOwner());
 	income.applyHandicap(playerSettings->handicap.percentIncome);
 	return income;
+}
+
+int CGHeroInstance::skillGold() const
+{
+	const auto goldBonus = Selector::typeSubtype(BonusType::GENERATE_RESOURCE, BonusSubtypeID(GameResID(EGameResID::GOLD)));
+	// a skill specialty raises the gold of the skill, so it counts with it
+	const CSelector fromSkill([](const Bonus * bonus)
+	{
+		return bonus->source == BonusSource::SECONDARY_SKILL
+			|| (bonus->valType == BonusValueType::PERCENT_TO_TARGET_TYPE && bonus->targetSourceType == BonusSource::SECONDARY_SKILL);
+	});
+	int result = valOfBonuses(goldBonus.And(fromSkill));
+
+	// specializations share their bonus source with the specialty of the hero type, which is not limited
+	for(const auto & id : specializations)
+		result += HeroSpecialization(id, cb->getSettings()).dailyGold(*this);
+
+	return result;
+}
+
+int CGHeroInstance::skillGoldThreshold() const
+{
+	const int earners = cb->getSettings().getInteger(EGameSettings::HEROES_SKILL_GOLD_EARNERS);
+	const auto * player = cb->tryGetPlayerState(getOwner());
+	if(earners <= 0 || !player)
+		return 0;
+
+	std::vector<int> others;
+	for(const auto * hero : player->getHeroes())
+		if(hero != this)
+			others.push_back(hero->skillGold());
+
+	if(static_cast<int>(others.size()) < earners)
+		return 0;
+
+	std::ranges::nth_element(others, others.begin() + (earners - 1), std::greater<>());
+	return others[earners - 1];
+}
+
+bool CGHeroInstance::isSkillGoldPaid() const
+{
+	const int earners = cb->getSettings().getInteger(EGameSettings::HEROES_SKILL_GOLD_EARNERS);
+	const auto * player = cb->tryGetPlayerState(getOwner());
+	if(earners <= 0 || !player)
+		return true;
+
+	// of heroes with equal gold the ones with the lower ids are paid
+	const std::pair own(skillGold(), -id.getNum());
+	const auto ahead = std::ranges::count_if(player->getHeroes(), [&](const CGHeroInstance * hero)
+	{
+		return std::pair(hero->skillGold(), -hero->id.getNum()) > own;
+	});
+	return ahead < earners;
 }
 
 std::vector<CreatureID> CGHeroInstance::providedCreatures() const
