@@ -79,7 +79,8 @@ const SecondarySkillEvaluator HeroManager::scoutSkillsEvaluator = SecondarySkill
 				{SecondarySkill::SCHOLAR, 1}
 			}),
 		std::make_shared<ExistingSkillRule>(),
-		std::make_shared<LevelUpGrantingSkillRule>()
+		std::make_shared<LevelUpGrantingSkillRule>(),
+		std::make_shared<UnpaidEstatesRule>()
 	});
 
 // the hero who fights the big battles; unlisted skills count as middling, except the rune skills of the mods
@@ -271,9 +272,18 @@ static bool offersEverySkill(const CGHeroInstance * hero, const std::vector<Seco
 	return true;
 }
 
+static bool isUnpaidEstates(const CGHeroInstance * hero, SecondarySkill skill)
+{
+	return skill == SecondarySkill::ESTATES && hero->skillGold() < hero->skillGoldThreshold();
+}
+
 // the table's value of an offered skill, corrected for what this hero is and already has
 static float scoreLevelUp(const CGHeroInstance * hero, SecondarySkill skill, float score, bool wholeList)
 {
+	// below every other offer, also when the hero already owns the skill
+	if(isUnpaidEstates(hero, skill))
+		return -10;
+
 	constexpr float worthASlot = 6;
 	const bool isMagic = skill == SecondarySkill::WISDOM || skill == SecondarySkill::AIR_MAGIC || skill == SecondarySkill::EARTH_MAGIC;
 
@@ -628,6 +638,12 @@ void EstatesSecondRule::evaluateScore(const CGHeroInstance * hero, SecondarySkil
 	// helpers rarely level up, so the second starting pick is often the only chance for Estates
 	if(skill == SecondarySkill::ESTATES && !hero->secSkills.empty() && hero->getSecSkillLevel(skill) == MasteryLevel::NONE)
 		score += 1;
+}
+
+void UnpaidEstatesRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const
+{
+	if(isUnpaidEstates(hero, skill))
+		score = 0;
 }
 
 void LevelUpGrantingSkillRule::evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const

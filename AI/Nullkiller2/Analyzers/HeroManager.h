@@ -142,6 +142,13 @@ public:
 	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
 };
 
+// Estates is worth nothing to a hero whose gold from it the limit on skill gold would not pay
+class UnpaidEstatesRule : public ISecondarySkillRule
+{
+public:
+	void evaluateScore(const CGHeroInstance * hero, SecondarySkill skill, float & score) const override;
+};
+
 // Skills that grant a level-up when gained are worth an extra level
 class LevelUpGrantingSkillRule : public ISecondarySkillRule
 {

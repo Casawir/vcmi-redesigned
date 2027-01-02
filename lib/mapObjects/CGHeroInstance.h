@@ -194,6 +194,10 @@ public:
 	bool canRecruitWarMachine(const ArtifactID & warMachine) const;
 
 	ResourceSet dailyIncome() const override;
+	/// Daily gold of the secondary skills and specializations of the hero, paid or not
+	int skillGold() const;
+	/// Skill gold above which more of it adds income to the player, see the setting "heroes.skillGoldEarners"
+	int skillGoldThreshold() const;
 	std::vector<CreatureID> providedCreatures() const override;
 	const IOwnableObject * asOwnable() const final;
 
@@ -399,6 +403,8 @@ protected:
 	void serializeJsonOptions(JsonSerializeFormat & handler) override;
 
 private:
+	/// Whether the player receives skillGold() of this hero
+	bool isSkillGoldPaid() const;
 	bool canLearnSkillIgnoringBans(const SecondarySkill & which) const;
 	bool isStartingSkill(const SecondarySkill & which) const;
 	void levelUpAutomaticallyOnce(IGameRandomizer & gameRandomizer);

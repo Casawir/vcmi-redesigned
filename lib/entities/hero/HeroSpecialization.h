@@ -48,6 +48,8 @@ public:
 	bool isListedFor(const CGHeroInstance & hero) const;
 	/// bonuses the hero receives when the specialization is picked
 	std::vector<std::shared_ptr<Bonus>> bonuses(const HeroTypeID & recipient) const;
+	/// daily gold of the bonuses for the hero, without conditional ones and those that raise the gold of a skill
+	int dailyGold(const CGHeroInstance & hero) const;
 	/// how much the computer player wants this specialization for the hero
 	int aiValue(const CGHeroInstance & hero) const;
 };
