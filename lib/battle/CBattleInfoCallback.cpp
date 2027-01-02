@@ -1925,11 +1925,13 @@ static bool touches(const BattleHexArray & hexes, const BattleHexArray & others)
 	return false;
 }
 
-static bool standsAtSideEdge(const BattleHexArray & hexes)
+static bool backsOntoSideEdge(const BattleHexArray & hexes, BattleSide side)
 {
-	return std::any_of(hexes.begin(), hexes.end(), [](const BattleHex & hex)
+	// a unit faces the other side's edge, so only the edge of its own side can be behind it
+	const int edge = side == BattleSide::ATTACKER ? 1 : GameConstants::BFIELD_WIDTH - 2;
+	return std::any_of(hexes.begin(), hexes.end(), [edge](const BattleHex & hex)
 	{
-		return hex.getX() == 1 || hex.getX() == GameConstants::BFIELD_WIDTH - 2;
+		return hex.getX() == edge;
 	});
 }
 
@@ -1970,8 +1972,8 @@ AttackPositionBonus CBattleInfoCallback::battleGetPositionBonus(const BattleAtta
 		.Or(Selector::typeSubtype(BonusType::FIRST_STRIKE, BonusCustomSubtype::damageTypeMelee));
 	const bool meetsFromBehind = info.defender->hasBonus(firstStrikeSelector) && !info.defender->hasBonusOfType(BonusType::NOT_ACTIVE);
 
-	// a unit at the left or right edge cannot be struck in the back, not even diagonally from the same column
-	if(fromBehind && !meetsFromBehind && !standsAtSideEdge(defenderHexes))
+	// a unit with its back against the edge cannot be struck in the back, not even diagonally from the same column
+	if(fromBehind && !meetsFromBehind && !backsOntoSideEdge(defenderHexes, info.defender->unitSide()))
 		bonus.backstabPercent = AttackPositionBonus::BACKSTAB_PERCENT;
 
 	const auto flankers = battleGetUnitsIf([&](const battle::Unit * unit)

@@ -1198,7 +1198,7 @@ TEST_F(PositionBonusTest, twoHexDefenderIsNotBackstabbedFromItsFlank)
 	EXPECT_EQ(bonusOf(above, defender).backstabPercent, 0);
 }
 
-TEST_F(PositionBonusTest, noBackstabAgainstAUnitAtTheLeftOrRightEdge)
+TEST_F(PositionBonusTest, noBackstabOnlyWhenTheBackIsAgainstTheEdge)
 {
 	start();
 
@@ -1214,7 +1214,8 @@ TEST_F(PositionBonusTest, noBackstabAgainstAUnitAtTheLeftOrRightEdge)
 		{
 			for(const int column : {1, 2, GameConstants::BFIELD_WIDTH - 3, GameConstants::BFIELD_WIDTH - 2})
 			{
-				const bool atEdge = column == 1 || column == GameConstants::BFIELD_WIDTH - 2;
+				// at the other side's edge the back is toward the open field
+				const bool backToTheEdge = column == (facesRight ? 1 : GameConstants::BFIELD_WIDTH - 2);
 				UnitFake & defender = addUnit(BattleHex(column, row), side);
 
 				for(const auto direction : back)
@@ -1224,7 +1225,7 @@ TEST_F(PositionBonusTest, noBackstabAgainstAUnitAtTheLeftOrRightEdge)
 						continue;
 
 					UnitFake & attacker = addUnit(from, facesRight ? BattleSide::DEFENDER : BattleSide::ATTACKER);
-					EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, atEdge ? 0 : 25)
+					EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, backToTheEdge ? 0 : 25)
 						<< "column " << column << ", row " << row << ", direction " << direction;
 					unitsFake.allUnits.pop_back();
 				}
@@ -1235,13 +1236,13 @@ TEST_F(PositionBonusTest, noBackstabAgainstAUnitAtTheLeftOrRightEdge)
 	}
 }
 
-TEST_F(PositionBonusTest, twoHexUnitWithOneHexAtTheEdgeIsNotBackstabbed)
+TEST_F(PositionBonusTest, twoHexUnitWithItsTailAtItsOwnEdgeIsNotBackstabbed)
 {
 	// an attacking side unit faces right, so its second hex is on the left of its head
 	UnitFake & defender = addUnit(BattleHex(2, 4), BattleSide::ATTACKER);
 	defender.makeDoubleWide();
 	UnitFake & behind = addUnit(BattleHex(1, 3), BattleSide::DEFENDER);
-	UnitFake & ally = addUnit(BattleHex(3, 4), BattleSide::DEFENDER);
+	[[maybe_unused]] UnitFake & ally = addUnit(BattleHex(3, 4), BattleSide::DEFENDER);
 	start();
 
 	EXPECT_EQ(bonusOf(behind, defender).backstabPercent, 0);
