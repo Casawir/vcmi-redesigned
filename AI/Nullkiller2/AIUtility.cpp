@@ -16,7 +16,9 @@
 
 #include "../../lib/UnlockGuard.h"
 #include "../../lib/CConfigHandler.h"
+#include "../../lib/CCreatureHandler.h"
 #include "../../lib/CPlayerState.h"
+#include "../../lib/battle/CombatValue.h"
 #include "../../lib/entities/artifact/CArtifact.h"
 #include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/mapObjects/MapObjects.h"
@@ -67,6 +69,142 @@ int commanderAbilityValue(int ability)
 		result = std::max(result, commanderBonusValue(bonus->type));
 
 	return result;
+}
+
+/// Chance that a morale or luck value gives an extra turn or a lucky strike
+double triggerChance(const IGameSettings & settings, EGameSettings chances, EGameSettings diceSize, int value)
+{
+	if(value <= 0)
+		return 0;
+
+	const auto table = settings.getVector(chances);
+
+	if(table.empty())
+		return 0;
+
+	return table.at(std::min<size_t>(value, table.size()) - 1) / static_cast<double>(settings.getInteger(diceSize));
+}
+
+/// What the skills, specialties and artifacts of the hero add to one of his stacks, as a factor of its strength.
+/// Attack and defense of the hero himself are left out, CGHeroInstance::getFightingStrength has them
+double getStackSkillStrength(const CGHeroInstance & hero, const CStackInstance & stack)
+{
+	static const CSelector fromHero = Selector::sourceTypeSel(BonusSource::SECONDARY_SKILL)
+		.Or(Selector::sourceTypeSel(BonusSource::HERO_SPECIAL))
+		.Or(Selector::sourceTypeSel(BonusSource::ARTIFACT))
+		.Or(Selector::sourceTypeSel(BonusSource::ARTIFACT_INSTANCE));
+	static const std::string cachingStr = "NK2AI::fromHero";
+
+	const auto given = stack.getBonuses(fromHero, cachingStr);
+
+	if(given->empty())
+		return 1.0;
+
+	const auto heroOwn = hero.getBonuses(fromHero, cachingStr);
+	const auto value = [&given](BonusType type, BonusSubtypeID subtype)
+	{
+		return given->valOfBonuses(Selector::typeSubtype(type, subtype));
+	};
+	const auto total = [&given](BonusType type)
+	{
+		return given->valOfBonuses(Selector::type()(type));
+	};
+	// a creature specialty adds attack or defense to some stacks only
+	const auto extraSkill = [&](PrimarySkill skill)
+	{
+		const auto selector = Selector::typeSubtype(BonusType::PRIMARY_SKILL, BonusSubtypeID(skill));
+		return given->valOfBonuses(selector) - heroOwn->valOfBonuses(selector);
+	};
+
+	// how much of the chance showed in BattleAI fights with the expert skill: a stack which waits or defends
+	// gets no morale turn
+	static constexpr double MORALE_SHARE = 0.2;
+	static constexpr double LUCK_SHARE = 0.85;
+
+	const auto & settings = hero.cb->getSettings();
+	const double moraleChance = stack.unaffectedByMorale() ? 0 : MORALE_SHARE * triggerChance(settings,
+		EGameSettings::COMBAT_GOOD_MORALE_CHANCE, EGameSettings::COMBAT_MORALE_DICE_SIZE, total(BonusType::MORALE));
+	const double luckChance = LUCK_SHARE * triggerChance(settings,
+		EGameSettings::COMBAT_GOOD_LUCK_CHANCE, EGameSettings::COMBAT_LUCK_DICE_SIZE, total(BonusType::LUCK));
+	const auto damageType = stack.hasBonusOfType(BonusType::SHOOTER)
+		? BonusCustomSubtype::damageTypeRanged
+		: BonusCustomSubtype::damageTypeMelee;
+
+	// the damage formula adds up what raises damage and multiplies by what lowers it; 0.05 as in getFightingStrength
+	const double damage = 1 + 0.05 * extraSkill(PrimarySkill::ATTACK)
+		+ value(BonusType::PERCENTAGE_DAMAGE_BOOST, damageType) / 100.0
+		+ total(BonusType::DOUBLE_DAMAGE_CHANCE) / 100.0
+		+ luckChance;
+	const double reduction = value(BonusType::GENERAL_DAMAGE_REDUCTION, BonusCustomSubtype::damageTypeAll) / 100.0;
+	const double toughness = (1 + 0.05 * extraSkill(PrimarySkill::DEFENSE)) / std::max(0.1, 1 - reduction);
+
+	// army strength grows with the square root of damage and of durability, as in getFightingStrength.
+	// Bonuses can take all the damage away, the floor keeps the strength usable as a divisor
+	return std::sqrt(std::max(0.1, damage * (1 + moraleChance) * toughness));
+}
+
+/// The estimates below are made for every path, so the result is kept until the version of the node's tree changes
+template<typename Compute>
+double cachedByTreeVersion(const CBonusSystemNode & node, int32_t version, const Compute & compute)
+{
+	thread_local std::unordered_map<const CBonusSystemNode *, std::pair<int32_t, double>> cache;
+	const auto [entry, added] = cache.try_emplace(&node);
+
+	if(added || entry->second.first != version)
+		entry->second = {version, compute()};
+
+	return entry->second.second;
+}
+
+/// getStackSkillStrength of the army of the hero, weighted by the value of the stacks
+double computeHeroSkillStrength(const CGHeroInstance & hero)
+{
+	double weighted = 0;
+	double total = 0;
+
+	for(const auto & [slot, stack] : hero.Slots())
+	{
+		const double value = stack->estimateCombatValue();
+		weighted += value * getStackSkillStrength(hero, *stack);
+		total += value;
+	}
+
+	return total > 0 ? weighted / total : 1.0;
+}
+
+double getHeroSkillStrength(const CGHeroInstance & hero)
+{
+	// versions come from one growing counter, so a change of the hero or of any stack raises the newest one
+	int32_t version = hero.getTreeVersion();
+
+	for(const auto & [slot, stack] : hero.Slots())
+		version = std::max(version, stack->getTreeVersion());
+
+	return cachedByTreeVersion(hero, version, [&hero]
+	{
+		return computeHeroSkillStrength(hero);
+	});
+}
+
+/// AI value of the commander with all his bonuses, those of the hero included
+double computeCommanderValue(const CCommanderInstance & commander)
+{
+	const double value = LIBRARY->creh->getCombatValue().getAIValue(commander, commander.getType());
+	const auto damageType = commander.hasBonusOfType(BonusType::SHOOTER)
+		? BonusCustomSubtype::damageTypeRanged
+		: BonusCustomSubtype::damageTypeMelee;
+	// the one damage bonus which CombatValue does not read
+	const double boost = commander.valOfBonuses(BonusType::PERCENTAGE_DAMAGE_BOOST, damageType) / 100.0;
+
+	return value * std::sqrt(std::max(0.0, 1 + boost));
+}
+
+double getCommanderValue(const CCommanderInstance & commander)
+{
+	return cachedByTreeVersion(commander, commander.getTreeVersion(), [&commander]
+	{
+		return computeCommanderValue(commander);
+	});
 }
 }
 
@@ -143,7 +281,7 @@ bool isSoleNoTownHero(const CGHeroInstance * hero, const Nullkiller * aiNk)
 
 uint64_t getHeroFightingStrength(const CGHeroInstance * hero, const CCreatureSet * army)
 {
-	return static_cast<uint64_t>(getNormalizedHeroStrength(hero) * army->estimateCombatValue());
+	return static_cast<uint64_t>(getNormalizedHeroStrength(hero) * getHeroArmyStrengthWithCommander(hero, army));
 }
 
 const CGObjectInstance * ObjectIdRef::operator->() const
@@ -299,7 +437,7 @@ double normalizeHeroStrength(double heroStrength)
 double getNormalizedHeroStrength(const CGHeroInstance * hero)
 {
 	assert(hero);
-	return normalizeHeroStrength(hero->getHeroStrength());
+	return normalizeHeroStrength(hero->getHeroStrength()) * getHeroSkillStrength(*hero);
 }
 
 bool isQuestBlocker(const CGObjectInstance * obj)
@@ -931,7 +1069,9 @@ uint64_t getHeroArmyStrengthWithCommander(const CGHeroInstance * hero, const CCr
 
 	if(hero && hero->getCommander() && hero->getCommander()->alive)
 	{
-		armyStrength += 100 * hero->getCommander()->level;
+		// callers multiply the army by the hero strength, whose attack, defense and skills the commander already has
+		const double heroFactor = normalizeHeroStrength(hero->getFightingStrength()) * getHeroSkillStrength(*hero);
+		armyStrength += getCommanderValue(*hero->getCommander()) / heroFactor;
 	}
 
 	return armyStrength;

@@ -1837,7 +1837,7 @@ float PriorityEvaluator::evaluate(
 					if(!task->hero)
 						return 0;
 					const auto currentTileThreat = aiNk->dangerHitMap->getTileThreat(task->hero->visitablePos());
-					if(currentTileThreat.fastestDanger.turn >= 1 || currentTileThreat.fastestDanger.danger <= task->hero->estimateHeroCombatValue())
+					if(currentTileThreat.fastestDanger.turn >= 1 || currentTileThreat.fastestDanger.danger <= getHeroFightingStrength(task->hero, task->hero))
 						return 0;
 
 					// tasks without a destination tile, such as staying in a town, do not move the hero away from the threat

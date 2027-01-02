@@ -54,7 +54,7 @@ void RecruitHero::accept(AIGateway * aiGw)
 	{
 		for(auto hero : heroes)
 		{
-			if(!heroToHire || hero->estimateHeroCombatValue() > heroToHire->estimateHeroCombatValue())
+			if(!heroToHire || getHeroFightingStrength(hero, hero) > getHeroFightingStrength(heroToHire, heroToHire))
 				heroToHire = hero;
 		}
 	}

@@ -118,7 +118,7 @@ bool isBetterPortalPath(const AIPath & candidate, const AIPath & current)
 	if(!vstd::isAlmostEqual(candidate.movementCost(), current.movementCost()))
 		return candidate.movementCost() < current.movementCost();
 
-	return candidate.targetHero->estimateHeroCombatValue() < current.targetHero->estimateHeroCombatValue();
+	return getHeroFightingStrength(candidate.targetHero, candidate.targetHero) < getHeroFightingStrength(current.targetHero, current.targetHero);
 }
 
 bool isBetterPortalReinforcementPath(const AIPath & candidate, const AIPath & current)

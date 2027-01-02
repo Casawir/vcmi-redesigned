@@ -772,7 +772,7 @@ void AIGateway::showBlockingDialog(const std::string & text, const std::vector<C
 				auto objType = topObj->ID; // top object should be our hero
 				auto goalObjectID = nullkiller->getTargetObject();
 				auto danger = nullkiller->dangerEvaluator->evaluateDanger(target, heroPtr.get());
-				auto ratio = static_cast<float>(danger) / heroPtr->estimateHeroCombatValue();
+				auto ratio = static_cast<float>(danger) / getHeroFightingStrength(heroPtr.get(), heroPtr.get());
 
 				answer = true;
 

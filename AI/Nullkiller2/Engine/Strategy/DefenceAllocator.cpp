@@ -179,7 +179,7 @@ bool canHold(
 	const double walls = behindWalls ? Goals::getTownWallAdvantage(town) : 1.0;
 
 	return Goals::isTownDefenceSufficient(
-		normalizeHeroStrength(hero->getHeroStrength()) * (strength - std::min(strength, armyLoss)) * walls,
+		getNormalizedHeroStrength(hero) * (strength - std::min(strength, armyLoss)) * walls,
 		threat,
 		aiNk.settings->getSafeAttackRatio());
 }
@@ -215,7 +215,7 @@ std::optional<Force> findCheapestDefender(
 		const AIPath * reinforcement,
 		std::vector<const CGHeroInstance *> heroes)
 	{
-		const double heroStrength = normalizeHeroStrength(hero->getHeroStrength());
+		const double heroStrength = getNormalizedHeroStrength(hero);
 		const uint64_t brought = reinforcement ? getBroughtArmy(town, hero, army, *reinforcement, aiNk) : 0;
 		// without a garrison hero the purchase joins the town army first, a hero who is sent there or helped
 		// has to have a slot for all of it

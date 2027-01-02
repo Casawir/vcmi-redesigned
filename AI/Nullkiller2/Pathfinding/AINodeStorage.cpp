@@ -751,8 +751,9 @@ uint64_t AINodeStorage::evaluateArmyLoss(const CGHeroInstance * hero, const CCre
 		{
 			const auto share = aiNk->fightOracle->lossShare(FightHero::read(*hero), *army, *guard, guardTile->getTerrainID());
 
+			// the model predicts the loss of creatures, armyValue also holds the commander
 			if(share)
-				return static_cast<uint64_t>(*share * armyValue);
+				return static_cast<uint64_t>(*share * std::min<uint64_t>(armyValue, army->estimateCombatValue()));
 		}
 	}
 
@@ -2097,8 +2098,7 @@ uint8_t AIPath::turn() const
 
 uint64_t AIPath::getHeroStrength() const
 {
-	return normalizeHeroStrength(targetHero->getHeroStrength())
-		* getHeroArmyStrengthWithCommander(targetHero, heroArmy);
+	return getHeroFightingStrength(targetHero, heroArmy);
 }
 
 uint64_t AIPath::getTotalDanger() const
