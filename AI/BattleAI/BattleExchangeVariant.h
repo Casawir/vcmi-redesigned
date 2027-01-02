@@ -128,6 +128,9 @@ struct ReachabilityData
 	battle::Units shooters;
 
 	std::set<uint32_t> enemyUnitsReachingAttacker;
+
+	/// per round, walking enemies which cannot get next to the attacker
+	std::map<int, std::set<uint32_t>> enemiesAwayFromAttacker;
 };
 
 class ReachabilityMapCache
@@ -144,6 +147,10 @@ class ReachabilityMapCache
 public:
 	const battle::Units & getOneTurnReachableUnits(std::shared_ptr<CBattleInfoCallback> cb, std::shared_ptr<Environment> env, const std::vector<battle::Units> & turnOrder, uint8_t turn, const BattleHex & hex);
 	void update(const std::vector<battle::Units> & turnOrder, std::shared_ptr<HypotheticBattle> hb);
+	/// Whether the unit can stand on the hex after turn + 1 walks
+	bool getsOnto(const battle::Unit * unit, uint8_t turn, const BattleHex & hex) const;
+	/// Whether the unit gets to the hex, or next to an enemy standing there, in turn + 1 walks
+	bool reaches(const CBattleInfoCallback & state, const battle::Unit * unit, uint8_t turn, const BattleHex & hex) const;
 };
 
 class BattleExchangeEvaluator

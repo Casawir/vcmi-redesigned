@@ -984,6 +984,236 @@ TEST_F(BattleEvaluatorTest, TwoHexUnitCountsTheEnemiesThatReachItsRearHex)
 	EXPECT_EQ(evaluator.selectStackAction(cavaliers).actionType, BattleActionID::WAIT);
 }
 
+TEST_F(BattleEvaluatorTest, AUnitWhichNeedsTwoRoundsToArriveJoinsTheExchangeInTheSecond)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(13, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(12, 5), 100);
+	// more than one walk and less than two from the hexes next to the pikemen
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(3, 5), 50);
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, swordsmen->getPosition());
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	const auto hasGolems = [&](int turn)
+	{
+		return std::ranges::any_of(exchange.units.at(turn), [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); });
+	};
+	EXPECT_FALSE(hasGolems(0));
+	EXPECT_TRUE(hasGolems(1));
+}
+
+TEST_F(BattleEvaluatorTest, ATwoHexUnitWhichArrivesWithItsRearHexJoinsTheFirstRound)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(6, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(5, 5), 100);
+	// one walk takes their rear hex next to the swordsmen, but not their head
+	const auto * cavaliers = addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(15, 5), 30);
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, swordsmen->getPosition());
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(0), [&](const battle::Unit * unit) { return unit->unitId() == cavaliers->unitId(); }));
+}
+
+TEST_F(BattleEvaluatorTest, ATwoHexUnitWhichArrivesWithItsRearHexNextToAShooterJoinsTheFirstRound)
+{
+	const auto * marksmen = addStack(BattleSide::DEFENDER, creatureByName("core:marksman"), BattleHex(6, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 1), 100);
+	// one walk takes their rear hex next to the marksmen, but not their head
+	const auto * cavaliers = addStack(BattleSide::ATTACKER, creatureByName("core:cavalier"), BattleHex(15, 5), 30);
+
+	evaluateAsDefender();
+	const auto shot = AttackPossibility::evaluate(
+		BattleAttackInfo(marksmen, pikemen, 0, true), marksmen->getPosition(), damageCache, hypotheticalBattle);
+	PotentialTargets targets(marksmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(shot, 0, targets, hypotheticalBattle);
+
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(0), [&](const battle::Unit * unit) { return unit->unitId() == cavaliers->unitId(); }));
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichOnlyGetsToTheGuardOfAShooterWaitsForTheSecondRound)
+{
+	const auto * marksmen = addStack(BattleSide::DEFENDER, creatureByName("core:marksman"), BattleHex(15, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 1), 100);
+	// one walk takes them next to the swordsmen, but not next to the marksmen
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(8, 5), 50);
+
+	evaluateAsDefender();
+	const auto shot = AttackPossibility::evaluate(
+		BattleAttackInfo(marksmen, pikemen, 0, true), marksmen->getPosition(), damageCache, hypotheticalBattle);
+	PotentialTargets targets(marksmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(shot, 0, targets, hypotheticalBattle);
+
+	const auto isTheGolems = [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); };
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), isTheGolems));
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(1), isTheGolems));
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichGetsNextToTheHexTheStrikeEndsOnStaysInTheExchange)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(9, 1), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(8, 5), 100);
+	// one walk gets them next to the hex the swordsmen strike from, but not next to the pikemen
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(15, 5), 50);
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, BattleHex(9, 5));
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(0), [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); }));
+}
+
+TEST_F(BattleEvaluatorTest, OurUnitWhichOnlyGetsNextToAGuardOfTheTargetWaitsForTheSecondRound)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(13, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(12, 5), 100);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(11, 5), 100);
+	// one walk takes them next to the guard behind the target, but not next to the target
+	const auto * golems = addStack(BattleSide::DEFENDER, creatureByName("core:stoneGolem"), BattleHex(5, 5), 50);
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, swordsmen->getPosition());
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	const auto isTheGolems = [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); };
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), isTheGolems));
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(1), isTheGolems));
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichOnlyGetsToTheFarSideOfTheTargetStaysOut)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(13, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(12, 5), 100);
+	// one walk takes them next to the pikemen, but not next to the swordsmen
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(6, 5), 50);
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, swordsmen->getPosition());
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	const auto isTheGolems = [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); };
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), isTheGolems));
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichStaysForOurOtherUnitDoesNotStrikeTheAttacker)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(13, 5), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(12, 5), 100);
+	const auto * peasant = addStack(BattleSide::DEFENDER, creatureByName("core:peasant"), BattleHex(12, 4), 1);
+	// the turn order starts with the active stack, so the strike comes before the golems move
+	battle()->activeStack = swordsmen->unitId();
+
+	const auto evaluate = [&]()
+	{
+		const auto strike = evaluateMelee(swordsmen, pikemen, swordsmen->getPosition());
+		PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+		// one simulated round, in which the golems cannot get next to the swordsmen
+		BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 1);
+		evaluator.updateReachabilityMap(hypotheticalBattle);
+		return evaluator.evaluateExchange(strike, 0, targets, damageCache, hypotheticalBattle);
+	};
+
+	const float withoutGolems = evaluate();
+	addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(6, 5), 50);
+	const float withGolems = evaluate();
+
+	// they can strike the peasant, so at most its value is lost to them
+	const float peasantValue = AttackPossibility::calculateDamageReduce(peasant, peasant->getAvailableHealth(), damageCache);
+	EXPECT_GE(withGolems, withoutGolems - peasantValue);
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichOnlyGetsNextToTheHexTheAttackerLeavesStaysOut)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(8, 9), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(10, 3), 20);
+	// one walk takes them next to the hex the swordsmen stand on, but not next to the one they strike from
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(3, 9), 50);
+	battle()->activeStack = swordsmen->unitId();
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, BattleHex(10, 4));
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	const auto isTheGolems = [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); };
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), isTheGolems));
+}
+
+TEST_F(BattleEvaluatorTest, OurUnitWhoseOnlyHexBesideTheTargetTheAttackerTakesStaysOut)
+{
+	const auto * swordsmen = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(5, 3), 30);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 0), 200);
+	// the corner leaves three hexes beside the target: the strike takes one, war machines hold the other two
+	addStack(BattleSide::ATTACKER, creatureByName("core:firstAidTent"), BattleHex(2, 1), 1);
+	addStack(BattleSide::ATTACKER, creatureByName("core:firstAidTent"), BattleHex(1, 1), 1);
+	const auto * golems = addStack(BattleSide::DEFENDER, creatureByName("core:stoneGolem"), BattleHex(5, 1), 50);
+	battle()->activeStack = swordsmen->unitId();
+
+	const auto strike = evaluateMelee(swordsmen, pikemen, BattleHex(2, 0));
+	PotentialTargets targets(swordsmen, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	const auto isTheGolems = [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); };
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), isTheGolems));
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(1), isTheGolems));
+}
+
+TEST_F(BattleEvaluatorTest, OurUnitCanUseTheStrikeHexOfAnAttackerWhichReturns)
+{
+	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpy"), BattleHex(5, 3), 60);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 0), 200);
+	// war machines hold the two other hexes beside the target
+	addStack(BattleSide::ATTACKER, creatureByName("core:firstAidTent"), BattleHex(2, 1), 1);
+	addStack(BattleSide::ATTACKER, creatureByName("core:firstAidTent"), BattleHex(1, 1), 1);
+	const auto * golems = addStack(BattleSide::DEFENDER, creatureByName("core:stoneGolem"), BattleHex(5, 1), 50);
+	battle()->activeStack = harpies->unitId();
+
+	const auto strike = evaluateMelee(harpies, pikemen, BattleHex(2, 0));
+	PotentialTargets targets(harpies, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	EXPECT_TRUE(std::ranges::any_of(exchange.units.at(0), [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); }));
+}
+
+TEST_F(BattleEvaluatorTest, AnEnemyWhichOnlyGetsNextToTheStrikeHexOfAnAttackerWhichReturnsStaysOut)
+{
+	const auto * harpies = addStack(BattleSide::DEFENDER, creatureByName("core:harpy"), BattleHex(15, 5), 60);
+	const auto * pikemen = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(9, 5), 20);
+	// one walk takes them next to the hex the harpies strike from, but not next to the one they return to
+	const auto * golems = addStack(BattleSide::ATTACKER, creatureByName("core:stoneGolem"), BattleHex(6, 5), 50);
+	battle()->activeStack = harpies->unitId();
+
+	const auto strike = evaluateMelee(harpies, pikemen, BattleHex(10, 5));
+	PotentialTargets targets(harpies, damageCache, hypotheticalBattle);
+	BattleExchangeEvaluator evaluator(callback->getBattle(BattleID(0)), gameHandler, 1.0f, 2);
+	evaluator.updateReachabilityMap(hypotheticalBattle);
+	const auto exchange = evaluator.getExchangeUnits(strike, 0, targets, hypotheticalBattle);
+
+	EXPECT_TRUE(std::ranges::none_of(exchange.units.at(0), [&](const battle::Unit * unit) { return unit->unitId() == golems->unitId(); }));
+}
+
 /// gremlins of the attacker facing distant defenders, evaluated by the attacker's BattleAI
 class BattleEvaluatorNeutralsTest : public BattleEvaluatorTest
 {
