@@ -146,6 +146,7 @@
 			"properties" : {
 				"weeklyGrowthPercent" :               { "type" : "number" },
 				"weeklyGrowthCap" :                   { "type" : "number" },
+				"monthlyGuardGrowthPercent" :         { "type" : "number", "minimum" : 0 },
 				"additionalWeeklyGrowthSpecialWeek" : { "type" : "number" },
 				"monthDoubleGrowthProbability" :      { "type" : "number" },
 				"monthPlagueProbability" :            { "type" : "number" },

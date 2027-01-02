@@ -79,6 +79,7 @@ const std::vector<GameSettings::SettingOption> GameSettings::settingProperties =
 		{EGameSettings::CREATURES_STACK_EXPERIENCE_PER_BATTLE,            "creatures", "stackExperiencePerBattle"             },
 		{EGameSettings::CREATURES_STACK_EXPERIENCE_AFTER_UPGRADE,         "creatures", "stackExperienceAfterUpgrade"          },
 		{EGameSettings::CREATURES_JOINING_PERCENTAGE,                     "creatures", "joiningPercentage"                    },
+		{EGameSettings::CREATURES_MONTHLY_GUARD_GROWTH_PERCENT,           "creatures", "monthlyGuardGrowthPercent"            },
 		{EGameSettings::CREATURES_WEEKLY_GROWTH_CAP,                      "creatures", "weeklyGrowthCap"                      },
 		{EGameSettings::CREATURES_WEEKLY_GROWTH_PERCENT,                  "creatures", "weeklyGrowthPercent"                  },
 		{EGameSettings::CREATURES_ADDITIONAL_WEEKLY_GROWTH_SPECIAL_WEEK,  "creatures", "additionalWeeklyGrowthSpecialWeek"    },

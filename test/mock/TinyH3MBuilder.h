@@ -221,6 +221,9 @@ public:
 
 	TinyH3MBuilder & magicWell(const int3 & pos);
 
+	/// Creature bank with random guards; HotA map formats are not supported
+	TinyH3MBuilder & dragonUtopia(const int3 & pos);
+
 	/// Specific artifact pickup.
 	TinyH3MBuilder & artifact(const int3 & pos, ArtifactID artifact);
 

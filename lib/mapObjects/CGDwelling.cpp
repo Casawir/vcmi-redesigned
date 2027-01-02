@@ -417,8 +417,11 @@ void CGDwelling::updateGuards(IGameEventCallback & gameEvents) const
 			if (guardsCount <= 0)
 				continue;
 
-			if (hasStackAtSlot(slot)) //stack already exists, overwrite it
+			if (hasStackAtSlot(slot)) //stack already exists, restore its losses
 			{
+				if (getStackCount(slot) >= guardsCount) // monthly growth stays
+					continue;
+
 				ChangeStackCount csc;
 				csc.army = this->id;
 				csc.slot = slot;

@@ -470,6 +470,11 @@ TinyH3MBuilder & TinyH3MBuilder::magicWell(const int3 & pos)
 	return terrainOverlay(pos, Obj::MAGIC_WELL);
 }
 
+TinyH3MBuilder & TinyH3MBuilder::dragonUtopia(const int3 & pos)
+{
+	return terrainOverlay(pos, Obj::DRAGON_UTOPIA);
+}
+
 TinyH3MBuilder & TinyH3MBuilder::artifact(const int3 & pos, ArtifactID artifact)
 {
 	ObjectSpec spec;
@@ -1376,6 +1381,7 @@ void TinyH3MBuilder::writeObjects(TinyH3MWriter & w) const
 			case Obj::MAGIC_PLAINS1:
 			case Obj::OBELISK:
 			case Obj::MAGIC_WELL:
+			case Obj::DRAGON_UTOPIA:
 			case Obj::IDOL_OF_FORTUNE:
 				break; // terrain overlays, obelisks, idols and the well carry no object data
 

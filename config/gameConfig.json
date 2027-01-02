@@ -755,6 +755,9 @@
 			"weeklyGrowthPercent" : 10,
 			// creatures on map will not grow if their quantity is greater than this value
 			"weeklyGrowthCap" : 4000,
+			// guards of creature banks and of unowned dwellings, mines and garrisons grow by this percentage
+			// each month, rounded up, up to weeklyGrowthCap per stack. 0 turns it off
+			"monthlyGuardGrowthPercent" : 10,
 			// additional growth applied during special growth weeks
 			"additionalWeeklyGrowthSpecialWeek" : 5,
 			// probability (in percent) for double growth month

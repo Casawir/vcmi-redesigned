@@ -25,6 +25,9 @@
 #include "../../lib/entities/ResourceTypeHandler.h"
 #include "../../lib/entities/RumorTypeHandler.h"
 #include "../../lib/gameState/CGameState.h"
+#include "../../lib/mapObjects/CGDwelling.h"
+#include "../../lib/mapObjects/CGPandoraBox.h"
+#include "../../lib/mapObjects/CRewardableObject.h"
 
 #include <vcmi/scripting/MapEventDispatcher.h>
 #include "../../lib/gameState/SThievesGuildInfo.h"
@@ -827,6 +830,35 @@ NewTurn NewTurnProcessor::generateNewTurnPack()
 	return n;
 }
 
+void NewTurnProcessor::growBuildingGuards() const
+{
+	const int64_t percent = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_MONTHLY_GUARD_GROWTH_PERCENT);
+	const int64_t cap = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_WEEKLY_GROWTH_CAP);
+
+	for (const auto * object : gameHandler->gameState().getMap().getObjects<CArmedInstance>())
+	{
+		// towns have their own garrison growth, Pandora's boxes and events are not buildings
+		if (dynamic_cast<const CGTownInstance *>(object) || dynamic_cast<const CGPandoraBox *>(object))
+			continue;
+
+		bool isBuilding = dynamic_cast<const CRewardableObject *>(object)
+			|| dynamic_cast<const CGDwelling *>(object)
+			|| dynamic_cast<const CGMine *>(object)
+			|| dynamic_cast<const CGGarrison *>(object);
+
+		if (!isBuilding || object->getOwner().isValidPlayer())
+			continue;
+
+		for (const auto & [slot, stack] : object->Slots())
+		{
+			const int64_t count = stack->getCount();
+			const int64_t grown = std::min(count + (count * percent + 99) / 100, cap);
+			if (grown > count)
+				gameHandler->changeStackCount(StackLocation(object->id, slot), static_cast<TQuantity>(grown - count), ChangeValueMode::RELATIVE);
+		}
+	}
+}
+
 void NewTurnProcessor::onNewTurn()
 {
 	NewTurn n = generateNewTurnPack();
@@ -865,6 +897,9 @@ void NewTurnProcessor::onNewTurn()
 				updateNeutralTownGarrison(t, 1 + calendar.getCurrentDay() / calendar.getDaysInWeek());
 		}
 	}
+
+	if (newMonth && !firstTurn)
+		growBuildingGuards();
 
 	//spawn wandering monsters
 	if (newMonth && (n.specialWeek == EWeekType::DOUBLE_GROWTH || n.specialWeek == EWeekType::DEITYOFFIRE))
