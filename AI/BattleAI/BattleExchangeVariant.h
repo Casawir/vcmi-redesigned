@@ -144,6 +144,8 @@ class ReachabilityMapCache
 public:
 	const battle::Units & getOneTurnReachableUnits(std::shared_ptr<CBattleInfoCallback> cb, std::shared_ptr<Environment> env, const std::vector<battle::Units> & turnOrder, uint8_t turn, const BattleHex & hex);
 	void update(const std::vector<battle::Units> & turnOrder, std::shared_ptr<HypotheticBattle> hb);
+	/// Whether the unit gets to the hex, or next to an enemy standing there, by walking the given number of turns
+	bool reaches(const CBattleInfoCallback & state, const battle::Unit * unit, uint8_t turn, const BattleHex & hex) const;
 };
 
 class BattleExchangeEvaluator

@@ -547,7 +547,7 @@ battle::Units BattleExchangeEvaluator::getAdjacentUnits(const battle::Unit * blo
 
 ReachabilityData BattleExchangeEvaluator::getExchangeUnits(
 	const AttackPossibility & ap,
-	uint8_t turn,
+	uint8_t apTurn,
 	PotentialTargets & targets,
 	std::shared_ptr<HypotheticBattle> hb,
 	const battle::Units & additionalUnits) const
@@ -563,14 +563,14 @@ ReachabilityData BattleExchangeEvaluator::getExchangeUnits(
 	
 	for(const auto & hex : hexes)
 	{
-		vstd::concatenate(allReachableUnits, getOneTurnReachableUnits(turn, hex));
+		vstd::concatenate(allReachableUnits, getOneTurnReachableUnits(apTurn, hex));
 	}
 
 	if(!ap.attack.attacker->isTurret())
 	{
 		for(const auto & hex : ap.attack.attacker->getHexes())
 		{
-			auto unitsReachingAttacker = getOneTurnReachableUnits(turn, hex);
+			auto unitsReachingAttacker = getOneTurnReachableUnits(apTurn, hex);
 			for(auto unit : unitsReachingAttacker)
 			{
 				if(unit->unitSide() != ap.attack.attacker->unitSide())
@@ -648,6 +648,25 @@ ReachabilityData BattleExchangeEvaluator::getExchangeUnits(
 			{
 				return !hb->battleGetUnitByID(u->unitId())->alive();
 			});
+
+		// the units collected above include those which get there only in a later round of the exchange
+		if(!ap.attack.attacker->isTurret())
+		{
+			vstd::erase_if(result.units[turn], [&](const battle::Unit * u) -> bool
+				{
+					if(u->unitId() == ap.attack.attacker->unitId() || u->isTurret() || cb->battleCanShoot(u) || vstd::contains(additionalUnits, u))
+						return false;
+
+					const auto outOfReach = [&](const BattleHex & hex) { return !reachabilityMap.reaches(*cb, u, apTurn + turn, hex); };
+
+					// an enemy also takes part when it gets next to the hex the strike ends on
+					if(!ap.attack.shooting && cb->battleMatchOwner(ap.attack.attacker, u)
+						&& !std::ranges::all_of(ap.attack.attacker->getSurroundingHexes(ap.from), outOfReach))
+						return false;
+
+					return std::ranges::all_of(hexes, outOfReach) && std::ranges::all_of(ap.attack.attacker->getHexes(), outOfReach);
+				});
+		}
 	}
 
 	return result;
@@ -1010,32 +1029,7 @@ battle::Units ReachabilityMapCache::computeOneTurnReachableUnits(std::shared_ptr
 				continue;
 			}
 
-			auto unitSpeed = unit->getMovementRange(turn);
-			auto radius = unitSpeed * (turn + 1);
-
-			auto reachabilityIter = unitReachabilityMap.find(unit->unitId());
-			assert(reachabilityIter != unitReachabilityMap.end()); // missing updateReachabilityMap call?
-
-			ReachabilityInfo unitReachability = reachabilityIter != unitReachabilityMap.end() ? reachabilityIter->second : turnBattle.getReachability(unit);
-
-			bool reachable = unitReachability.distances.at(hex.toInt()) <= radius;
-
-			if(!reachable && unitReachability.accessibility[hex.toInt()] == EAccessibility::ALIVE_STACK)
-			{
-				const battle::Unit * hexStack = cb->battleGetUnitByPos(hex);
-
-				if(hexStack && cb->battleMatchOwner(unit, hexStack, false))
-				{
-					for(const BattleHex & neighbour : hex.getNeighbouringTiles())
-					{
-						reachable = unitReachability.distances.at(neighbour.toInt()) <= radius;
-
-						if(reachable) break;
-					}
-				}
-			}
-
-			if(reachable)
+			if(reaches(*cb, unit, turn, hex))
 			{
 				result.push_back(unit);
 			}
@@ -1043,6 +1037,23 @@ battle::Units ReachabilityMapCache::computeOneTurnReachableUnits(std::shared_ptr
 	}
 
 	return result;
+}
+
+bool ReachabilityMapCache::reaches(const CBattleInfoCallback & state, const battle::Unit * unit, uint8_t turn, const BattleHex & hex) const
+{
+	const auto radius = unit->getMovementRange(turn) * (turn + 1);
+	const auto & unitReachability = unitReachabilityMap.at(unit->unitId()); // updateReachabilityMap fills it
+
+	if(unitReachability.distances.at(hex.toInt()) <= radius)
+		return true;
+
+	if(unitReachability.accessibility[hex.toInt()] != EAccessibility::ALIVE_STACK)
+		return false;
+
+	const battle::Unit * hexStack = state.battleGetUnitByPos(hex);
+
+	return hexStack && state.battleMatchOwner(unit, hexStack, false)
+		&& std::ranges::any_of(hex.getNeighbouringTiles(), [&](const BattleHex & neighbour) { return unitReachability.distances.at(neighbour.toInt()) <= radius; });
 }
 
 const battle::Units & BattleExchangeEvaluator::getOneTurnReachableUnits(uint8_t turn, const BattleHex & hex) const
