@@ -356,6 +356,10 @@ int HeroLevelUpPrompt::primaryChoices() const
 
 void HeroLevelUpPrompt::onAdded()
 {
+	// a rolled skill is on the hero while the window shows it, a skill the player picks waits for the answer
+	if(levelUp.primskill != PrimarySkill::NONE && primaryChoices() == 1)
+		gh->changePrimSkill(gh->gameInfo().getHero(hero), levelUp.primskill, 1, ChangeValueMode::RELATIVE);
+
 	levelUp.questionID = askQuestion();
 	gh->sendAndApply(levelUp);
 }
@@ -373,11 +377,11 @@ void HeroLevelUpPrompt::onRemoval()
 	if(levelUp.primskill == PrimarySkill::NONE)
 		gh->setObjPropertyValue(hero, ObjProperty::HERO_STARTING_SKILL_PICKED, 0);
 
-	const int primaryChoice = *answer / skillChoices();
-	if(primaryChoice > 0 && PrimarySkill(primaryChoice - 1) != levelUp.primskill)
+	if(primaryChoices() > 1)
 	{
-		gh->changePrimSkill(levellingHero, levelUp.primskill, -1, ChangeValueMode::RELATIVE);
-		gh->changePrimSkill(levellingHero, PrimarySkill(primaryChoice - 1), 1, ChangeValueMode::RELATIVE);
+		const int primaryChoice = *answer / skillChoices();
+		const PrimarySkill gained = primaryChoice > 0 ? PrimarySkill(primaryChoice - 1) : levelUp.primskill;
+		gh->changePrimSkill(levellingHero, gained, 1, ChangeValueMode::RELATIVE);
 	}
 
 	// A hero who knows every skill he can learn is offered none

@@ -164,12 +164,17 @@ TEST_F(Nullkiller2_AIGatewayDialog, aCommanderTakesASpecialAbilityOnceOffered)
 	EXPECT_EQ(commanderSkillTaken({0, 0, 4, 4, 0, 0}, {0, 1, 2, 3, 4, 5, 109}), 109);
 }
 
-// the base skills below are what the hero has when asked: the rolled one is already raised
+// the base skills below are what the hero has when asked: with the primary choice on, the rolled one is not raised yet
 
 TEST_F(Nullkiller2_AIGatewayDialog, aMightHeroRaisesTheLowerOfAttackAndDefense)
 {
-	// defense was 2 before the roll, so it is raised although both now read 3
-	EXPECT_EQ(answerToLevelUp("orrin", true, {3, 3, 1, 1}, PrimarySkill::DEFENSE), withPrimary(PrimarySkill::DEFENSE));
+	EXPECT_EQ(answerToLevelUp("orrin", true, {3, 2, 1, 1}, PrimarySkill::ATTACK), withPrimary(PrimarySkill::DEFENSE));
+}
+
+TEST_F(Nullkiller2_AIGatewayDialog, theRolledSkillIsNotCountedAsAlreadyGained)
+{
+	// attack and defense are equal until the answer, so attack is taken
+	EXPECT_EQ(answerToLevelUp("orrin", true, {3, 3, 1, 1}, PrimarySkill::DEFENSE), withPrimary(PrimarySkill::ATTACK));
 }
 
 TEST_F(Nullkiller2_AIGatewayDialog, aMagicHeroRaisesTheLowerOfPowerAndKnowledge)

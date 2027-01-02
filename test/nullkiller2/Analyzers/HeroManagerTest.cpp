@@ -185,7 +185,7 @@ TEST_F(Nullkiller2_Analyzers_HeroManagerLevelUp, aSupportHeroKeepsTheRolledPrima
 	startGame();
 
 	const NK2AI::HeroPtr heroPtr(support, callback.get());
-	EXPECT_EQ(gateway->nullkiller->heroManager->selectPrimarySkill(heroPtr, PrimarySkill::ATTACK), std::nullopt);
+	EXPECT_EQ(gateway->nullkiller->heroManager->selectPrimarySkill(heroPtr), std::nullopt);
 }
 
 TEST(Nullkiller2_Analyzers_HeroManager, armyCarrierBeatsBetterHeroProfileForMainRole)

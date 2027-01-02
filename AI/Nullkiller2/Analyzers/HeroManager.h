@@ -60,7 +60,7 @@ public:
 	/// Whether the hero picks skills as a fighter: the one with the biggest army, or a main one outside a garrison
 	bool isFighter(const HeroPtr & heroPtr) const;
 	/// Primary skill to take instead of the rolled one, none to keep the roll
-	std::optional<PrimarySkill> selectPrimarySkill(const HeroPtr & heroPtr, PrimarySkill rolled) const;
+	std::optional<PrimarySkill> selectPrimarySkill(const HeroPtr & heroPtr) const;
 	void update();
 	float evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const;
 	float evaluateHero(const CGHeroInstance * hero) const;

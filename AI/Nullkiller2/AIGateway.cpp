@@ -679,7 +679,7 @@ void AIGateway::heroGotLevel(const CGHeroInstance * hero, PrimarySkill pskill, c
 			if(pskill != PrimarySkill::NONE && cc->getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL))
 			{
 				// the answer is the skill index + the number of offered skills * (0 to keep the roll, else 1 + primary)
-				if(const auto primary = nullkiller->heroManager->selectPrimarySkill(heroPtr, pskill))
+				if(const auto primary = nullkiller->heroManager->selectPrimarySkill(heroPtr))
 					sel += std::max<int>(1, skills.size()) * (primary->getNum() + 1);
 			}
 		}

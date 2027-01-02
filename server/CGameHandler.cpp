@@ -152,21 +152,12 @@ HeroLevelUp CGameHandler::rollHeroLevelUp(const CGHeroInstance * hero)
 {
 	assert(hero->gainsLevel());
 
-	// give primary skill
 	logGlobal->trace("%s got level %d", hero->getNameTextID(), hero->level);
-	auto primarySkill = randomizer->rollPrimarySkillForLevelup(hero);
-
-	SetPrimarySkill sps;
-	sps.id = hero->id;
-	sps.which = primarySkill;
-	sps.mode = ChangeValueMode::RELATIVE;
-	sps.val = 1;
-	sendAndApply(sps);
 
 	HeroLevelUp hlu;
 	hlu.player = hero->tempOwner;
 	hlu.heroId = hero->id;
-	hlu.primskill = primarySkill;
+	hlu.primskill = randomizer->rollPrimarySkillForLevelup(hero);
 	hlu.skills = randomizer->rollSecondarySkills(hero);
 	// a player picks from the whole list; a hero without one keeps the weighted roll
 	if(hero->tempOwner.isValidPlayer() && gameInfo().getSettings().getBoolean(EGameSettings::HEROES_LEVELUP_OFFER_ALL_SKILLS))
@@ -199,6 +190,7 @@ void CGameHandler::levelUpHeroAutomatically(const CGHeroInstance * hero)
 	while(hero->canGainExperience() && hero->gainsLevel())
 	{
 		auto hlu = rollHeroLevelUp(hero);
+		changePrimSkill(hero, hlu.primskill, 1, ChangeValueMode::RELATIVE);
 		sendAndApply(hlu);
 
 		if(!hlu.skills.empty())

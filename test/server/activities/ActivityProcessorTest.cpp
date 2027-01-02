@@ -1509,19 +1509,69 @@ TEST_F(LevelUpActivityTest, thePickedPrimarySkillReplacesTheRolledOne)
 	auto prompt = gameHandler.activities->topActivity(player);
 	ASSERT_NE(prompt, nullptr);
 
-	int rolled = -1;
+	// nothing is on the hero before the player picks
 	for(auto skill : PrimarySkill::ALL_SKILLS())
-		if(hero->getBasePrimarySkillValue(skill) != before[skill.getNum()])
-			rolled = skill.getNum();
-	ASSERT_GE(rolled, 0);
+		EXPECT_EQ(hero->getBasePrimarySkillValue(skill), before[skill.getNum()]) << "primary skill " << skill.getNum();
 
-	const int picked = (rolled + 1) % GameConstants::PRIMARY_SKILLS;
+	const int picked = PrimarySkill::KNOWLEDGE.getNum();
 	const int skillChoices = 2;
 	ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, skillChoices * (picked + 1)), ReplyOutcome::Accepted);
 
 	for(auto skill : PrimarySkill::ALL_SKILLS())
 		EXPECT_EQ(hero->getBasePrimarySkillValue(skill), before[skill.getNum()] + (skill.getNum() == picked ? 1 : 0))
 			<< "primary skill " << skill.getNum();
+}
+
+TEST_F(LevelUpActivityTest, anAnswerWithNoPrimarySkillGivesTheRolledOne)
+{
+	const PlayerColor player(0);
+	overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(player);
+	ASSERT_NE(hero, nullptr);
+
+	int before = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		before += hero->getBasePrimarySkillValue(skill);
+
+	GameHandlerTestServer server(gameState(), player);
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000);
+
+	auto prompt = gameHandler.activities->topActivity(player);
+	ASSERT_NE(prompt, nullptr);
+	ASSERT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 0), ReplyOutcome::Accepted);
+
+	int after = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		after += hero->getBasePrimarySkillValue(skill);
+	EXPECT_EQ(after, before + 1);
+}
+
+TEST_F(LevelUpActivityTest, aHeroWithoutOwnerGetsTheRolledPrimarySkill)
+{
+	overrideSettingBeforeInit(EGameSettings::HEROES_LEVELUP_CHOOSE_PRIMARY_SKILL, true);
+	buildHeroAboutToLevel(0);
+
+	auto * hero = findHeroByOwner(PlayerColor(0));
+	ASSERT_NE(hero, nullptr);
+	hero->tempOwner = PlayerColor::NEUTRAL;
+
+	const int levelBefore = hero->level;
+	int before = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		before += hero->getBasePrimarySkillValue(skill);
+
+	GameHandlerTestServer server(gameState(), PlayerColor(0));
+	CGameHandler gameHandler(server, gameState());
+	gameHandler.giveExperience(hero, 1000);
+
+	int after = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		after += hero->getBasePrimarySkillValue(skill);
+	EXPECT_EQ(hero->level, levelBefore + 1);
+	EXPECT_EQ(after, before + 1);
 }
 
 TEST_F(LevelUpActivityTest, aPrimarySkillCanNotBePickedWithTheSettingOff)
@@ -1532,12 +1582,23 @@ TEST_F(LevelUpActivityTest, aPrimarySkillCanNotBePickedWithTheSettingOff)
 	auto * hero = findHeroByOwner(player);
 	ASSERT_NE(hero, nullptr);
 
+	int before = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		before += hero->getBasePrimarySkillValue(skill);
+
 	GameHandlerTestServer server(gameState(), player);
 	CGameHandler gameHandler(server, gameState());
 	gameHandler.giveExperience(hero, 1000);
 
 	auto prompt = gameHandler.activities->topActivity(player);
 	ASSERT_NE(prompt, nullptr);
+
+	// the window names the rolled skill, so the hero has it already
+	int whileAsked = 0;
+	for(auto skill : PrimarySkill::ALL_SKILLS())
+		whileAsked += hero->getBasePrimarySkillValue(skill);
+	EXPECT_EQ(whileAsked, before + 1);
+
 	EXPECT_EQ(gameHandler.activities->submitReply(prompt->getActiveQuestionID(), player, 2), ReplyOutcome::RejectedInvalidAnswer);
 }
 
