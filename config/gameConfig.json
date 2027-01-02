@@ -793,9 +793,9 @@
 		"dwellings" :
 		{
 			// if enabled, neutral dwellings will accumulate creatures
-			"accumulateWhenNeutral" : false,
+			"accumulateWhenNeutral" : true,
 			// if enabled, dwellings owned by players will accumulate creatures
-			"accumulateWhenOwned" : false,
+			"accumulateWhenOwned" : true,
 			// if enabled, game will attempt to merge slots in army on recruit if all slots in hero army are in use
 			"mergeOnRecruit" : true
 		},
