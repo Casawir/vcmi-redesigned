@@ -152,6 +152,7 @@ set(test_SRCS
 		server/battles/AttackSequenceTest.cpp
 		server/battles/BallistaDamageTest.cpp
 		server/battles/BattleDrawTest.cpp
+		server/battles/ComputerAllyTest.cpp
 		server/battles/BattleTestFixture.cpp
 		server/battles/BattleEventTriggerTest.cpp
 		server/battles/DamageCalculatorTest.cpp
@@ -302,6 +303,7 @@ if(ENABLE_NULLKILLER2_AI)
 		nullkiller2/Pathfinding/AIPathTest.cpp
 		nullkiller2/Pathfinding/AdventureCastActionTest.cpp
 		nullkiller2/Pathfinding/ArmyLossTest.cpp
+		nullkiller2/Pathfinding/ComputerAllyPathTest.cpp
 		nullkiller2/Pathfinding/DimensionDoorActionTest.cpp
 		nullkiller2/Pathfinding/GuardedObjectTest.cpp
 		nullkiller2/Pathfinding/QuestActionTest.cpp

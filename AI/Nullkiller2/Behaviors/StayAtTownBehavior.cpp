@@ -36,6 +36,7 @@ Goals::TGoalVec StayAtTownBehavior::decompose(const Nullkiller * aiNk) const
 		return tasks;
 
 	std::vector<AIPath> paths;
+	const RewardEvaluator evaluator(aiNk);
 
 	for(auto town : towns)
 	{
@@ -43,19 +44,38 @@ Goals::TGoalVec StayAtTownBehavior::decompose(const Nullkiller * aiNk) const
 
 		for(auto & path : paths)
 		{
-			if(town->getVisitingHero() && town->getVisitingHero() != path.targetHero)
+			const auto * hero = path.targetHero;
+
+			if(town->getVisitingHero() && town->getVisitingHero() != hero)
 				continue;
 
-			if(!path.getFirstBlockedAction() && path.exchangeCount <= 1)
+			if(path.getFirstBlockedAction() || path.exchangeCount > 1 || aiNk->arePathHeroesLocked(path)
+				|| !isSafeToVisit(hero, path.heroArmy, path.getTotalDanger(), aiNk->settings->getSafeAttackRatio(), path.allyValue))
+			{
+				continue;
+			}
+
+			// a day started in the town refills the mana, so for that the hero stays for the rest of the turn
+			const bool refill = hero->mana * 2 < hero->manaLimit()
+				&& town->hasBuilt(BuildingID::MAGES_GUILD_1)
+				&& aiNk->heroManager->getHeroRoleOrDefaultInefficient(hero) == HeroRole::MAIN
+				&& evaluator.getManaRecoveryArmyReward(hero) > 0;
+
+			if(refill)
 			{
 				Composition stayAtTown;
 
 				stayAtTown.addNextSequence({
-						sptr(ExecuteHeroChain(path)),
+						sptr(ExecuteHeroChain(path, town)),
 						sptr(StayAtTown(town, path))
 					});
 
 				tasks.push_back(sptr(stayAtTown));
+			}
+			// spells are learned on entering the town, so the hero is not held there afterwards
+			else if(hero->getVisitedTown() != town && evaluator.getSpellLearningArmyReward(hero, town))
+			{
+				tasks.push_back(sptr(ExecuteHeroChain(path, town)));
 			}
 		}
 	}

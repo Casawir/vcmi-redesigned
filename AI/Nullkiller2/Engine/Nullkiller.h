@@ -23,6 +23,7 @@
 #include "../Helpers/ArmyFormation.h"
 
 #include "../../../lib/ConditionalWait.h"
+#include "../../../lib/mapObjects/army/CStackBasicDescriptor.h"
 
 class PathfinderCache;
 
@@ -118,6 +119,8 @@ private:
 	std::vector<FailedHeroPath> failedHeroPaths;
 	std::vector<FailedHeroPath> idleInteractions;
 	std::unique_ptr<PathfinderCache> pathfinderCache;
+	std::optional<CStackBasicDescriptor> computerAlly; ///< BattleInfo::computerAlly of the current day
+	uint64_t computerAllyValue = 0;
 	ScanDepth scanDepth;
 	TResources lockedResources;
 	std::vector<TResources> savings; ///< each lockResources call of the turn, lockedResources is their sum
@@ -165,6 +168,10 @@ public:
 	bool isActive(const CGHeroInstance * hero) const { return activeHero == hero; }
 	bool isHeroLocked(const CGHeroInstance * hero) const;
 	bool isReplacedGarrisonHero(const CGHeroInstance * hero) const { return replacedGarrisonHeroes.contains(hero); }
+	/// The creatures which join our hero for the fight on the tile, nullptr without them
+	const CStackBasicDescriptor * getAlly(const CGHeroInstance * hero, const int3 & tile) const;
+	/// AI value of the creatures of getAlly, 0 without them
+	uint64_t getAllyValue(const CGHeroInstance * hero, const int3 & tile) const;
 	/// The defender for whom purchases into `army` from the dwelling have to leave slots, nullptr if there is none
 	const CGHeroInstance * getDefenderNeedingRoom(const CCreatureSet * army, const CGDwelling * dwelling) const;
 	/// True once the hero waited as a town defender for an enemy a turn away on so many days in a row

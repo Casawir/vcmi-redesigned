@@ -88,6 +88,14 @@ ui64 FuzzyHelper::evaluateDanger(const int3 & tile, const CGHeroInstance * visit
 	return std::max(objectDanger, guardDanger);
 }
 
+bool FuzzyHelper::isDefendedByEnemyPlayer(const int3 & tile)
+{
+	return aiNk->cc->isVisible(tile) && vstd::contains_if(aiNk->cc->getVisitableObjs(tile), [this](const CGObjectInstance * object)
+	{
+		return object->tempOwner.isValidPlayer() && evaluateDanger(object);
+	});
+}
+
 ui64 FuzzyHelper::evaluateDanger(const CGObjectInstance * obj)
 {
 	auto cb = aiNk->cc.get();

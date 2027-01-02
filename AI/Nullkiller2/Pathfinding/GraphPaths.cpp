@@ -184,6 +184,17 @@ bool GraphPathNode::tryUpdate(
 	return false;
 }
 
+static void keepAllyUnlessPlayerOnTheWay(AIPath & path, const std::vector<GraphPathNodePointer> & tilesToPass, const int3 & tile, const Nullkiller * aiNk)
+{
+	const auto withoutAlly = [&](const int3 & passed)
+	{
+		return !aiNk->getAllyValue(path.targetHero, passed);
+	};
+
+	if(path.allyValue && (withoutAlly(tile) || std::ranges::any_of(tilesToPass, withoutAlly, &GraphPathNodePointer::coord)))
+		path.allyValue = 0;
+}
+
 void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHeroInstance * hero, const Nullkiller * aiNk) const
 {
 	auto nodes = pathNodes.find(tile);
@@ -291,6 +302,7 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
 			}
 
 			path.armyLoss += loss;
+			keepAllyUnlessPlayerOnTheWay(path, tilesToPass, tile, aiNk);
 			// TODO: Preserve endpoint visit semantics in graph paths so this can distinguish visit actions
 			// from true target-tile guard checks instead of relying on graph transition type.
 			const bool checkTargetTileGuards = !hasDangerousGraphTransition;
@@ -368,6 +380,8 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3 
 			path.targetHero = entryPath.targetHero;
 			path.heroArmy = entryPath.heroArmy;
 			path.exchangeCount = entryPath.exchangeCount;
+			path.allyValue = entryPath.allyValue;
+			keepAllyUnlessPlayerOnTheWay(path, tilesToPass, tile, aiNk);
 			path.armyLoss = entryPath.armyLoss + aiNk->pathfinder->getStorage()->evaluateArmyLoss(
 				path.targetHero,
 				path.heroArmy,

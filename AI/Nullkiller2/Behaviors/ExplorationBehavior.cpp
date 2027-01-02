@@ -76,7 +76,7 @@ bool hasAlternativeProgress(
 			return path.targetHero == hero
 				&& path.exchangeCount <= 1
 				&& !path.getFirstBlockedAction()
-				&& isSafeToVisit(hero, path.heroArmy, path.getTotalDanger(), aiNk->settings->getSafeAttackRatio());
+				&& isSafeToVisit(hero, path.heroArmy, path.getTotalDanger(), aiNk->settings->getSafeAttackRatio(), path.allyValue);
 		});
 		if(reachableByHero)
 			return true;
@@ -242,7 +242,8 @@ std::optional<AIPath> findBestPortalPath(
 			hero,
 			path.heroArmy,
 			path.getTotalDanger(),
-			aiNk->settings->getSafeAttackRatio()))
+			aiNk->settings->getSafeAttackRatio(),
+			path.allyValue))
 		{
 			logAi->trace(
 				"One-way portal candidate %s rejected: route danger %lld is unsafe",
@@ -335,7 +336,8 @@ bool isPortalLandingSafe(
 			path.targetHero,
 			path.heroArmy,
 			aiNk->dangerEvaluator->evaluateDanger(exit->visitablePos(), path.targetHero),
-			aiNk->settings->getSafeAttackRatio()))
+			aiNk->settings->getSafeAttackRatio(),
+			aiNk->getAllyValue(path.targetHero, exit->visitablePos())))
 		{
 			return false;
 		}
@@ -622,8 +624,10 @@ void addOneWayPortalTasks(Goals::TGoalVec & tasks, const Nullkiller * aiNk)
 		// only a hero with nothing to lose attacks regardless
 		const bool safeFight = !hero->isMissionCritical() && isSafeToVisit(
 			hero,
+			hero,
 			aiNk->dangerEvaluator->evaluateDanger(guard),
-			aiNk->settings->getSafeAttackRatio());
+			aiNk->settings->getSafeAttackRatio(),
+			aiNk->getAllyValue(hero, guard->visitablePos()));
 		if(safeFight || isSoleNoTownHero(hero, aiNk))
 		{
 			logAi->debug(
@@ -807,7 +811,8 @@ void addOneWayPortalTasks(Goals::TGoalVec & tasks, const Nullkiller * aiNk)
 								objectPath.targetHero,
 								objectPath.heroArmy,
 								objectPath.getTotalDanger(),
-								aiNk->settings->getSafeAttackRatio());
+								aiNk->settings->getSafeAttackRatio(),
+								objectPath.allyValue);
 					});
 					if(!takenByExpedition)
 					{

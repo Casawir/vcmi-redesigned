@@ -534,8 +534,8 @@ void ExecuteHeroChain::requireCountedArmyForStep(AIGateway * aiGw, const CGHeroI
 
 	// the chain counts on the army its helpers bring, and one of them may not have brought it
 	if(hero->getArmyStrength() < chainPath.heroArmy->getArmyStrength()
-		&& !isSafeToVisit(hero, aiGw->nullkiller->dangerEvaluator->evaluateDanger(node.coord, hero, true),
-			aiGw->nullkiller->settings->getSafeAttackRatio()))
+		&& !isSafeToVisit(hero, hero, aiGw->nullkiller->dangerEvaluator->evaluateDanger(node.coord, hero, true),
+			aiGw->nullkiller->settings->getSafeAttackRatio(), aiGw->nullkiller->getAllyValue(hero, node.coord)))
 	{
 		throw cannotFulfillGoalException("Hero is not strong enough without the army the chain counted on.");
 	}

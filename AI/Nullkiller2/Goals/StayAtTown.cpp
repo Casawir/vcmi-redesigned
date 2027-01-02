@@ -42,7 +42,9 @@ std::string StayAtTown::toString() const
 
 void StayAtTown::accept(AIGateway * aiGw)
 {
-	aiGw->nullkiller->lockHero(hero, HeroLockedReason::DEFENCE);
+	// the way to the town can end early, e.g. after a quest gate, and such a hero goes on in a later pass
+	if(hero->getVisitedTown() == town)
+		aiGw->nullkiller->lockHero(hero, HeroLockedReason::DEFENCE);
 }
 
 }

@@ -1044,20 +1044,10 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 			if(!heroPtr->getVisitedTown()->getGarrisonHero() || !nullkiller->isHeroLocked(heroPtr->getVisitedTown()->getGarrisonHero()))
 				moveCreaturesToHero(heroPtr->getVisitedTown());
 
-			const bool mainHero = nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN;
-
-			if(mainHero)
-			{
-				if(!heroPtr->hasSpellbook()
-					&& nullkiller->getFreeGold() >= GameConstants::SPELLBOOK_GOLD_COST
-					&& heroPtr->getVisitedTown()->hasBuilt(BuildingID::MAGES_GUILD_1))
-				{
-					cc->buyArtifact(heroPtr.get(), ArtifactID::SPELLBOOK);
-				}
-			}
+			buySpellbook(heroPtr.get());
 
 			// the hero with the biggest army fights without being a main one, and takes First Aid for the tent
-			if(mainHero || nullkiller->heroManager->isFighter(heroPtr))
+			if(nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN || nullkiller->heroManager->isFighter(heroPtr))
 				buyWarMachines(heroPtr.get());
 		}
 		break;
@@ -1065,6 +1055,21 @@ void AIGateway::performObjectInteraction(const CGObjectInstance * obj, HeroPtr h
 		makePossibleUpgrades(heroPtr.get());
 		break;
 	}
+}
+
+void AIGateway::buySpellbook(const CGHeroInstance * hero)
+{
+	const HeroPtr heroPtr(hero, cc.get());
+
+	if(hero->hasSpellbook() || hero->isCampaignYog()
+		|| !hero->getVisitedTown()->hasBuilt(BuildingID::MAGES_GUILD_1)
+		|| nullkiller->getFreeGold() < GameConstants::SPELLBOOK_GOLD_COST)
+	{
+		return;
+	}
+
+	if(nullkiller->heroManager->getHeroRoleOrDefault(heroPtr) == HeroRole::MAIN || nullkiller->heroManager->isFighter(heroPtr))
+		cc->buyArtifact(hero, ArtifactID::SPELLBOOK);
 }
 
 void AIGateway::buyWarMachines(const CGHeroInstance * hero)

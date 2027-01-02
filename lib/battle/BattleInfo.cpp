@@ -19,8 +19,13 @@
 #include "../entities/artifact/CArtifact.h"
 #include "../entities/building/TownFortifications.h"
 #include "../filesystem/Filesystem.h"
+#include "../CPlayerState.h"
 #include "../GameLibrary.h"
+#include "../IGameSettings.h"
 #include "../mapObjects/CGTownInstance.h"
+#include "../mapObjects/army/CStackBasicDescriptor.h"
+#include "../modding/IdentifierStorage.h"
+#include "../modding/ModScope.h"
 #include "../spells/CSpell.h"
 #include "../texts/CGeneralTextHandler.h"
 #include "../BattleFieldHandler.h"
@@ -89,7 +94,13 @@ void BattleInfo::localInit()
 	}
 
 	for(auto & s : stacks)
+	{
 		s->localInit(this);
+
+		// A battle starts with no other unit in this slot than the ally of computerAlly. BattleStart carries no unit state.
+		if(s->unitSlot() == SlotID::SUMMONED_SLOT_PLACEHOLDER)
+			s->summoned = true;
+	}
 
 	exportBonuses();
 }
@@ -176,6 +187,27 @@ struct RangeGenerator
 	std::vector<bool> remaining;
 	std::function<int()> myRand;
 };
+
+std::optional<CStackBasicDescriptor> BattleInfo::computerAlly(const IGameInfoCallback & cb, const PlayerColor & player, const PlayerColor & enemy)
+{
+	if(!player.isValidPlayer() || enemy.isValidPlayer() || cb.getPlayerState(player)->isHuman())
+		return std::nullopt;
+
+	const std::string name = cb.getSettings().getValue(EGameSettings::COMBAT_COMPUTER_ALLY_CREATURE).String();
+	const int64_t period = cb.getSettings().getInteger(EGameSettings::COMBAT_COMPUTER_ALLY_PERIOD_DAYS);
+	if(name.empty() || period <= 0)
+		return std::nullopt;
+
+	const auto creature = LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "creature", name);
+	if(!creature)
+	{
+		logMod->error("Setting combat.computerAllyCreature: there is no creature '%s', no ally joins computer players", name);
+		return std::nullopt;
+	}
+
+	const int64_t count = 1 + (cb.getCalendar().getCurrentDay() - 1) / period;
+	return CStackBasicDescriptor(CreatureID(*creature), static_cast<TQuantity>(count));
+}
 
 std::unique_ptr<BattleInfo> BattleInfo::setupBattle(IGameInfoCallback *cb, const int3 & tile, TerrainId terrain, const BattleField & battlefieldType, BattleSideArray<const CArmedInstance *> armies, BattleSideArray<const CGHeroInstance *> heroes, const BattleLayout & layout, const CGTownInstance * town)
 {
@@ -389,6 +421,46 @@ std::unique_ptr<BattleInfo> BattleInfo::setupBattle(IGameInfoCallback *cb, const
 			currentBattle->generateNewStack(currentBattle->nextUnitId(), CStackBasicDescriptor(CreatureID::ARROW_TOWERS, 1), BattleSide::DEFENDER, SlotID::ARROW_TOWERS_SLOT, BattleHex::CASTLE_BOTTOM_TOWER);
 
 		//Moat generating is done on server
+	}
+
+	//adding allies of computer players
+	for(BattleSide side : {BattleSide::ATTACKER, BattleSide::DEFENDER})
+	{
+		if(!heroes[side])
+			continue;
+
+		// the army's owner, not the side colour: a dwelling's guards fight as neutrals even when a player owns it
+		const auto ally = computerAlly(*cb, currentBattle->sides[side].color, armies[otherSide(side)]->getOwner());
+		if(!ally)
+			continue;
+
+		// getAvailableHex does not see units until the battle is initialized
+		auto accessibility = currentBattle->getAccessibility();
+		for(const auto & unit : currentBattle->stacks)
+		{
+			for(const BattleHex & hex : battle::Unit::getHexes(unit->initialPosition, unit->doubleWide(), unit->unitSide()))
+			{
+				if(hex.isValid())
+					accessibility[hex.toInt()] = EAccessibility::ALIVE_STACK;
+			}
+		}
+
+		BattleHexArray free;
+		for(int i = 0; i < accessibility.size(); ++i)
+		{
+			if(accessibility.accessible(i, ally->getCreature()->isDoubleWide(), side, side == BattleSide::DEFENDER))
+				free.insert(i);
+		}
+
+		if(free.empty())
+		{
+			logGlobal->warn("No free hex for the computer ally, the battle starts without it");
+			continue;
+		}
+
+		// next to the middle unit of its side of the default layout
+		const BattleHex wanted(side == BattleSide::ATTACKER ? 86 : 100);
+		currentBattle->generateNewStack(currentBattle->nextUnitId(), *ally, side, SlotID::SUMMONED_SLOT_PLACEHOLDER, BattleHex::getClosestTile(side, wanted, free));
 	}
 
 	currentBattle->checkInitialPositions();

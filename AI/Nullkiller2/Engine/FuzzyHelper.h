@@ -28,6 +28,8 @@ public:
 
 	ui64 evaluateDanger(const CGObjectInstance * obj);
 	ui64 evaluateDanger(const int3 & tile, const CGHeroInstance * visitor, bool checkGuards = true);
+	/// True if a hero or an object of an enemy player on the tile is part of its danger
+	bool isDefendedByEnemyPlayer(const int3 & tile);
 };
 
 }

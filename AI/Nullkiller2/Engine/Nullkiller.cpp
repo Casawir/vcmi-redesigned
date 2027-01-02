@@ -10,9 +10,13 @@
 #include "StdInc.h"
 #include "Nullkiller.h"
 
+#include "../../../lib/CCreatureHandler.h"
 #include "../../../lib/CPlayerState.h"
+#include "../../../lib/GameLibrary.h"
 #include "../../../lib/IGameSettings.h"
 #include "../../../lib/StartInfo.h"
+#include "../../../lib/battle/BattleInfo.h"
+#include "../../../lib/battle/CombatValue.h"
 #include "../../../lib/pathfinder/PathfinderCache.h"
 #include "../../../lib/pathfinder/PathfinderOptions.h"
 #include "../../../lib/spells/CSpellHandler.h"
@@ -393,6 +397,20 @@ void Nullkiller::invalidatePathfinderData()
 	pathfinderInvalidated = true;
 }
 
+const CStackBasicDescriptor * Nullkiller::getAlly(const CGHeroInstance * hero, const int3 & tile) const
+{
+	// the pathfinder also runs for heroes of other players, whose allies are not counted
+	if(!computerAlly || hero->tempOwner != playerID || dangerEvaluator->isDefendedByEnemyPlayer(tile))
+		return nullptr;
+
+	return &*computerAlly;
+}
+
+uint64_t Nullkiller::getAllyValue(const CGHeroInstance * hero, const int3 & tile) const
+{
+	return getAlly(hero, tile) ? computerAllyValue : 0;
+}
+
 void Nullkiller::updateState()
 {
 	const auto start = std::chrono::high_resolution_clock::now();
@@ -412,6 +430,10 @@ void Nullkiller::updateState()
 
 	resetTaskExecutionContext();
 	decomposer->reset();
+	computerAlly = BattleInfo::computerAlly(*cc, playerID, PlayerColor::NEUTRAL);
+	computerAllyValue = computerAlly
+		? static_cast<uint64_t>(LIBRARY->creh->getCombatValue().getAIValue(computerAlly->getCreature())) * computerAlly->getCount()
+		: 0;
 
 	buildAnalyzer->update();
 	methodToElapsedMs.emplace("buildAnalyzer->update", timeElapsed(startMethod));
@@ -777,13 +799,20 @@ void Nullkiller::makeTurn()
 
 		reserveRequiredTownDefenders();
 
+		// a guild may be built, or a hero get the main role, after the visit to the town
+		for(const auto * hero : cc->getHeroesInfo())
+		{
+			if(hero->getVisitedTown())
+				aiGw->buySpellbook(hero);
+		}
+
 		tasks.clear();
 		decompose(tasks, sptr(CaptureObjectsBehavior()), 1);
 		decompose(tasks, sptr(ClusterBehavior()), MAX_DEPTH);
 		decompose(tasks, sptr(DefenceBehavior()), MAX_DEPTH);
 		decompose(tasks, sptr(EscapeBehavior()), 1);
 		decompose(tasks, sptr(GatherArmyBehavior()), MAX_DEPTH);
-		// decompose(tasks, sptr(StayAtTownBehavior()), MAX_DEPTH);
+		decompose(tasks, sptr(StayAtTownBehavior()), MAX_DEPTH);
 
 		decompose(tasks, sptr(ExplorationBehavior()), MAX_DEPTH);
 

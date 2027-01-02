@@ -55,6 +55,8 @@ public:
 	const HitMapInfo & getEnemyHeroDanger(const int3 & tile, uint8_t turn, bool approachingOnly) const;
 	uint64_t townArmyGrowth(const CGTownInstance * town) const;
 	float getManaRecoveryArmyReward(const CGHeroInstance * hero) const;
+	/// Value of the spells a main or the strongest hero would learn by entering the town
+	uint64_t getSpellLearningArmyReward(const CGHeroInstance * hero, const CGTownInstance * town) const;
 	/// Largest army among the enemy heroes and towns in sight, nothing when none is in sight
 	std::optional<uint64_t> getStrongestKnownEnemyArmy() const;
 };
@@ -81,6 +83,7 @@ struct DLL_EXPORT EvaluationContext
 	float threat;
 	float armyInvolvement;
 	uint64_t heroArmyStrength; // army of the main hero who carries out the task, 0 for a scout
+	bool isSecondFighter = false; ///< see HeroManager::isSecondFighter
 	int defenseValue; // 0-1: No fortifications (undefended), 2: Fort level (basic defensive structure), 3: Citadel level (stronger defenses), 4: Castle level (maximum defenses)
 	bool isDefend;
 	int threatTurns;

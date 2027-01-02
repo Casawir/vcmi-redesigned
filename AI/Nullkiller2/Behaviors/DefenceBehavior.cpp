@@ -114,7 +114,7 @@ namespace Goals
 				return false;
 		}
 
-		if(!isSafeToVisit(&hero, path.heroArmy, path.getTotalDanger(), safeAttackRatio))
+		if(!isSafeToVisit(&hero, path.heroArmy, path.getTotalDanger(), safeAttackRatio, path.allyValue))
 			return false;
 
 		return path.movementCost() * 2.0f <= availableMovement;

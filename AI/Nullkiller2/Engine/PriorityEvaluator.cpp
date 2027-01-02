@@ -53,6 +53,9 @@ constexpr float combatManaArmyShare = 0.1f;
 /// Spells matter in fights against armies of a comparable size: beyond the strongest enemy in sight, and at
 /// least this much for neutral guards, a bigger army does not make a mana refill worth more
 constexpr uint64_t combatManaArmyFloor = 100000;
+/// Value of new spells as a share of the same army: this much per level of each spell, up to the maximum
+constexpr float spellLevelArmyShare = 0.02f;
+constexpr float maxSpellLearningArmyShare = 0.2f;
 /// A main hero with more army than this, and several times more than any enemy in sight, is worth more
 /// exploring than collecting
 constexpr uint64_t searchForEnemiesArmy = 200000;
@@ -550,6 +553,35 @@ float RewardEvaluator::getManaRecoveryArmyReward(const CGHeroInstance * hero) co
 	}
 
 	return fullPoolValue * (1.0f - std::sqrt(static_cast<float>(hero->mana) / hero->manaLimit()));
+}
+
+uint64_t RewardEvaluator::getSpellLearningArmyReward(const CGHeroInstance * hero, const CGTownInstance * town) const
+{
+	if(!town->hasBuilt(BuildingID::MAGES_GUILD_1)
+		|| (!hero->hasSpellbook() && (hero->isCampaignYog() || aiNk->getFreeGold() < GameConstants::SPELLBOOK_GOLD_COST)))
+	{
+		return 0;
+	}
+
+	const HeroPtr heroPtr(hero, aiNk->cc.get());
+
+	if(aiNk->heroManager->getHeroRoleOrDefaultInefficient(hero) != HeroRole::MAIN && !aiNk->heroManager->isFighter(heroPtr))
+		return 0;
+
+	int newSpellLevels = 0;
+
+	for(int level = 1; level <= std::min(town->mageGuildLevel(), hero->maxSpellLevel()); level++)
+	{
+		for(int i = 0; i < town->spellsAtLevel(level, true) && i < town->spells.at(level - 1).size(); i++)
+		{
+			if(!hero->spellbookContainsSpell(town->spells.at(level - 1).at(i)))
+				newSpellLevels += level;
+		}
+	}
+
+	const uint64_t opposition = std::max(getStrongestKnownEnemyArmy().value_or(0), combatManaArmyFloor);
+
+	return std::min<uint64_t>(hero->getArmyStrength(), opposition) * std::min(maxSpellLearningArmyShare, newSpellLevels * spellLevelArmyShare);
 }
 
 std::optional<uint64_t> RewardEvaluator::getStrongestKnownEnemyArmy() const
@@ -1127,6 +1159,8 @@ public:
 			evaluationContext.isDefend = true;
 		else
 		{
+			// a hero who already stands in the town has a path of no length, for which the chain sets no role
+			evaluationContext.heroRole = evaluationContext.evaluator.aiNk->heroManager->getHeroRoleOrDefaultInefficient(stayAtTown.getHero());
 			evaluationContext.movementCost += stayAtTown.getMovementWasted();
 			evaluationContext.movementCostByRole.at(static_cast<size_t>(evaluationContext.heroRole)) += stayAtTown.getMovementWasted();
 		}
@@ -1259,6 +1293,8 @@ public:
 			vstd::amax(evaluationContext.heroArmyStrength, hero->getArmyStrength());
 		}
 
+		evaluationContext.isSecondFighter = aiNk->heroManager->isSecondFighter(hero);
+
 		const float armyPower = army->estimateCombatValue();
 		float totalPower = 0;
 
@@ -1277,6 +1313,8 @@ public:
 		{
 			evaluationContext.goldReward += evaluationContext.evaluator.getGoldReward(target, hero);
 			evaluationContext.armyReward += evaluationContext.evaluator.getArmyReward(target, hero, army, checkGold);
+			if(target->ID == Obj::TOWN && target->getOwner() == hero->getOwner())
+				evaluationContext.armyReward += evaluationContext.evaluator.getSpellLearningArmyReward(hero, dynamic_cast<const CGTownInstance *>(target));
 			evaluationContext.armyGrowth += evaluationContext.evaluator.getArmyGrowth(target, hero, army);
 			evaluationContext.skillReward += evaluationContext.evaluator.getSkillReward(target, hero, heroRole);
 			evaluationContext.addNonCriticalStrategicalValue(evaluationContext.evaluator.getStrategicalValue(target));
@@ -1870,6 +1908,10 @@ float PriorityEvaluator::evaluate(
 				// 	return 0;
 
 				const auto requiresBattle = evaluationContext.armyLossRatio > 0 || evaluationContext.danger > 0;
+				// a second fighter takes neutral fights and their experience as a main hero does
+				const HeroRole fightRole = evaluationContext.isSecondFighter && requiresBattle && !isFightForTownOrAgainstPlayer
+					? HeroRole::MAIN
+					: evaluationContext.heroRole;
 				score += evaluationContext.strategicalValue * 1000;
 				if(evaluationContext.explorePriority > 0)
 				{
@@ -1905,7 +1947,7 @@ float PriorityEvaluator::evaluate(
 
 				if(evaluationContext.skillReward > 0)
 				{
-					if(evaluationContext.heroRole == MAIN)
+					if(fightRole == MAIN)
 					{
 						score = 1000 + evaluateSkillReward(score, evaluationContext.skillReward, evaluationContext.armyInvolvement, evaluationContext.armyLossRatio);
 
@@ -1930,7 +1972,7 @@ float PriorityEvaluator::evaluate(
 				if(evaluationContext.goldCost > 0)
 					// Will be outside the if, just temporary for debugging
 					score -= evaluationContext.goldCost / 4.0f; // don't include the full cost of School of Magic or others because those locations are beneficial
-				score = evaluateArmyLossRatio(score, evaluationContext.armyLossRatio, evaluationContext.heroRole);
+				score = evaluateArmyLossRatio(score, evaluationContext.armyLossRatio, fightRole);
 
 				score *= evaluationContext.closestWayRatio;
 				score = evaluateMovement(score, evaluationContext.movementCost);

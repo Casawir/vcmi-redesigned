@@ -452,7 +452,7 @@ void ExplorationHelper::scanTile(const int3 & tile)
 			execute->closestWayRatio = closestWayCost / path->movementCost();
 		}
 
-		if(isSafeToVisit(hero, path->heroArmy, path->getTotalDanger(), aiNk->settings->getSafeAttackRatio()))
+		if(isSafeToVisit(hero, path->heroArmy, path->getTotalDanger(), aiNk->settings->getSafeAttackRatio(), path->allyValue))
 		{
 			if(ourValue > bestValue)
 			{
@@ -535,7 +535,7 @@ void ExplorationHelper::scanDimensionDoorTile(const CSpell * spell, const Dimens
 	{
 		candidate.guardedLandingDanger = aiNk->dangerEvaluator->evaluateDanger(tile, hero, true);
 		candidate.guardedLandingSafe = !candidate.guardedLandingDanger
-			|| isSafeToVisit(hero, candidate.guardedLandingDanger, aiNk->settings->getSafeAttackRatio());
+			|| isSafeToVisit(hero, hero, candidate.guardedLandingDanger, aiNk->settings->getSafeAttackRatio(), aiNk->getAllyValue(hero, tile));
 	}
 
 	auto evaluation = evaluateDimensionDoorExplorationCandidate(candidate);
@@ -574,7 +574,7 @@ bool ExplorationHelper::hasNormalSameDayPath(const int3 & tile) const
 		if(hasSpecialAction)
 			continue;
 
-		if(isSafeToVisit(hero, path.heroArmy, path.getTotalDanger(), aiNk->settings->getSafeAttackRatio()))
+		if(isSafeToVisit(hero, path.heroArmy, path.getTotalDanger(), aiNk->settings->getSafeAttackRatio(), path.allyValue))
 			return true;
 	}
 
@@ -608,7 +608,7 @@ bool ExplorationHelper::isDimensionDoorLandingSafe(const int3 & tile) const
 
 	const uint64_t guardedLandingDanger = aiNk->dangerEvaluator->evaluateDanger(tile, hero, true);
 	return guardedLandingDanger == 0
-		|| isSafeToVisit(hero, guardedLandingDanger, aiNk->settings->getSafeAttackRatio());
+		|| isSafeToVisit(hero, hero, guardedLandingDanger, aiNk->settings->getSafeAttackRatio(), aiNk->getAllyValue(hero, tile));
 }
 
 int ExplorationHelper::estimateDimensionDoorChainValue(

@@ -197,6 +197,8 @@ public:
 	void returnTownArmy(const CGHeroInstance * hero, const CGTownInstance * town, uint64_t armyToKeep);
 	/// Buys the war machines sold in the town the hero is visiting
 	void buyWarMachines(const CGHeroInstance * hero);
+	/// Buys a main or the strongest hero a spell book in the town with a mage guild they are in
+	void buySpellbook(const CGHeroInstance * hero);
 	void performObjectInteraction(const CGObjectInstance * obj, HeroPtr heroPtr);
 	bool makePossibleUpgrades(const CArmedInstance * obj);
 
