@@ -1259,6 +1259,8 @@ public:
 			vstd::amax(evaluationContext.heroArmyStrength, hero->getArmyStrength());
 		}
 
+		evaluationContext.isSecondFighter = aiNk->heroManager->isSecondFighter(hero);
+
 		const float armyPower = army->estimateCombatValue();
 		float totalPower = 0;
 
@@ -1870,6 +1872,10 @@ float PriorityEvaluator::evaluate(
 				// 	return 0;
 
 				const auto requiresBattle = evaluationContext.armyLossRatio > 0 || evaluationContext.danger > 0;
+				// a second fighter takes neutral fights and their experience as a main hero does
+				const HeroRole fightRole = evaluationContext.isSecondFighter && requiresBattle && !isFightForTownOrAgainstPlayer
+					? HeroRole::MAIN
+					: evaluationContext.heroRole;
 				score += evaluationContext.strategicalValue * 1000;
 				if(evaluationContext.explorePriority > 0)
 				{
@@ -1905,7 +1911,7 @@ float PriorityEvaluator::evaluate(
 
 				if(evaluationContext.skillReward > 0)
 				{
-					if(evaluationContext.heroRole == MAIN)
+					if(fightRole == MAIN)
 					{
 						score = 1000 + evaluateSkillReward(score, evaluationContext.skillReward, evaluationContext.armyInvolvement, evaluationContext.armyLossRatio);
 
@@ -1930,7 +1936,7 @@ float PriorityEvaluator::evaluate(
 				if(evaluationContext.goldCost > 0)
 					// Will be outside the if, just temporary for debugging
 					score -= evaluationContext.goldCost / 4.0f; // don't include the full cost of School of Magic or others because those locations are beneficial
-				score = evaluateArmyLossRatio(score, evaluationContext.armyLossRatio, evaluationContext.heroRole);
+				score = evaluateArmyLossRatio(score, evaluationContext.armyLossRatio, fightRole);
 
 				score *= evaluationContext.closestWayRatio;
 				score = evaluateMovement(score, evaluationContext.movementCost);

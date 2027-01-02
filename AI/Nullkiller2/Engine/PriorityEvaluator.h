@@ -81,6 +81,7 @@ struct DLL_EXPORT EvaluationContext
 	float threat;
 	float armyInvolvement;
 	uint64_t heroArmyStrength; // army of the main hero who carries out the task, 0 for a scout
+	bool isSecondFighter = false; ///< see HeroManager::isSecondFighter
 	int defenseValue; // 0-1: No fortifications (undefended), 2: Fort level (basic defensive structure), 3: Citadel level (stronger defenses), 4: Castle level (maximum defenses)
 	bool isDefend;
 	int threatTurns;

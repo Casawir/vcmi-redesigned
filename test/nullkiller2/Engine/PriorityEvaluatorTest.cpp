@@ -11,6 +11,7 @@
 #include "AI/Nullkiller2/AIUtility.h"
 #include "AI/Nullkiller2/Analyzers/ArmyManager.h"
 #include "AI/Nullkiller2/Behaviors/CaptureObjectsBehavior.h"
+#include "AI/Nullkiller2/Behaviors/ClusterBehavior.h"
 #include "AI/Nullkiller2/Behaviors/ExplorationBehavior.h"
 #include "AI/Nullkiller2/Engine/PriorityEvaluator.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
@@ -75,6 +76,72 @@ TinyH3M::TinyH3MBuilder makeSpellCasterMap(std::vector<SpellID> spells)
 }
 
 using Nullkiller2_Engine_PriorityEvaluatorMap = NullkillerTest;
+
+class Nullkiller2_Engine_SecondFighter : public NullkillerTest
+{
+protected:
+	/// The priority of the fight of a helper who holds pikemen, next to a champion with `mainStacks` stronger stacks
+	float helperFightPriority(int mainStacks, int pikemen)
+	{
+		// every stack is worth more than the helper's army
+		const std::vector<std::pair<std::string, uint16_t>> strong = {
+			{"angel", 10}, {"archangel", 5}, {"cavalier", 25}, {"champion", 20}, {"monk", 90}, {"zealot", 70}, {"crusader", 80}};
+		std::vector<std::pair<CreatureID, uint16_t>> mainArmy;
+		for(int i = 0; i < mainStacks; ++i)
+			mainArmy.emplace_back(CreatureID(CreatureID::decode(strong.at(i).first)), strong.at(i).second);
+
+		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+		builder
+			.size(36, false)
+			.name("NK2SecondFighter")
+			.playerActive(PLAYER)
+			.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+			.heroGarrison(mainArmy)
+			.hero({5, 25, 0}, HeroTypeID(1), PLAYER)
+			.heroGarrison({{CreatureID(CreatureID::decode("pikeman")), pikemen}})
+			.town({30, 5, 0}, FactionID::CASTLE, PLAYER)
+			.monster({8, 25, 0}, CreatureID(CreatureID::decode("pikeman")), 3, 4)
+			.resource({9, 25, 0}, GameResID::GOLD);
+		startWithMap(std::move(builder));
+
+		const auto gateway = makeGateway(PLAYER);
+		auto & ai = *gateway->nullkiller;
+		const auto * helper = findHeroAt({5, 25, 0});
+		preparePlanning(*gateway);
+		ai.armyManager->update();
+		ai.dangerHitMap->updateHitMap();
+		ai.objectClusterizer->clusterize();
+
+		float best = 0;
+		for(const auto & task : NK2AI::Goals::ClusterBehavior().decompose(&ai))
+		{
+			if(task->asTask()->isObjectAffected(helper->id))
+				best = std::max(best, ai.priorityEvaluator->evaluate(task, NK2AI::PriorityEvaluator::EXPLORE_AND_GATHER));
+		}
+		return best;
+	}
+};
+}
+
+TEST_F(Nullkiller2_Engine_SecondFighter, helperWithAnArmyTheChampionCannotUseFightsWithIt)
+{
+	EXPECT_GT(helperFightPriority(7, 400), 1000.0f);
+}
+
+TEST_F(Nullkiller2_Engine_SecondFighter, helperWhoseArmyTheChampionCanTakeIsNoSecondFighter)
+{
+	const float priority = helperFightPriority(6, 400);
+
+	EXPECT_GT(priority, 0.0f);
+	EXPECT_LT(priority, 200.0f);
+}
+
+TEST_F(Nullkiller2_Engine_SecondFighter, helperWithASmallArmyIsNoSecondFighter)
+{
+	const float priority = helperFightPriority(7, 100);
+
+	EXPECT_GT(priority, 0.0f);
+	EXPECT_LT(priority, 200.0f);
 }
 
 TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, strongHeroExpectsWeakMonstersToJoin)

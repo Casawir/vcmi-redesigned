@@ -51,6 +51,7 @@ private:
 	const Nullkiller * aiNk;
 	std::map<HeroPtr, HeroRole> heroToRoleMap; // can get out of sync with cc->getHeroesInfo() and include lost heroes
 	std::map<ObjectInstanceID, float> knownFightingStrength;
+	std::set<ObjectInstanceID> secondFighters;
 
 public:
 	HeroManager(CCallback * cc, const Nullkiller * aiNk) : cc(cc), aiNk(aiNk) {}
@@ -61,6 +62,8 @@ public:
 	bool isFighter(const HeroPtr & heroPtr) const;
 	/// Primary skill to take instead of the rolled one, none to keep the roll
 	std::optional<PrimarySkill> selectPrimarySkill(const HeroPtr & heroPtr) const;
+	/// Whether a scout holds a large army which no main hero would gain much from, so he fights neutrals with it
+	bool isSecondFighter(const CGHeroInstance * hero) const { return secondFighters.contains(hero->id); }
 	void update();
 	float evaluateSecSkill(SecondarySkill skill, const CGHeroInstance * hero) const;
 	float evaluateHero(const CGHeroInstance * hero) const;

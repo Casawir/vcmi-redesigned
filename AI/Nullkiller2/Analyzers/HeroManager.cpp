@@ -16,6 +16,7 @@
 #include "../../../lib/GameLibrary.h"
 #include "../../../lib/IGameSettings.h"
 #include "../../../lib/mapObjects/MapObjects.h"
+#include "../../../lib/mapping/TerrainTile.h"
 #include "../../../lib/spells/ISpellMechanics.h"
 #include "../../../lib/spells/adventure/TownPortalEffect.h"
 #include "../../../lib/spells/CSpell.h"
@@ -27,6 +28,8 @@ namespace NK2AI
 namespace
 {
 constexpr int LAST_DAY_WITH_A_MAIN_HERO_PER_TOWN = 21;
+constexpr uint64_t SECOND_FIGHTER_ARMY = 20000;
+constexpr float SECOND_FIGHTER_DELIVERY_SHARE = 0.02f;
 }
 
 float evaluateMainHeroRoleScore(float heroProfileScore, uint64_t heroTotalStrength, uint64_t strongestHeroTotalStrength)
@@ -240,6 +243,30 @@ void HeroManager::update()
 
 		heroToRoleMap[heroPtr] = role;
 		logAi->trace("HeroManager::update Hero %s has role %s", heroPtr.nameOrDefault(), role == MAIN ? "main" : "scout");
+	}
+
+	secondFighters.clear();
+
+	for(const auto * hero : myHeroes)
+	{
+		if(getHeroRoleOrDefaultInefficient(hero) == HeroRole::MAIN || hero->getArmyStrength() < SECOND_FIGHTER_ARMY)
+			continue;
+
+		const bool stranded = std::ranges::all_of(myHeroes, [this, hero](const CGHeroInstance * main)
+		{
+			if(getHeroRoleOrDefaultInefficient(main) != HeroRole::MAIN)
+				return true;
+
+			const auto gain = aiNk->armyManager->howManyReinforcementsCanGet(
+				main, main, hero, cc->getTile(main->visitablePos())->getTerrainID());
+			return gain < SECOND_FIGHTER_DELIVERY_SHARE * main->estimateCombatValue();
+		});
+
+		if(stranded)
+		{
+			logAi->debug("Hero %s fights neutrals with the army no main hero needs", hero->getNameTextID());
+			secondFighters.insert(hero->id);
+		}
 	}
 }
 
