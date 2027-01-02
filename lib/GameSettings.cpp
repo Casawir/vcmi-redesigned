@@ -69,6 +69,8 @@ const std::vector<GameSettings::SettingOption> GameSettings::settingProperties =
 		{EGameSettings::COMBAT_MAX_ROUNDS,                                "combat",    "maxRounds"                            },
 		{EGameSettings::COMBAT_ONE_HEX_TRIGGERS_OBSTACLES,                "combat",    "oneHexTriggersObstacles"              },
 		{EGameSettings::COMBAT_NO_SPELL_HIT_AND_RUN_ROUNDS,               "combat",    "noSpellHitAndRunRounds"               },
+		{EGameSettings::COMBAT_COMPUTER_ALLY_CREATURE,                    "combat",    "computerAllyCreature"                 },
+		{EGameSettings::COMBAT_COMPUTER_ALLY_PERIOD_DAYS,                 "combat",    "computerAllyPeriodDays"               },
 		{EGameSettings::COMBAT_SURRENDER_COST_DIVISOR,                    "combat",    "surrenderCostDivisor"                 },
 		{EGameSettings::CREATURES_ALLOW_ALL_FOR_DOUBLE_MONTH,             "creatures", "allowAllForDoubleMonth"               },
 		{EGameSettings::CREATURES_ALLOW_JOINING_FOR_FREE,                 "creatures", "allowJoiningForFree"                  },

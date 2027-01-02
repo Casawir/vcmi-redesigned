@@ -16,6 +16,7 @@
 #include "../../../../lib/entities/faction/CFaction.h"
 #include "../../../../lib/mapObjects/CGHeroInstance.h"
 #include "../../../../lib/mapObjects/army/CCommanderInstance.h"
+#include "../../../../lib/mapObjects/army/CStackBasicDescriptor.h"
 
 #include <boost/container/small_vector.hpp>
 
@@ -300,16 +301,16 @@ FightOracle::FightOracle()
 	}
 }
 
-FightOracle::Side FightOracle::readSide(const CCreatureSet & army) const
+FightOracle::Side FightOracle::readSide(const CCreatureSet & army, const CStackBasicDescriptor * ally) const
 {
 	Side side;
 	int64_t value = 0;
 	int64_t hitPoints = 0;
 	int64_t strongestValue = -1;
 
-	for(const auto & [slot, instance] : army.Slots())
+	const auto addStack = [&](CreatureID creature, int count)
 	{
-		const Side::Stack stack{&creatures.at(instance->getCreatureID().getNum()), instance->getCount()};
+		const Side::Stack stack{&creatures.at(creature.getNum()), count};
 		side.stacks.push_back(stack);
 		value += stack.value();
 		hitPoints += static_cast<int64_t>(stack.creature->hitPoints) * stack.count;
@@ -319,7 +320,13 @@ FightOracle::Side FightOracle::readSide(const CCreatureSet & army) const
 			strongestValue = stack.value();
 			side.foeFactor = stack.creature->foeFactor;
 		}
-	}
+	};
+
+	for(const auto & [slot, instance] : army.Slots())
+		addStack(instance->getCreatureID(), instance->getCount());
+
+	if(ally)
+		addStack(ally->getId(), ally->getCount());
 
 	side.value = std::max<int64_t>(1, value);
 	side.hitPoints = std::max<int64_t>(1, hitPoints);
@@ -454,9 +461,9 @@ double FightOracle::predict(const Features & features)
 	return std::min(1.0, std::exp(sum));
 }
 
-std::optional<double> FightOracle::lossShare(const FightHero & hero, const CCreatureSet & army, const CCreatureSet & guard, TerrainId terrain) const
+std::optional<double> FightOracle::lossShare(const FightHero & hero, const CCreatureSet & army, const CCreatureSet & guard, TerrainId terrain, const CStackBasicDescriptor * ally) const
 {
-	const auto armySide = readSide(army);
+	const auto armySide = readSide(army, ally);
 	const auto guardSide = readSide(guard);
 
 	if(guardSide.value > MAX_GUARD_RATIO * armySide.value)

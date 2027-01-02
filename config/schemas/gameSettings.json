@@ -137,7 +137,9 @@
 				"maxRounds" :                   { "type" : "number" },
 				"areaShotCanTargetEmptyHex" :   { "type" : "boolean" },
 				"noSpellHitAndRunRounds" :      { "type" : "number" },
-				"surrenderCostDivisor" :        { "type" : "number" }
+				"surrenderCostDivisor" :        { "type" : "number" },
+				"computerAllyCreature" :        { "type" : "string" },
+				"computerAllyPeriodDays" :      { "type" : "number" }
 			}
 		},
 		"creatures": {

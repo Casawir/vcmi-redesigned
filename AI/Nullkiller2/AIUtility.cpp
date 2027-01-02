@@ -248,16 +248,21 @@ bool HeroPtr::operator==(const HeroPtr & rhs) const
 	return hero == rhs.get();
 }
 
-bool isSafeToVisit(const CGHeroInstance * h, const CCreatureSet * heroArmy, uint64_t dangerStrength, float safeAttackRatio)
+bool isSafeToVisit(const CGHeroInstance * h, const CCreatureSet * heroArmy, uint64_t dangerStrength, float safeAttackRatio, uint64_t allyValue)
 {
-	const ui64 heroStrength = getHeroFightingStrength(h, heroArmy);
+	if(!dangerStrength)
+		return true; //there's no danger
 
-	if(dangerStrength)
-	{
-		return heroStrength > dangerStrength * safeAttackRatio;
-	}
+	if(!allyValue)
+		return getHeroFightingStrength(h, heroArmy) > dangerStrength * safeAttackRatio;
 
-	return true; //there's no danger
+	const double skill = getNormalizedHeroStrength(h);
+	const double armyValue = heroArmy->estimateCombatValue();
+	const double joint = armyValue + allyValue;
+
+	// The expected loss of both armies, (danger / (skill * joint))^2 * joint, must stay below the hero's own army:
+	// a hero left with the ally alone is lost with the battle.
+	return skill * joint > dangerStrength * safeAttackRatio && skill * std::sqrt(armyValue * joint) > dangerStrength;
 }
 
 bool isSafeToVisit(const CGHeroInstance * h, uint64_t dangerStrength, float safeAttackRatio)

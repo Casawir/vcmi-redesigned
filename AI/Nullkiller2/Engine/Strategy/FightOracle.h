@@ -12,6 +12,7 @@
 #include "../../../../lib/constants/EntityIdentifiers.h"
 
 class CCreatureSet;
+class CStackBasicDescriptor;
 class CGHeroInstance;
 
 namespace NK2AI
@@ -51,8 +52,8 @@ public:
 	FightOracle();
 
 	static double predict(const Features & features);
-	/// nullopt when the guard is stronger than MAX_GUARD_RATIO of the army
-	std::optional<double> lossShare(const FightHero & hero, const CCreatureSet & army, const CCreatureSet & guard, TerrainId terrain) const;
+	/// nullopt when the guard is stronger than MAX_GUARD_RATIO of the army. An ally is a further stack of the army
+	std::optional<double> lossShare(const FightHero & hero, const CCreatureSet & army, const CCreatureSet & guard, TerrainId terrain, const CStackBasicDescriptor * ally = nullptr) const;
 
 private:
 	struct Creature
@@ -73,7 +74,7 @@ private:
 
 	struct Side;
 
-	Side readSide(const CCreatureSet & army) const;
+	Side readSide(const CCreatureSet & army, const CStackBasicDescriptor * ally = nullptr) const;
 	static Features computeFeatures(const FightHero & hero, const Side & army, const Side & guard, TerrainId terrain);
 
 	std::vector<Creature> creatures; ///< indexed by CreatureID

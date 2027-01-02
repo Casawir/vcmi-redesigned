@@ -23,6 +23,7 @@ constexpr int NK2AI_GRAPH_TRACE_LEVEL = 0; // To actually enable graph visualiza
 #define NK2AI_TRACE_LEVEL 0
 
 class CSpell;
+class CStackBasicDescriptor;
 class DimensionDoorEffect;
 struct TeamState;
 
@@ -103,6 +104,7 @@ struct AIPath
 	const CCreatureSet * heroArmy;
 	uint64_t chainMask;
 	uint8_t exchangeCount;
+	uint64_t allyValue = 0; ///< Nullkiller::getAllyValue of the fights on the path, 0 if one of them is against a player
 
 	AIPath();
 
@@ -348,6 +350,14 @@ public:
 	// Returns false when reconstruction would assign conflicting real-move chainMasks to the same hero
 	bool tryReconstructChainInfo(const AIPathNode * node, AIPath & path, int & parentIndex, RealMoveMasksByHero & realMoveMasks) const;
 	bool calculatePathInfo(AIPath & path, const AIPathNode * node) const;
+	/// evaluateArmyLoss of the army with the ally, if any, which armyValue already counts
+	uint64_t estimateArmyLoss(
+		const CGHeroInstance * hero,
+		const CCreatureSet * army,
+		uint64_t armyValue,
+		uint64_t danger,
+		const int3 & tile,
+		const CStackBasicDescriptor * ally) const;
 
 	template<typename Fn>
 	void iterateValidNodes(const int3 & pos, EPathfindingLayer layer, Fn fn)

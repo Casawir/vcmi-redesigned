@@ -193,7 +193,8 @@ double getNormalizedHeroStrength(const CGHeroInstance * hero);
 /// (quest guards, border guards, border gates); plain seer huts and keymasters do not.
 bool isQuestBlocker(const CGObjectInstance * obj);
 bool isSafeToVisit(const CGHeroInstance * h, uint64_t dangerStrength, float safeAttackRatio);
-bool isSafeToVisit(const CGHeroInstance * h, const CCreatureSet *, uint64_t dangerStrength, float safeAttackRatio);
+/// allyValue is the AI value of the creatures which fight this danger along with the army and leave after the battle
+bool isSafeToVisit(const CGHeroInstance * h, const CCreatureSet *, uint64_t dangerStrength, float safeAttackRatio, uint64_t allyValue = 0);
 
 bool compareHeroStrength(const CGHeroInstance * h1, const CGHeroInstance * h2);
 bool compareArmyStrength(const CArmedInstance * a1, const CArmedInstance * a2);

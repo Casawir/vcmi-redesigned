@@ -167,6 +167,9 @@ public:
 	void localInit();
 	static std::unique_ptr<BattleInfo> setupBattle(IGameInfoCallback *cb, const int3 & tile, TerrainId, const BattleField & battlefieldType, BattleSideArray<const CArmedInstance *> armies, BattleSideArray<const CGHeroInstance *> heroes, const BattleLayout & layout, const CGTownInstance * town);
 
+	/// Creatures which join a hero of `player` for one battle against `enemy`, only for a computer player against no player
+	static std::optional<CStackBasicDescriptor> computerAlly(const IGameInfoCallback & cb, const PlayerColor & player, const PlayerColor & enemy);
+
 	BattleSide whatSide(const PlayerColor & player) const;
 };
 

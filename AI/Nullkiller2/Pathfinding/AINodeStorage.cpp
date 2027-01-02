@@ -741,6 +741,25 @@ const CArmedInstance * AINodeStorage::findNeutralGuard(const int3 & tile, uint64
 
 uint64_t AINodeStorage::evaluateArmyLoss(const CGHeroInstance * hero, const CCreatureSet * army, uint64_t armyValue, uint64_t danger, const int3 & tile) const
 {
+	const uint64_t alone = estimateArmyLoss(hero, army, armyValue, danger, tile, nullptr);
+	const auto * ally = armyValue && danger ? aiNk->getAlly(hero, tile) : nullptr;
+
+	if(!ally)
+		return alone;
+
+	// The ally leaves after the battle, so the losses of the joint army are all charged to the hero's own one.
+	// A loss above armyValue means that the hero would keep the ally alone, and callers refuse such a fight.
+	return std::min(alone, estimateArmyLoss(hero, army, armyValue + aiNk->getAllyValue(hero, tile), danger, tile, ally));
+}
+
+uint64_t AINodeStorage::estimateArmyLoss(
+	const CGHeroInstance * hero,
+	const CCreatureSet * army,
+	uint64_t armyValue,
+	uint64_t danger,
+	const int3 & tile,
+	const CStackBasicDescriptor * ally) const
+{
 	if(army && armyValue && danger)
 	{
 		const auto * guard = findNeutralGuard(tile, danger);
@@ -749,7 +768,7 @@ uint64_t AINodeStorage::evaluateArmyLoss(const CGHeroInstance * hero, const CCre
 
 		if(guardTile)
 		{
-			const auto share = aiNk->fightOracle->lossShare(FightHero::read(*hero), *army, *guard, guardTile->getTerrainID());
+			const auto share = aiNk->fightOracle->lossShare(FightHero::read(*hero), *army, *guard, guardTile->getTerrainID(), ally);
 
 			if(share)
 				return static_cast<uint64_t>(*share * armyValue);
@@ -1933,6 +1952,14 @@ bool AINodeStorage::calculatePathInfo(AIPath & path, const AIPathNode * node) co
 		path.targetObjectDanger,
 		dangerTile);
 	path.exchangeCount = node->actor->actorExchangeCount;
+	path.allyValue = aiNk->getAllyValue(path.targetHero, node->coord);
+
+	for(const auto & pathNode : path.nodes)
+	{
+		if(path.allyValue && !aiNk->getAllyValue(path.targetHero, pathNode.coord))
+			path.allyValue = 0;
+	}
+
 	return true;
 }
 
