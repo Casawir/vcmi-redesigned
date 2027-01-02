@@ -894,7 +894,16 @@ bool CGameHandler::moveHero(ObjectInstanceID hid, int3 dst, EMovementMode moveme
 
 		// A battle pushed above a pending level-up could kill the hero before the skill is applied
 		if (objectToVisit->getOwner() != h->getOwner() && activities->findActivity<LevelUpRoutine>(objectToVisit->getOwner(), [](const LevelUpRoutine &){ return true; }))
-			return complainRet("You cannot move your hero there. This object belongs to another player who is choosing skills for a hero!");
+		{
+			sendAndApply(tmh);
+			InfoWindow window;
+			window.player = h->getOwner();
+			window.text.appendTextID("vcmi.adventureMap.ownerChoosingSkills");
+			window.components.emplace_back(ComponentType::FLAG, objectToVisit->getOwner());
+			sendAndApply(window);
+			// as for a former ally below: the window explains the refusal, and spells take true to mean that the hero has moved
+			return movementMode == EMovementMode::STANDARD;
+		}
 	}
 
 	// a hero placed by the map on impassable terrain may still revisit the object under him

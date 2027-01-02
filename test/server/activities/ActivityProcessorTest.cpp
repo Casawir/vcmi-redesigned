@@ -2020,8 +2020,18 @@ TEST_F(MapObjectVisitTest, aHeroIsNotAttackedWhileItsOwnerChoosesSkillsAfterDefe
 	gameHandler.giveExperience(defender, 100000);
 	ASSERT_NE(gameHandler.activities->findSoleActivity<LevelUpRoutine>(PlayerColor(1)), nullptr);
 
-	EXPECT_FALSE(gameHandler.moveHero(attacker->id, defender->anchorPos(), EMovementMode::STANDARD, false, PlayerColor(0), EPathfindingLayer::LAND));
+	const int3 start = attacker->anchorPos();
+	server.infoWindows.clear();
+	server.systemMessages.clear();
+
+	// true for a STANDARD move: the window explains the refusal and no server problem is reported
+	EXPECT_TRUE(gameHandler.moveHero(attacker->id, defender->anchorPos(), EMovementMode::STANDARD, false, PlayerColor(0), EPathfindingLayer::LAND));
+	EXPECT_EQ(attacker->anchorPos(), start);
 	EXPECT_EQ(gameState()->getBattle(PlayerColor(0)), nullptr);
+	ASSERT_EQ(server.infoWindows.size(), 1u);
+	EXPECT_EQ(server.infoWindows.front().player, PlayerColor(0));
+	EXPECT_EQ(server.infoWindows.front().text.getTextIDs(), std::vector<std::string>{"vcmi.adventureMap.ownerChoosingSkills"});
+	EXPECT_TRUE(server.systemMessages.empty());
 }
 
 TEST_F(ActivityProcessorTest, settle_completesALongRunOfDeferredWork)

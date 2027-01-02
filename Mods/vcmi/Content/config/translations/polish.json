@@ -331,6 +331,7 @@
 	"vcmi.adventureMap.pandoraBox.insufficientWisdom": "Niestety nie masz dość mądrości, by zrozumieć te zaklęcia, więc nie możesz się ich nauczyć.",
 	"vcmi.adventureMap.pandoraBox.noSpellbook": "Niestety nie masz księgi zaklęć, w której można by zapisać te zaklęcia.",
 	"vcmi.adventureMap.noTownWithTavern": "Brak dostępnego miasta z karczmą!",
+	"vcmi.adventureMap.ownerChoosingSkills": "Nie można tam jeszcze wejść: właściciel wybiera umiejętności bohatera.",
 	"vcmi.adventureMap.playerAttacked": "Gracz został zaatakowany: %s",
 	"vcmi.adventureMap.quickLoad.help": "{Szybkie wczytanie}\n\nŁaduje stan gry ze slotu szybkiego zapisu.",
 	"vcmi.adventureMap.quickLoad.hover": "Szybkie wczytanie",
