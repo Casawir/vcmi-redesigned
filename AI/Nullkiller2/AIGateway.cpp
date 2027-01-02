@@ -566,6 +566,12 @@ std::optional<BattleAction> AIGateway::makeSurrenderRetreatDecision(const Battle
 {
 	LOG_TRACE(logAi);
 
+	// bots do not run away from a human player
+	const auto enemy = cc->getBattle(battleID)->sideToPlayer(CBattleInfoEssentials::otherSide(battleState.ourSide));
+	const auto & players = cc->getStartInfo()->playerInfos;
+	if(const auto info = players.find(enemy); info != players.end() && info->second.isControlledByHuman())
+		return std::nullopt;
+
 	if(battleState.canFlee && battleState.isStalemate())
 		return BattleAction::makeRetreat(battleState.ourSide);
 
