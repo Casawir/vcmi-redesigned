@@ -50,7 +50,7 @@ protected:
 	}
 };
 
-TEST_F(BuildingGuardGrowthTest, neutralGarrisonGrowsOnTheFirstDayOfMonth)
+TEST_F(BuildingGuardGrowthTest, neutralGarrisonGrowsEverySecondWeek)
 {
 	auto builder = emptyMap();
 	builder.garrison({10, 10, 0}, PlayerColor::NEUTRAL, {{CreatureID(0), 20}, {CreatureID(2), 1}}, true);
@@ -63,10 +63,13 @@ TEST_F(BuildingGuardGrowthTest, neutralGarrisonGrowsOnTheFirstDayOfMonth)
 	startDay(gameHandler, 8);
 	EXPECT_EQ(counts(garrison), (std::vector<int>{20, 1}));
 
-	startDay(gameHandler, 29);
+	startDay(gameHandler, 15);
 	EXPECT_EQ(counts(garrison), (std::vector<int>{22, 2}));
 
-	startDay(gameHandler, 57);
+	startDay(gameHandler, 22);
+	EXPECT_EQ(counts(garrison), (std::vector<int>{22, 2}));
+
+	startDay(gameHandler, 29);
 	EXPECT_EQ(counts(garrison), (std::vector<int>{25, 3}));
 }
 
@@ -83,7 +86,7 @@ TEST_F(BuildingGuardGrowthTest, ownedGarrisonAndPandoraBoxDoNotGrow)
 	GameHandlerTestServer server(gameState());
 	CGameHandler gameHandler(server, gameState());
 
-	startDay(gameHandler, 29);
+	startDay(gameHandler, 15);
 	EXPECT_EQ(counts(garrison), (std::vector<int>{20}));
 	EXPECT_EQ(counts(pandora), pandoraBefore);
 }
@@ -100,7 +103,7 @@ TEST_F(BuildingGuardGrowthTest, dragonUtopiaGuardsGrow)
 	GameHandlerTestServer server(gameState());
 	CGameHandler gameHandler(server, gameState());
 
-	startDay(gameHandler, 29);
+	startDay(gameHandler, 15);
 	const auto after = counts(utopia);
 	ASSERT_EQ(after.size(), before.size());
 	for(size_t i = 0; i < before.size(); ++i)
@@ -121,10 +124,14 @@ TEST_F(BuildingGuardGrowthTest, dwellingKeepsGrownGuardsThroughTheWeeklyRestore)
 	const auto restored = counts(dwelling);
 	ASSERT_EQ(restored.size(), 1u) << "the test needs a dwelling of level 5 or higher, which has guards";
 
-	startDay(gameHandler, 29);
+	startDay(gameHandler, 15);
 	const int grown = restored[0] + (restored[0] + 9) / 10;
 	EXPECT_EQ(counts(dwelling), (std::vector<int>{grown}));
 
-	startDay(gameHandler, 36);
+	startDay(gameHandler, 22);
 	EXPECT_EQ(counts(dwelling), (std::vector<int>{grown}));
+
+	// the second growth is counted from the grown stack, so the restore did not lower it
+	startDay(gameHandler, 29);
+	EXPECT_EQ(counts(dwelling), (std::vector<int>{grown + (grown + 9) / 10}));
 }

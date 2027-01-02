@@ -419,7 +419,7 @@ void CGDwelling::updateGuards(IGameEventCallback & gameEvents) const
 
 			if (hasStackAtSlot(slot)) //stack already exists, restore its losses
 			{
-				if (getStackCount(slot) >= guardsCount) // monthly growth stays
+				if (getStackCount(slot) >= guardsCount) // periodic growth stays
 					continue;
 
 				ChangeStackCount csc;

@@ -48,7 +48,7 @@ class NewTurnProcessor : boost::noncopyable
 	void applyTownEventEffects(const CGTownInstance * town, const CCastleEvent & event, InfoWindow * iw);
 
 	void updateNeutralTownGarrison(const CGTownInstance * t, int currentWeek) const;
-	/// Monthly growth of the guards in unowned buildings on the adventure map
+	/// Periodic growth of the guards in unowned buildings on the adventure map
 	void growBuildingGuards() const;
 
 public:

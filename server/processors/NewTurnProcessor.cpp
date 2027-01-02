@@ -832,8 +832,13 @@ NewTurn NewTurnProcessor::generateNewTurnPack()
 
 void NewTurnProcessor::growBuildingGuards() const
 {
-	const int64_t percent = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_MONTHLY_GUARD_GROWTH_PERCENT);
+	const auto calendar = gameHandler->gameInfo().getCalendar();
+	const int64_t period = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_GUARD_GROWTH_WEEKS);
+	const int64_t percent = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_GUARD_GROWTH_PERCENT);
 	const int64_t cap = gameHandler->gameInfo().getSettings().getInteger(EGameSettings::CREATURES_WEEKLY_GROWTH_CAP);
+
+	if (period <= 0 || ((calendar.getCurrentDay() - 1) / calendar.getDaysInWeek()) % period != 0)
+		return;
 
 	for (const auto * object : gameHandler->gameState().getMap().getObjects<CArmedInstance>())
 	{
@@ -898,7 +903,7 @@ void NewTurnProcessor::onNewTurn()
 		}
 	}
 
-	if (newMonth && !firstTurn)
+	if (newWeek && !firstTurn)
 		growBuildingGuards();
 
 	//spawn wandering monsters
