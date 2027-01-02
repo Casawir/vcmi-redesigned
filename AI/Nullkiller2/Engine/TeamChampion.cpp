@@ -73,6 +73,19 @@ TResources TeamChampion::keptByHelper()
 	return kept;
 }
 
+TResources TeamChampion::championStock()
+{
+	TResources stock;
+
+	for(const auto resource : LIBRARY->resourceTypeHandler->getAllObjects())
+		stock[resource] = 15;
+
+	stock[EGameResID::WOOD] = 30;
+	stock[EGameResID::ORE] = 30;
+	stock[EGameResID::GOLD] = 15000;
+	return stock;
+}
+
 void TeamChampion::sendSpareResources(Nullkiller & ai)
 {
 	const auto champion = receiverFor(*ai.cc, ai.playerID);
@@ -91,20 +104,24 @@ void TeamChampion::sendSpareResources(Nullkiller & ai)
 
 	const TResources kept = keptByHelper();
 	const TResources free = ai.getFreeResources();
+	const TResources needed = ai.buildAnalyzer->getPendingCosts();
+	const TResources wanted = championStock();
+	const TResources held = ai.cc->getPlayerState(*champion)->resources;
 	std::vector<TradeItemSell> resources;
 	std::vector<TradeItemBuy> receivers;
 	std::vector<ui32> amounts;
 
 	for(const auto resource : LIBRARY->resourceTypeHandler->getAllObjects())
 	{
-		const auto spare = free[resource] - kept[resource];
+		const auto spare = free[resource] - std::max(kept[resource], needed[resource]);
+		const auto amount = std::min(spare, wanted[resource] - held[resource]);
 
-		if(spare <= 0)
+		if(amount <= 0)
 			continue;
 
 		resources.emplace_back(resource);
 		receivers.emplace_back(*champion);
-		amounts.push_back(spare);
+		amounts.push_back(amount);
 	}
 
 	if(resources.empty())

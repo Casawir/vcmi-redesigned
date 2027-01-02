@@ -59,21 +59,32 @@ void BuildAnalyzer::update()
 	reset();
 	const auto towns = aiNk->cc->getTownsInfo();
 	float economyDevelopmentCost = 0;
+	bool capitolCounted = false;
 
 	for(const CGTownInstance * town : towns)
 	{
-		if(town->built >= aiNk->cc->getSettings().getInteger(EGameSettings::TOWNS_BUILDINGS_PER_TURN_CAP))
-			continue; // Not much point in trying anything - can't built in this town anymore today
-
 #if NK2AI_TRACE_LEVEL >= 1
 		logAi->trace("Checking town %s", town->getNameTranslated());
 #endif
 
-		developmentInfos.push_back(TownDevelopmentInfo(town));
-		TownDevelopmentInfo & tdi = developmentInfos.back();
+		TownDevelopmentInfo info(town);
+		updateDwellings(info, aiNk->armyManager, aiNk->cc);
+		updateOtherBuildings(info, aiNk->armyManager, aiNk->cc);
+		for(const auto & buildingID : info.pendingBuildings)
+		{
+			// a player builds one Capitol only
+			if(buildingID == BuildingID::CAPITOL && std::exchange(capitolCounted, true))
+				continue;
 
-		updateDwellings(tdi, aiNk->armyManager, aiNk->cc);
-		updateOtherBuildings(tdi, aiNk->armyManager, aiNk->cc);
+			pendingCosts += town->getTown()->buildings.at(buildingID)->resources;
+		}
+		pendingCosts += info.armyCost;
+
+		if(town->built >= aiNk->cc->getSettings().getInteger(EGameSettings::TOWNS_BUILDINGS_PER_TURN_CAP))
+			continue; // Not much point in trying anything - can't built in this town anymore today
+
+		developmentInfos.push_back(std::move(info));
+		TownDevelopmentInfo & tdi = developmentInfos.back();
 		requiredResources += tdi.requiredResources;
 		totalDevelopmentCost += tdi.townDevelopmentCost;
 
@@ -111,6 +122,7 @@ void BuildAnalyzer::reset()
 	requiredResources = TResources();
 	totalDevelopmentCost = TResources();
 	armyCost = TResources();
+	pendingCosts = TResources();
 	developmentInfos.clear();
 }
 
@@ -136,6 +148,13 @@ void TownDevelopmentInfo::addBuildingToBuild(const BuildingInfo & bi)
 {
 	townDevelopmentCost += bi.buildCostWithPrerequisites;
 	townDevelopmentCost += BuildAnalyzer::goldRemove(bi.armyCost);
+
+	// no flag: a building the town can not get, e.g. a second Capitol, or one which waits for a dwelling
+	if(bi.isBuildable || bi.isMissingResources || bi.isBlockedToday)
+	{
+		pendingBuildings.insert(bi.id);
+		pendingBuildings.insert(bi.requiredFor.begin(), bi.requiredFor.end());
+	}
 
 	if (bi.isBuildable)
 	{
@@ -267,7 +286,7 @@ void BuildAnalyzer::updateDwellings(TownDevelopmentInfo & developmentInfo, std::
 				continue;
 
 			const auto & info = getBuildingOrPrerequisite(developmentInfo.town, buildID, armyManager, cc);
-			if (info.isBuildable || info.isMissingResources)
+			if (info.isBuildable || info.isMissingResources || info.isBlockedToday)
 				developmentInfo.addBuildingToBuild(info);
 		}
 	}
@@ -389,6 +408,10 @@ BuildingInfo BuildAnalyzer::getBuildingOrPrerequisite(
 			//logAi->trace("cant build. Not enough resources. Need %s", info.buildCost.toString());
 			info.isMissingResources = true;
 		}
+		else if(canBuild == EBuildingState::CANT_BUILD_TODAY)
+		{
+			info.isBlockedToday = true;
+		}
 		else if(canBuild == EBuildingState::PREREQUIRES)
 		{
 			auto buildExpression = town->genBuildingRequirements(building, false);
@@ -425,6 +448,7 @@ BuildingInfo BuildAnalyzer::getBuildingOrPrerequisite(
 				prerequisite.creatureID = info.creatureID;
 				prerequisite.baseCreatureID = info.baseCreatureID;
 				prerequisite.prerequisitesCount++;
+				prerequisite.requiredFor.push_back(info.id);
 				prerequisite.armyCost = info.armyCost;
 				prerequisite.armyStrength = info.armyStrength;
 

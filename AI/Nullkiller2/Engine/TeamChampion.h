@@ -31,10 +31,13 @@ public:
 	/// The ally this player sends its spare resources to; empty for a human player, that ally itself and without an AI ally
 	static std::optional<PlayerColor> receiverFor(const CCallback & cc, PlayerColor player);
 
-	/// What a helper keeps for its own buildings, heroes and creatures
+	/// The least a helper keeps for its own buildings, heroes and creatures
 	static TResources keptByHelper();
 
-	/// Sends everything free above keptByHelper() through a marketplace in an own town
+	/// The stock of the champion up to which helpers send resources
+	static TResources championStock();
+
+	/// Sends what is free above keptByHelper() and above what the own towns still need, through a marketplace in an own town
 	static void sendSpareResources(Nullkiller & ai);
 
 	/// Whether a helper leaves the object to the champion: a chest, scholar or Pandora's box

@@ -9,6 +9,7 @@
 #include "StdInc.h"
 
 #include "AI/Nullkiller2/AIUtility.h"
+#include "AI/Nullkiller2/Analyzers/BuildAnalyzer.h"
 #include "AI/Nullkiller2/Behaviors/GatherArmyBehavior.h"
 #include "AI/Nullkiller2/Engine/TeamChampion.h"
 
@@ -44,7 +45,7 @@ protected:
 	}
 
 	/// Three allies against one enemy; CHAMPION has two towns, the others one, HELPER's with a marketplace
-	void startTeamGame(bool withHeroes = false)
+	void startTeamGame(bool withHeroes = false, bool secondHelperTown = false)
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder.size(36, false)
@@ -61,6 +62,8 @@ protected:
 			.town({20, 20, 0}, FactionID::CASTLE, CHAMPION)
 			.town({30, 30, 0}, FactionID::CASTLE, ENEMY)
 			.town({9, 20, 0}, FactionID::CASTLE, OTHER_HELPER);
+		if(secondHelperTown)
+			builder.town({9, 28, 0}, FactionID::CASTLE, HELPER);
 		if(withHeroes)
 		{
 			builder.hero({14, 12, 0}, HeroTypeID(HeroTypeID::decode("orrin")), HELPER)
@@ -79,6 +82,15 @@ protected:
 		client = std::make_unique<GameHandlerTestClient>(gameState(), HELPER);
 		callback = makeCallback(HELPER, client.get());
 		gateway = makeGateway(callback);
+	}
+
+	std::vector<CGTownInstance *> findHelperTowns()
+	{
+		std::vector<CGTownInstance *> result;
+		for(auto * town : findAll<CGTownInstance>())
+			if(town->getOwner() == HELPER)
+				result.push_back(town);
+		return result;
 	}
 
 	/// Both heroes get only pikemen
@@ -135,9 +147,19 @@ protected:
 		gateway->status.removeQuestion(QuestionID(1));
 	}
 
+	int stockOf(PlayerColor player, GameResID resource)
+	{
+		return gameState()->players.at(player).resources[resource];
+	}
+
 	int goldOf(PlayerColor player)
 	{
-		return gameState()->players.at(player).resources[GameResID::GOLD];
+		return stockOf(player, GameResID::GOLD);
+	}
+
+	void setStock(PlayerColor player, GameResID resource, int amount)
+	{
+		grantResources(player, resource, amount - stockOf(player, resource));
 	}
 
 	std::unique_ptr<GameHandlerTestClient> client;
@@ -200,12 +222,91 @@ TEST_F(Nullkiller2_Engine_TeamChampion, aHumanAllyHasNoChampionWhileTheAiPlaysFo
 TEST_F(Nullkiller2_Engine_TeamChampion, helperSendsItsSpareGoldToTheChampion)
 {
 	startTeamGame();
-	const int championGold = goldOf(CHAMPION);
+	setStock(CHAMPION, GameResID::GOLD, 0);
 
 	NK2AI::TeamChampion::sendSpareResources(*gateway->nullkiller);
 
 	EXPECT_EQ(goldOf(HELPER), NK2AI::TeamChampion::keptByHelper()[GameResID::GOLD]);
-	EXPECT_EQ(goldOf(CHAMPION), championGold + 20000 - goldOf(HELPER));
+	EXPECT_EQ(goldOf(CHAMPION), 20000 - goldOf(HELPER));
+}
+
+TEST_F(Nullkiller2_Engine_TeamChampion, helperFillsTheChampionOnlyUpToItsStock)
+{
+	startTeamGame();
+	setStock(CHAMPION, GameResID::GOLD, 10000);
+	setStock(CHAMPION, GameResID::WOOD, 0);
+	setStock(CHAMPION, GameResID::GEMS, 40);
+	setStock(HELPER, GameResID::WOOD, 100);
+	setStock(HELPER, GameResID::GEMS, 40);
+
+	NK2AI::TeamChampion::sendSpareResources(*gateway->nullkiller);
+
+	EXPECT_EQ(goldOf(CHAMPION), 15000);
+	EXPECT_EQ(goldOf(HELPER), 15000);
+	EXPECT_EQ(stockOf(CHAMPION, GameResID::WOOD), 30);
+	EXPECT_EQ(stockOf(HELPER, GameResID::WOOD), 70);
+	EXPECT_EQ(stockOf(CHAMPION, GameResID::GEMS), 40);
+	EXPECT_EQ(stockOf(HELPER, GameResID::GEMS), 40);
+}
+
+TEST_F(Nullkiller2_Engine_TeamChampion, helperKeepsWhatItsTownsStillNeedAlsoAfterBuildingToday)
+{
+	startTeamGame();
+	setStock(CHAMPION, GameResID::GOLD, 0);
+	setStock(HELPER, GameResID::GOLD, 12000);
+	// the resources are sent at the end of a turn, when the town has built already
+	for(auto * town : findAll<CGTownInstance>())
+		if(town->getOwner() == HELPER)
+			town->built = 1;
+	NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller);
+
+	NK2AI::TeamChampion::sendSpareResources(*gateway->nullkiller);
+
+	EXPECT_EQ(goldOf(HELPER), 12000);
+	EXPECT_EQ(goldOf(CHAMPION), 0);
+}
+
+TEST_F(Nullkiller2_Engine_TeamChampion, aMissingPrerequisiteIsCountedOnce)
+{
+	startTeamGame();
+	auto * town = findHelperTowns().front();
+	// City Hall and the Resource Silo then lack the Marketplace only
+	for(const auto building : {BuildingID::TAVERN, BuildingID::TOWN_HALL, BuildingID::MAGES_GUILD_1, BuildingID::BLACKSMITH})
+		town->addBuilding(building);
+
+	const auto pendingCosts = [&]()
+	{
+		NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller);
+		return gateway->nullkiller->buildAnalyzer->getPendingCosts();
+	};
+
+	const TResources withMarketplace = pendingCosts();
+	town->removeBuilding(BuildingID::MARKETPLACE);
+
+	EXPECT_EQ(pendingCosts(), withMarketplace + town->getTown()->buildings.at(BuildingID::MARKETPLACE)->resources);
+}
+
+TEST_F(Nullkiller2_Engine_TeamChampion, helperKeepsNothingForASecondCapitol)
+{
+	startTeamGame(false, true);
+	const auto towns = findHelperTowns();
+	ASSERT_EQ(towns.size(), 2u);
+	// the Capitol is then the next building of both town halls
+	for(auto * town : towns)
+		for(const auto building : {BuildingID::TOWN_HALL, BuildingID::CITY_HALL})
+			town->addBuilding(building);
+	towns.front()->addBuilding(BuildingID::CAPITOL);
+
+	const auto pendingCosts = [&]()
+	{
+		NK2AI::NullkillerTestAccess::prepareState(*gateway->nullkiller);
+		return gateway->nullkiller->buildAnalyzer->getPendingCosts();
+	};
+
+	const TResources kept = pendingCosts();
+	towns.back()->forbiddenBuildings.insert(BuildingID::CAPITOL);
+
+	EXPECT_EQ(kept, pendingCosts());
 }
 
 TEST_F(Nullkiller2_Engine_TeamChampion, helperPlansToBringItsArmyToTheChampionsHero)
@@ -351,10 +452,11 @@ TEST_F(Nullkiller2_Engine_TeamChampion, aSetTheChampionsHeroHasNoUseForDoesNotSt
 TEST_F(Nullkiller2_Engine_TeamChampion, helperEndsItsTurnWithItsSparesSent)
 {
 	startTeamGame();
-	const int championGold = goldOf(CHAMPION);
+	setStock(CHAMPION, GameResID::GOLD, 0);
+	// more than the helper's town can still need
+	setStock(HELPER, GameResID::GOLD, 1000000);
 
 	gateway->makeTurn();
 
-	EXPECT_LE(goldOf(HELPER), NK2AI::TeamChampion::keptByHelper()[GameResID::GOLD]);
-	EXPECT_GT(goldOf(CHAMPION), championGold);
+	EXPECT_EQ(goldOf(CHAMPION), NK2AI::TeamChampion::championStock()[GameResID::GOLD]);
 }

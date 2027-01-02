@@ -38,6 +38,8 @@ public:
 	bool isBuilt = false;
 	bool isBuildable = false;
 	bool isMissingResources = false;
+	bool isBlockedToday = false; ///< the town has built as much as it may today
+	std::vector<BuildingID> requiredFor; ///< buildings which this one is the missing prerequisite of
 
 	BuildingInfo();
 
@@ -61,6 +63,7 @@ public:
 	TResources requiredResources;
 	TResources armyCost;
 	uint64_t armyStrength = 0;
+	std::set<BuildingID> pendingBuildings; ///< the next buildings to pay for, each once; none which waits for a dwelling
 
 	TownDevelopmentInfo(const CGTownInstance * town) : town(town) {}
 	TownDevelopmentInfo() : TownDevelopmentInfo(nullptr) {}
@@ -75,6 +78,7 @@ class DLL_EXPORT BuildAnalyzer
 	TResources totalDevelopmentCost;
 	std::vector<TownDevelopmentInfo> developmentInfos;
 	TResources armyCost;
+	TResources pendingCosts;
 	TResources dailyIncome;
 	float goldPressure = 0;
 	Nullkiller * aiNk;
@@ -89,6 +93,8 @@ public:
 	TResources getFreeResourcesAfterMissingTotal(float armyGoldRatio = 0) const;
 	const std::vector<TownDevelopmentInfo> & getDevelopmentInfo() const { return developmentInfos; }
 	TResources getDailyIncome() const { return dailyIncome; }
+	/// The next buildings of all own towns, also of those which can not build today, and a week of creatures of their dwellings
+	TResources getPendingCosts() const { return pendingCosts; }
 	float getGoldPressure() const { return goldPressure; }
 	virtual bool isGoldPressureOverMax() const;
 	bool isBuilt(FactionID alignment, BuildingID bid) const;
