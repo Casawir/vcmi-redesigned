@@ -31,6 +31,8 @@
 #include "lib/mapObjects/CGResource.h"
 #include "lib/mapObjects/MiscObjects.h"
 #include "lib/mapObjects/CGTownInstance.h"
+#include "lib/mapObjects/CRewardableObject.h"
+#include "lib/mapObjects/army/CCommanderInstance.h"
 
 namespace
 {
@@ -659,4 +661,69 @@ TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, aGoldMineIsWorthALargerLossToNeu
 	EXPECT_FLOAT_EQ(worth(), 0.0f);
 	context.opensGoldMine = true;
 	EXPECT_GT(worth(), 0.0f);
+}
+
+TEST_F(Nullkiller2_Engine_PriorityEvaluatorMap, mainHeroGoesForACommanderStone)
+{
+	overrideSettingBeforeInit(EGameSettings::MODULE_COMMANDERS, true);
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.name("NK2CommanderStone")
+		.playerActive(PLAYER)
+		.hero({5, 5, 0}, HeroTypeID(0), PLAYER)
+		.heroGarrison({{CreatureID::ARCHER, 100}})
+		// a player without a town has no main hero
+		.town({30, 30, 0}, FactionID::CASTLE, PLAYER)
+		.terrainOverlay({9, 5, 0}, Obj::IDOL_OF_FORTUNE);
+	startWithMap(std::move(builder));
+	revealMap(PLAYER);
+
+	const auto gateway = makeGateway(PLAYER);
+	auto * hero = findHeroAt({5, 5, 0});
+	const auto * stone = findObjectAt({9, 5, 0});
+
+	// a commander stone of the wog-commanders mod, without its limiter so that the evaluator checks the commander itself
+	auto & reward = expectAt<CRewardableObject>({9, 5, 0})->configuration;
+	Rewardable::VisitInfo info;
+	info.visitType = Rewardable::EEventType::EVENT_FIRST_VISIT;
+	info.reward.commanderBonuses.push_back(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS, BonusSource::OBJECT_TYPE, 1, BonusSourceID(stone->ID)));
+	reward.info = {info};
+	reward.visitMode = Rewardable::VISIT_UNLIMITED;
+
+	preparePlanning(*gateway);
+	gateway->nullkiller->dangerHitMap->updateHitMap();
+	gateway->nullkiller->armyManager->update();
+	ASSERT_EQ(gateway->nullkiller->heroManager->getHeroRoleOrDefaultInefficient(hero), NK2AI::HeroRole::MAIN);
+	ASSERT_NE(hero->getCommander(), nullptr);
+
+	gateway->nullkiller->objectClusterizer->clusterize();
+	auto goals = NK2AI::Goals::CaptureObjectsBehavior().decompose(gateway->nullkiller.get());
+	const auto tasks = NK2AI::NullkillerTestAccess::planTurnTasks(*gateway->nullkiller, goals);
+	ASSERT_EQ(tasks.size(), 1u);
+	EXPECT_EQ(tasks.front()->getHero(), hero);
+	EXPECT_GT(tasks.front()->priority, 0);
+
+	const auto rewardOfTheStone = [&]()
+	{
+		NK2AI::AIPath path;
+		path.targetHero = hero;
+		path.heroArmy = hero;
+		path.exchangeCount = 1;
+		path.targetObjectDanger = 0;
+		path.armyLoss = 0;
+		path.targetObjectArmyLoss = 0;
+		path.chainMask = 1;
+		auto node = pathNode(*hero, stone->visitablePos());
+		node.cost = 1;
+		path.nodes.push_back(node);
+		const auto task = sptr(NK2AI::Goals::ExecuteHeroChain(path, stone));
+		return gateway->nullkiller->priorityEvaluator->buildEvaluationContext(task).skillReward;
+	};
+
+	EXPECT_FLOAT_EQ(rewardOfTheStone(), 1.0f);
+
+	hero->getCommander()->alive = false;
+	EXPECT_FLOAT_EQ(rewardOfTheStone(), 0.0f) << "a dead commander gets nothing from the stone";
 }

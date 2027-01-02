@@ -16,6 +16,7 @@
 #include "../../../lib/entities/ResourceTypeHandler.h"
 #include "../../../lib/mapObjects/CGCreature.h"
 #include "../../../lib/mapObjects/CGResource.h"
+#include "../../../lib/mapObjects/army/CCommanderInstance.h"
 #include "../../../lib/IGameSettings.h"
 #include "../../../lib/mapping/TerrainTile.h"
 #include "../../../lib/CPlayerState.h"
@@ -820,6 +821,10 @@ float RewardEvaluator::getSkillReward(const CGObjectInstance * target, const CGH
 					totalValue += value;
 				}
 			}
+
+			// a bonus for the commander counts as one point of a primary skill
+			if(const auto * commander = hero->getCommander(); commander && commander->alive)
+				totalValue += info.reward.commanderBonuses.size();
 
 			// each gained level is worth as much as a Tree of Knowledge visit
 			TExpType gainedExp = 0;

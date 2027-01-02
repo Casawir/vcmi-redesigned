@@ -1376,7 +1376,8 @@ void TinyH3MBuilder::writeObjects(TinyH3MWriter & w) const
 			case Obj::MAGIC_PLAINS1:
 			case Obj::OBELISK:
 			case Obj::MAGIC_WELL:
-				break; // terrain overlays, obelisks and the well carry no object data
+			case Obj::IDOL_OF_FORTUNE:
+				break; // terrain overlays, obelisks, idols and the well carry no object data
 
 			default:
 				throw std::runtime_error("TinyH3MBuilder: object body not implemented for id="
