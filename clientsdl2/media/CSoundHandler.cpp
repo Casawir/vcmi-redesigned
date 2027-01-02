@@ -17,6 +17,8 @@
 
 #include <SDL_mixer.h>
 
+const CSoundHandler * CSoundHandler::hookOwner = nullptr;
+
 #define VCMI_SOUND_NAME(x)
 #define VCMI_SOUND_FILE(y) #y,
 
@@ -45,6 +47,7 @@ CSoundHandler::CSoundHandler():
 
 	if(isInitialized())
 	{
+		hookOwner = this;
 		Mix_ChannelFinished([](int channel)
 		{
 			// It is possible for this code to be executed during ENGINE destruction.
@@ -64,7 +67,11 @@ CSoundHandler::~CSoundHandler()
 {
 	if(isInitialized())
 	{
-		Mix_ChannelFinished(nullptr);
+		if(hookOwner == this)
+		{
+			hookOwner = nullptr;
+			Mix_ChannelFinished(nullptr);
+		}
 		Mix_HaltChannel(-1);
 
 		soundChunks.clear();

@@ -25,6 +25,9 @@ private:
 	};
 	using MixChunkPtr = std::unique_ptr<Mix_Chunk, MixChunkDeleter>;
 
+	// SDL_mixer keeps one finished hook. On a library reload the new handler sets it before the old one is destroyed
+	static const CSoundHandler * hookOwner;
+
 	//update volume on configuration change
 	SettingsListener listener;
 	void onVolumeChange(const JsonNode & volumeNode);

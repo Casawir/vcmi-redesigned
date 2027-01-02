@@ -24,6 +24,8 @@
 
 #include <SDL_mixer.h>
 
+const CMusicHandler * CMusicHandler::hookOwner = nullptr;
+
 void CMusicHandler::onVolumeChange(const JsonNode & volumeNode)
 {
 	setVolume(volumeNode.Integer());
@@ -56,6 +58,7 @@ CMusicHandler::CMusicHandler():
 
 	if (isInitialized())
 	{
+		hookOwner = this;
 		Mix_HookMusicFinished([]()
 		{
 			// on main thread, since SDL calls this with its mixer lock held, and queueNext() takes both locks in reverse order
@@ -94,7 +97,11 @@ CMusicHandler::~CMusicHandler()
 	{
 		std::scoped_lock guard(mutex);
 
-		Mix_HookMusicFinished(nullptr);
+		if(hookOwner == this)
+		{
+			hookOwner = nullptr;
+			Mix_HookMusicFinished(nullptr);
+		}
 
 		current.reset();
 		next.reset();
