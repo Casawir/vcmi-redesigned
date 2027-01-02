@@ -11,6 +11,7 @@
 #include "QuickRecruitmentWindow.h"
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../CPlayerInterface.h"
+#include "../PlayerLocalState.h"
 #include "../widgets/Buttons.h"
 #include "../widgets/CreatureCostBox.h"
 #include "../widgets/Images.h"
@@ -77,7 +78,8 @@ void QuickRecruitmentWindow::setCreaturePurchaseCards()
 	{
 		if(!town->getTown()->creatures.at(index).empty() && !town->creatures.at(index).second.empty() && town->creatures.at(index).first)
 		{
-			cards.push_back(std::make_shared<CreaturePurchaseCard>(town->creatures.at(index).second, position, town->creatures.at(index).first, this));
+			const CreatureID choice = GAME->interface()->localState->getRecruitmentChoice(town, static_cast<int>(index));
+			cards.push_back(std::make_shared<CreaturePurchaseCard>(town->creatures.at(index).second, choice, position, town->creatures.at(index).first, this));
 			position.x += CARD_WIDTH + CARD_SPACING;
 		}
 	}
@@ -154,7 +156,10 @@ void QuickRecruitmentWindow::purchaseUnits()
 		}
 
 		if(dstslot.validSlot())
+		{
 			GAME->interface()->cb->recruitCreatures(town, town->getUpperArmy(), crid, selected->slider->getValue(), level);
+			GAME->interface()->localState->setRecruitmentChoice(town, level, crid);
+		}
 	}
 	close();
 }

@@ -26,7 +26,7 @@ public:
 	int maxAmount;
 	void sliderMoved(int to);
 
-	CreaturePurchaseCard(const std::vector<CreatureID> & creaturesID, Point position, int creaturesMaxAmount, QuickRecruitmentWindow * parents);
+	CreaturePurchaseCard(const std::vector<CreatureID> & creaturesID, CreatureID preselected, Point position, int creaturesMaxAmount, QuickRecruitmentWindow * parents);
 private:
 	void initView();
 

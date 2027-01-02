@@ -18,6 +18,7 @@
 #include "../CServerHandler.h"
 #include "../Client.h"
 #include "../CPlayerInterface.h"
+#include "../PlayerLocalState.h"
 
 #include "../GameEngine.h"
 #include "../GameInstance.h"
@@ -267,6 +268,11 @@ void CRecruitmentWindow::buy()
 	}
 
 	onRecruit(crid, slider->getValue());
+
+	const auto * town = dynamic_cast<const CGTownInstance *>(dwelling);
+	if(town && level >= 0)
+		GAME->interface()->localState->setRecruitmentChoice(town, level, crid);
+
 	if(level >= 0)
 		close();
 }
@@ -332,6 +338,7 @@ void CRecruitmentWindow::availableCreaturesChanged()
 	OBJECT_CONSTRUCTION;
 
 	size_t selectedIndex = 0;
+	const bool firstFill = cards.empty();
 
 	if(!cards.empty() && selected) // find position of selected item
 		selectedIndex = std::find(cards.begin(), cards.end(), selected) - cards.begin();
@@ -378,8 +385,16 @@ void CRecruitmentWindow::availableCreaturesChanged()
 		curx += totalCreatureWidth;
 	}
 
+	const auto * town = dynamic_cast<const CGTownInstance *>(dwelling);
+	if(firstFill && town && level >= 0)
+	{
+		const CreatureID choice = GAME->interface()->localState->getRecruitmentChoice(town, level);
+		const auto isChoice = [choice](const auto & card){ return card->creature->getId() == choice; };
+		selectedIndex = std::find_if(cards.begin(), cards.end(), isChoice) - cards.begin();
+	}
+
 	//restore selection
-	select(cards[selectedIndex]);
+	select(cards.at(selectedIndex));
 
 	if(slider->getValue() == slider->getAmount())
 		slider->scrollToMax();

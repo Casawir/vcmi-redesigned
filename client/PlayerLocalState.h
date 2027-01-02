@@ -47,6 +47,9 @@ class PlayerLocalState
 
 	SpellID currentSpell;
 
+	/// Creature bought last on a town dwelling level, keyed by town and level
+	std::map<std::pair<ObjectInstanceID, int>, CreatureID> recruitmentChoices;
+
 	void synchronizeState();
 public:
 
@@ -91,6 +94,10 @@ public:
 	SpellID getCurrentSpell() const;
 
 	void setCurrentSpell(SpellID castedSpell);
+
+	/// Creature to preselect for recruitment: the one bought last on this level, otherwise the last one in the town's list
+	CreatureID getRecruitmentChoice(const CGTownInstance * town, int level) const;
+	void setRecruitmentChoice(const CGTownInstance * town, int level, CreatureID creature);
 
 	void serialize(JsonNode & dest) const;
 	void deserialize(const JsonNode & source);

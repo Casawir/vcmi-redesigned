@@ -119,12 +119,12 @@ void CreaturePurchaseCard::sliderMoved(int to)
 	owner->updateAllSliders();
 }
 
-CreaturePurchaseCard::CreaturePurchaseCard(const std::vector<CreatureID> & creaturesID, Point position, int creaturesMaxAmount, QuickRecruitmentWindow * parents)
+CreaturePurchaseCard::CreaturePurchaseCard(const std::vector<CreatureID> & creaturesID, CreatureID preselected, Point position, int creaturesMaxAmount, QuickRecruitmentWindow * parents)
 	: upgradesID(creaturesID),
 	owner(parents),
 	maxAmount(creaturesMaxAmount)
 {
-	creatureOnTheCard = upgradesID.back().toCreature();
+	creatureOnTheCard = preselected.toCreature();
 	moveTo(Point(position.x, position.y));
 	initView();
 }

@@ -10,10 +10,13 @@
 #include "StdInc.h"
 #include "PlayerLocalState.h"
 
+#include "../lib/GameLibrary.h"
 #include "../lib/callback/CCallback.h"
 #include "../lib/json/JsonNode.h"
 #include "../lib/mapObjects/CGHeroInstance.h"
 #include "../lib/mapObjects/CGTownInstance.h"
+#include "../lib/modding/IdentifierStorage.h"
+#include "../lib/modding/ModScope.h"
 #include "../lib/pathfinder/CGPathNode.h"
 #include "CPlayerInterface.h"
 #include "adventureMap/AdventureMapInterface.h"
@@ -98,6 +101,27 @@ SpellID PlayerLocalState::getCurrentSpell() const
 void PlayerLocalState::setCurrentSpell(SpellID castedSpell)
 {
 	currentSpell = castedSpell;
+}
+
+CreatureID PlayerLocalState::getRecruitmentChoice(const CGTownInstance * town, int level) const
+{
+	const auto & creatures = town->creatures.at(level).second;
+	const auto choice = recruitmentChoices.find({town->id, level});
+
+	if(choice != recruitmentChoices.end() && vstd::contains(creatures, choice->second))
+		return choice->second;
+
+	return creatures.back();
+}
+
+void PlayerLocalState::setRecruitmentChoice(const CGTownInstance * town, int level, CreatureID creature)
+{
+	// A purchase on a level with one creature is not a choice: an upgrade built later must be preselected
+	if(town->creatures.at(level).second.size() < 2)
+		return;
+
+	recruitmentChoices[{town->id, level}] = creature;
+	synchronizeState();
 }
 
 const CGHeroInstance * PlayerLocalState::getCurrentHero() const
@@ -349,6 +373,15 @@ void PlayerLocalState::serialize(JsonNode & dest) const
 		}
 		dest["heroes"].Vector().push_back(record);
 	}
+	for (auto const & [dwelling, creature] : recruitmentChoices)
+	{
+		JsonNode record;
+		record["town"].Integer() = dwelling.first.getNum();
+		record["level"].Integer() = dwelling.second;
+		record["creature"].String() = CreatureID::encode(creature.getNum());
+		dest["recruitment"].Vector().push_back(record);
+	}
+
 	dest["spellbook"]["pageBattle"].Integer() = spellbookSettings.spellbookLastPageBattle;
 	dest["spellbook"]["pageAdvmap"].Integer() = spellbookSettings.spellbookLastPageAdvmap;
 	dest["spellbook"]["tabBattle"].Integer() = spellbookSettings.spellbookLastTabBattle;
@@ -371,6 +404,7 @@ void PlayerLocalState::deserialize(const JsonNode & source)
 	sleepingHeroes.clear();
 	wanderingHeroes.clear();
 	ownedTowns.clear();
+	recruitmentChoices.clear();
 
 	for (auto const & town : source["towns"].Vector())
 	{
@@ -420,6 +454,15 @@ void PlayerLocalState::deserialize(const JsonNode & source)
 		spellbookSettings.spellbookLastTabAdvmap = SpellSchool(source["spellbook"]["tabAdvmap"].Integer());
 	}
 
+	for (auto const & record : source["recruitment"].Vector())
+	{
+		// a creature removed by a mod update is dropped
+		const auto creature = LIBRARY->identifiers()->getIdentifier(ModScope::scopeGame(), "creature", record["creature"].String(), true);
+
+		if (creature)
+			recruitmentChoices[{ObjectInstanceID(record["town"].Integer()), record["level"].Integer()}] = CreatureID(*creature);
+	}
+
 	// append any owned heroes / towns that were not present in loaded state
 	wanderingHeroes.insert(wanderingHeroes.end(), oldHeroes.begin(), oldHeroes.end());
 	ownedTowns.insert(ownedTowns.end(), oldTowns.begin(), oldTowns.end());
@@ -431,4 +474,7 @@ void PlayerLocalState::deserialize(const JsonNode & source)
 //
 //	if (armyPtr)
 //		setSelection(armyPtr);
+
+	// addWanderingHero() and addOwnedTown() run before this method and overwrite the server's copy with partial state
+	synchronizeState();
 }

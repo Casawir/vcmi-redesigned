@@ -1426,7 +1426,12 @@ void CCreaInfo::clickPressed(const Point & cursorPosition)
 			vstd::amin(maxAmount, amount);
 
 			if(maxAmount > 0)
+			{
+				const bool hasSlot = town->getUpperArmy()->getSlotFor(creatureId).validSlot();
 				GAME->interface()->cb->recruitCreatures(town, town->getUpperArmy(), creatureId, maxAmount, level);
+				if(hasSlot)
+					GAME->interface()->localState->setRecruitmentChoice(town, i, creatureId);
+			}
 			return;
 		}
 	}
