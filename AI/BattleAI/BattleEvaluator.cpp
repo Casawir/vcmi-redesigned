@@ -374,6 +374,9 @@ static bool changesOnlySpeed(const StackWithBonuses & changes)
 
 static constexpr int minTurnsToSkipRecast = 2;
 
+/// Above this strength ratio the fight is won: no resources and no turns of units go into bonuses
+static constexpr float WON_FIGHT_STRENGTH_RATIO = 4;
+
 static bool hasLongerLastingEffect(const battle::Unit * unit, const CSpell * spell)
 {
 	const auto effects = unit->getBonuses(Selector::source(BonusSource::SPELL_EFFECT, BonusSourceID(spell->id)));
@@ -1145,7 +1148,6 @@ bool BattleEvaluator::maySpendResources(const CGHeroInstance * hero, const CSpel
 		return true;
 
 	// quick combat and auto-fight do not spend the resources of a human player, and a won fight needs no help
-	static constexpr float WON_FIGHT_STRENGTH_RATIO = 4;
 	if(fightsForHuman() || strengthRatio > WON_FIGHT_STRENGTH_RATIO)
 		return false;
 
@@ -1922,7 +1924,8 @@ void BattleEvaluator::evaluateCreatureSpellcast(const CStack * stack, PossibleSp
 	spells::BattleCast cast(&state, stack, spells::Mode::CREATURE_ACTIVE, ps.spell);
 	cast.castEval(state.getServerCallback(), ps.dest);
 
-	float totalGain = 0;
+	int64_t creatureGain = 0; // from creatures killed, healed or summoned
+	int64_t bonusGain = 0; // from bonuses which units gain or lose
 
 	for(const auto * after : state.battleGetUnitsIf([](const battle::Unit * u) -> bool { return u->isValidTarget(true); }))
 	{
@@ -1930,20 +1933,31 @@ void BattleEvaluator::evaluateCreatureSpellcast(const CStack * stack, PossibleSp
 		const auto * before = cb->getBattle(battleID)->battleGetUnitByID(after->unitId());
 
 		// a unit that the spell summoned had no value before it, and is worth everything it brings
-		const auto valueBefore = before ? before->estimateCombatValue(context) : 0;
-		const float gained = static_cast<float>(after->estimateCombatValue(context)) - valueBefore;
-		const float forUs = after->unitSide() == side ? gained : -gained;
+		const int64_t valueBefore = before ? before->estimateCombatValue(context) : 0;
+		const int64_t value = after->estimateCombatValue(context);
+		// rounded as estimateCombatValue() rounds, so that a cast which only changes bonuses gains no creatures
+		const int64_t withoutNewBonuses = before
+			? std::llround(damageCache.getOriginalValue(after) * CombatValue::stackScale(*after))
+			: value;
+		const int sign = after->unitSide() == side ? 1 : -1;
 
-		if(forUs < 0)
+		if(sign * (value - valueBefore) < 0)
 		{
 			ps.value = -1;
 			return; //do not harm own units at all
 		}
 
-		totalGain += forUs;
+		creatureGain += sign * (withoutNewBonuses - valueBefore);
+		bonusGain += sign * (value - withoutNewBonuses);
 	}
 
-	ps.value = totalGain;
+	// A lopsided battle ends before a bonus pays back the turn spent on it, a won one before it pays back anything.
+	// Quick combat and auto-fight of a human player count bonuses in full, as before
+	float bonusWeight = 1;
+	if(!damageCache.fightsForHuman)
+		bonusWeight = strengthRatio > WON_FIGHT_STRENGTH_RATIO ? 0 : std::min(strengthRatio, 1 / strengthRatio);
+
+	ps.value = creatureGain + bonusGain * bonusWeight;
 }
 
 void BattleEvaluator::print(const std::string & text) const

@@ -3299,4 +3299,105 @@ TEST_F(BattleEvaluatorSpellTest, ABloodlustDoesNotLowerTheStrengthRatioOfOwnShoo
 
 	EXPECT_GE(ratio(), before);
 }
+
+class BattleEvaluatorCreatureCastTest : public BattleEvaluatorTest
+{
+public:
+	/// The action of the defending caster, with the strength ratio of the battle as BattleAI computes it
+	BattleAction actionOf(const CStack * caster)
+	{
+		battle()->activeStack = caster->unitId();
+		evaluateAsDefender();
+		const float ratio = CBattleAI::getStrengthRatio(callback->getBattle(BattleID(0)), BattleSide::DEFENDER, true);
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, caster,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, ratio, 2);
+
+		return evaluator.selectStackAction(caster);
+	}
+
+	/// Archers which cast Bloodlust as an Ogre Mage does
+	CStack * addCastingArchers(int count)
+	{
+		auto * archers = addStack(BattleSide::DEFENDER, creatureByName("core:archer"), BattleHex(15, 5), count);
+		archers->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::SPELLCASTER,
+			BonusSource::CREATURE_ABILITY, 2, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::BLOODLUST))));
+		archers->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS,
+			BonusSource::CREATURE_ABILITY, 3, BonusSourceID()));
+		archers->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CREATURE_ENCHANT_POWER,
+			BonusSource::CREATURE_ABILITY, 6, BonusSourceID()));
+
+		return archers;
+	}
+};
+
+TEST_F(BattleEvaluatorCreatureCastTest, AShooterShootsTheRemnantsInsteadOfCastingBloodlust)
+{
+	const auto * archers = addCastingArchers(24);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 26);
+	addStack(BattleSide::ATTACKER, creatureByName("core:cyclop"), BattleHex(1, 5), 2);
+
+	EXPECT_EQ(actionOf(archers).actionType, BattleActionID::RANGED_ATTACK);
+}
+
+TEST_F(BattleEvaluatorCreatureCastTest, ACasterStrikesTheRemnantsInsteadOfCastingBloodlust)
+{
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(8, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 26);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 10);
+
+	EXPECT_EQ(actionOf(ogres).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+// three to one: the bonus counts for less than a third, and the strike is worth more
+TEST_F(BattleEvaluatorCreatureCastTest, ACasterWellAheadStrikesInsteadOfCastingBloodlust)
+{
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(8, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 25);
+	addStack(BattleSide::ATTACKER, creatureByName("core:behemoth"), BattleHex(1, 1), 7);
+
+	EXPECT_EQ(actionOf(ogres).actionType, BattleActionID::MELEE_ATTACK);
+}
+
+TEST_F(BattleEvaluatorCreatureCastTest, ACasterFarBehindSpendsNoTurnOnBloodlust)
+{
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(8, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 10);
+	addStack(BattleSide::ATTACKER, creatureByName("core:behemoth"), BattleHex(1, 1), 300);
+
+	EXPECT_NE(actionOf(ogres).actionType, BattleActionID::UNIT_SPELL);
+}
+
+// the health of a wounded stack does not divide into whole creatures, which must not leave the cast a value
+TEST_F(BattleEvaluatorCreatureCastTest, ACasterInAWonFightCastsNoBloodlustOnAWoundedStack)
+{
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(15, 5), 5);
+	auto * behemoths = addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 60);
+	addStack(BattleSide::ATTACKER, creatureByName("core:peasant"), BattleHex(1, 5), 1);
+	int64_t damage = 130;
+	behemoths->damage(damage);
+
+	EXPECT_NE(actionOf(ogres).actionType, BattleActionID::UNIT_SPELL);
+}
+
+TEST_F(BattleEvaluatorCreatureCastTest, ACasterStillCastsBloodlustInAnEvenFight)
+{
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(15, 5), 20);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(15, 3), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:behemoth"), BattleHex(1, 3), 20);
+	addStack(BattleSide::ATTACKER, creatureByName("core:ogreMage"), BattleHex(1, 5), 20);
+
+	EXPECT_EQ(actionOf(ogres).actionType, BattleActionID::UNIT_SPELL);
+}
+
+TEST_F(BattleEvaluatorCreatureCastTest, QuickCombatOfAHumanCastsBloodlustAsBefore)
+{
+	playedByHuman(defenderSideHero);
+	const auto * ogres = addStack(BattleSide::DEFENDER, creatureByName("core:ogreMage"), BattleHex(8, 5), 30);
+	addStack(BattleSide::DEFENDER, creatureByName("core:behemoth"), BattleHex(12, 3), 26);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(7, 5), 10);
+
+	EXPECT_EQ(actionOf(ogres).actionType, BattleActionID::UNIT_SPELL);
+}
 }
