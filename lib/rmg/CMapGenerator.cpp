@@ -382,7 +382,7 @@ void CMapGenerator::genZones()
 	
 	CRmgTemplate::Zones zoneOptions(map->getZones().begin(), map->getZones().end());
 	CRoadRandomizer roadRandomizer(std::move(zoneOptions));
-	roadRandomizer.dropRandomRoads(*rand);
+	roadRandomizer.resolveRandomRoads();
 
 	logRmg->info("Zones generated successfully");
 }

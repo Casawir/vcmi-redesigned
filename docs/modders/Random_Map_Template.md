@@ -148,9 +148,8 @@ Allowed values use priority order size, then player count, then water. A value i
 		//"oneWay" is always a one-way Monolith pair (entrance in a, exit in b). Direction is a to b.
 		//"guard" applies to the entrance only. Like "forcePortal", it does not pull the zones together.
 		//When a and b are the same zone, both ends are placed in that zone.
-		//"road": "true" always builds a road; "false" never does; "random" (default) picks
-		//town-less zones. "fictive" and "repulsive" connections never get a road.
-		//"wide" connections never get a random road.
+		//"road": "true" and "random" (default) build a road; "false" never does. "fictive" and
+		//"repulsive" connections never get a road. "wide" connections get one only with "true".
 	]
 }
 ```

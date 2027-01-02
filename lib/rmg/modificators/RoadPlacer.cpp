@@ -229,16 +229,13 @@ void RoadPlacer::setNodeCurve(const int3 & node, const rmg::BezierCurve & curve)
 void RoadPlacer::connectRoads()
 {
 	//Assumes objects are already placed
-	if(roadNodes.size() < 2)
+	//Every mine gets a road; the roads are dirt if the zone has nothing else to connect
+	noRoadNodes = roadNodes.size() < 2;
+	if(auto* m = zone.getModificator<ObjectManager>())
 	{
-		//If there are no nodes, draw roads to mines
-		noRoadNodes = true;
-		if(auto* m = zone.getModificator<ObjectManager>())
+		for(auto * object : m->getMines())
 		{
-			for(auto * object : m->getMines())
-			{
-				addRoadNode(object->visitablePos());
-			}
+			addRoadNode(object->visitablePos());
 		}
 	}
 

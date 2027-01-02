@@ -10,7 +10,6 @@
 
 #include "StdInc.h"
 
-#include "../../lib/CRandomGenerator.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/json/JsonNode.h"
 #include "../../lib/rmg/CRoadRandomizer.h"
@@ -25,8 +24,6 @@ using namespace ::testing;
 class CRoadRandomizerTest : public Test
 {
 protected:
-	static constexpr int SEED_COUNT = 20;
-
 	static std::shared_ptr<CRmgTemplate> loadTemplate(const std::string & json)
 	{
 		JsonNode config(json.data(), json.size(), "test");
@@ -43,10 +40,9 @@ protected:
 		return subject;
 	}
 
-	static void randomize(const CRmgTemplate & tmpl, int seed)
+	static void resolve(const CRmgTemplate & tmpl)
 	{
-		CRandomGenerator rng(seed);
-		CRoadRandomizer(tmpl.getZones()).dropRandomRoads(rng);
+		CRoadRandomizer(tmpl.getZones()).resolveRandomRoads();
 	}
 
 	static ERoadOption roadBetween(const CRmgTemplate & tmpl, TRmgTemplateZoneId a, TRmgTemplateZoneId b)
@@ -84,49 +80,14 @@ TEST_F(CRoadRandomizerTest, RepulsivePairDoesNotCarryRoad)
 		]
 	})";
 
-	for(int seed = 0; seed < SEED_COUNT; ++seed)
-	{
-		SCOPED_TRACE(seed);
-		auto tmpl = loadTemplate(json);
-		randomize(*tmpl, seed);
-		EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 1, 3), ERoadOption::ROAD_FALSE);
-	}
+	auto tmpl = loadTemplate(json);
+	resolve(*tmpl);
+	EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 1, 3), ERoadOption::ROAD_FALSE);
 }
 
-TEST_F(CRoadRandomizerTest, TownlessChainKeepsRoad)
-{
-	const std::string json = R"({
-		"minSize" : "s", "maxSize" : "s",
-		"players" : "1",
-		"zones" :
-		{
-			"1" : { "type" : "treasure", "size" : 1, "neutralTowns" : { "towns" : 1 } },
-			"2" : { "type" : "treasure", "size" : 1 },
-			"3" : { "type" : "treasure", "size" : 1 },
-			"4" : { "type" : "treasure", "size" : 1, "neutralTowns" : { "towns" : 1 } }
-		},
-		"connections" :
-		[
-			{ "a" : "1", "b" : "2" },
-			{ "a" : "2", "b" : "3" },
-			{ "a" : "3", "b" : "4" }
-		]
-	})";
-
-	for(int seed = 0; seed < SEED_COUNT; ++seed)
-	{
-		SCOPED_TRACE(seed);
-		auto tmpl = loadTemplate(json);
-		randomize(*tmpl, seed);
-		EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 3, 4), ERoadOption::ROAD_TRUE);
-	}
-}
-
-TEST_F(CRoadRandomizerTest, TownlessDeadEndIsTrimmed)
+TEST_F(CRoadRandomizerTest, TownlessDeadEndGetsRoad)
 {
 	const std::string json = R"({
 		"minSize" : "s", "maxSize" : "s",
@@ -144,17 +105,13 @@ TEST_F(CRoadRandomizerTest, TownlessDeadEndIsTrimmed)
 		]
 	})";
 
-	for(int seed = 0; seed < SEED_COUNT; ++seed)
-	{
-		SCOPED_TRACE(seed);
-		auto tmpl = loadTemplate(json);
-		randomize(*tmpl, seed);
-		EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_FALSE);
-	}
+	auto tmpl = loadTemplate(json);
+	resolve(*tmpl);
+	EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
 }
 
-TEST_F(CRoadRandomizerTest, ExplicitRoadIntoTownlessLeafStays)
+TEST_F(CRoadRandomizerTest, ExplicitFalseStaysWithoutRoad)
 {
 	const std::string json = R"({
 		"minSize" : "s", "maxSize" : "s",
@@ -168,21 +125,17 @@ TEST_F(CRoadRandomizerTest, ExplicitRoadIntoTownlessLeafStays)
 		"connections" :
 		[
 			{ "a" : "1", "b" : "2" },
-			{ "a" : "2", "b" : "3", "road" : "true" }
+			{ "a" : "2", "b" : "3", "road" : "false" }
 		]
 	})";
 
-	for(int seed = 0; seed < SEED_COUNT; ++seed)
-	{
-		SCOPED_TRACE(seed);
-		auto tmpl = loadTemplate(json);
-		randomize(*tmpl, seed);
-		EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
-	}
+	auto tmpl = loadTemplate(json);
+	resolve(*tmpl);
+	EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_FALSE);
 }
 
-TEST_F(CRoadRandomizerTest, CycleOfThreeTownsHasExactlyTwoRoads)
+TEST_F(CRoadRandomizerTest, EveryConnectionOfACycleGetsRoad)
 {
 	const std::string json = R"({
 		"minSize" : "s", "maxSize" : "s",
@@ -201,23 +154,12 @@ TEST_F(CRoadRandomizerTest, CycleOfThreeTownsHasExactlyTwoRoads)
 		]
 	})";
 
-	for(int seed = 0; seed < SEED_COUNT; ++seed)
-	{
-		SCOPED_TRACE(seed);
-		auto tmpl = loadTemplate(json);
-		randomize(*tmpl, seed);
+	auto tmpl = loadTemplate(json);
+	resolve(*tmpl);
 
-		const auto road12 = roadBetween(*tmpl, 1, 2);
-		const auto road23 = roadBetween(*tmpl, 2, 3);
-		const auto road31 = roadBetween(*tmpl, 3, 1);
-		EXPECT_NE(road12, ERoadOption::ROAD_RANDOM);
-		EXPECT_NE(road23, ERoadOption::ROAD_RANDOM);
-		EXPECT_NE(road31, ERoadOption::ROAD_RANDOM);
-
-		const std::array roads = {road12, road23, road31};
-		const auto trueCount = std::count(roads.begin(), roads.end(), ERoadOption::ROAD_TRUE);
-		EXPECT_EQ(trueCount, 2);
-	}
+	EXPECT_EQ(roadBetween(*tmpl, 1, 2), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 2, 3), ERoadOption::ROAD_TRUE);
+	EXPECT_EQ(roadBetween(*tmpl, 3, 1), ERoadOption::ROAD_TRUE);
 }
 
 }

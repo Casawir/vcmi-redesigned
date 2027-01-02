@@ -12,18 +12,13 @@
 
 #include "CRmgTemplate.h"
 
-namespace vstd
-{
-class RNG;
-}
-
 class CRoadRandomizer
 {
 public:
 	explicit CRoadRandomizer(CRmgTemplate::Zones zones);
 	~CRoadRandomizer() = default;
 
-	void dropRandomRoads(vstd::RNG & rand);
+	void resolveRandomRoads();
 
 private:
 	CRmgTemplate::Zones zones;
