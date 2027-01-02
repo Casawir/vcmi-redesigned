@@ -1625,7 +1625,12 @@ CGarrisonWindow::CGarrisonWindow(const CArmedInstance * up, const CGHeroInstance
 	if(sourceTown != nullptr && down->getVisitedTown() != sourceTown && sourceHero != nullptr)
 		banner = std::make_shared<CAnimImage>(AnimationPath::builtin("PortraitsLarge"), sourceHero->getIconIndex(), 0, 27, 127);
 	else
-		banner = std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), up->getOwner().getNum(), 0, 27, 127);
+	{
+		// the army of a Pandora's box or a bank has no owner; the frame after the player colours is the plain crest
+		const PlayerColor owner = up->getOwner();
+		const int crest = owner.isValidPlayer() ? owner.getNum() : PlayerColor::PLAYER_LIMIT_I;
+		banner = std::make_shared<CAnimImage>(AnimationPath::builtin("CREST58"), crest, 0, 27, 127);
+	}
 
 	portrait = std::make_shared<CAnimImage>(AnimationPath::builtin("PortraitsLarge"), down->getIconIndex(), 0, 27, 223);
 	statusbar = CGStatusBar::create(std::make_shared<CPicture>(background->getSurface(), Rect(8, pos.h - 26, pos.w - 16, 19), 8, pos.h - 26));
