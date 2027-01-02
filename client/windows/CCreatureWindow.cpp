@@ -206,6 +206,35 @@ static ImagePath skillToFile(int skill, int level, bool selected)
 	return ImagePath::builtin(file + suffix + ".bmp");
 }
 
+/// Commander skill picture with its level, which the picture alone shows only as a sector of the background
+class CCommanderSkillPicture : public CIntObject
+{
+	std::shared_ptr<CPicture> picture;
+	std::shared_ptr<TransparentFilledRectangle> levelBox;
+	std::shared_ptr<CLabel> levelLabel;
+
+public:
+	CCommanderSkillPicture(int skill, int level, bool selected, const Point & position)
+	{
+		pos.x += position.x;
+		pos.y += position.y;
+		OBJECT_CONSTRUCTION;
+
+		picture = std::make_shared<CPicture>(skillToFile(skill, level, selected), 0, 0);
+		pos.w = picture->pos.w;
+		pos.h = picture->pos.h;
+
+		// bottom right corner, inside the golden frame of the picture
+		const Rect box(pos.w - 39, pos.h - 25, 32, 18);
+		levelBox = std::make_shared<TransparentFilledRectangle>(box, ColorRGBA(0, 0, 0, 180), ColorRGBA(128, 100, 75));
+
+		// same as the picture: a selected skill shows the level it is going to have
+		const int shownLevel = selected ? level + 1 : level;
+		const auto text = std::to_string(shownLevel) + "/" + std::to_string(ECommander::MAX_SKILL_LEVEL);
+		levelLabel = std::make_shared<CLabel>(box.center().x, box.center().y, FONT_MEDIUM, ETextAlignment::CENTER, selected ? Colors::YELLOW : Colors::WHITE, text);
+	}
+};
+
 CStackWindow::CWindowSection::CWindowSection(CStackWindow * stackWindow, const ImagePath & backgroundPath, int yOffset)
 	: stackWindow(stackWindow)
 {
@@ -466,10 +495,10 @@ CStackWindow::CommanderMainSection::CommanderMainSection(CStackWindow * owner, i
 		return Point(10 + 80 * (index%3), 20 + 80 * (index/3));
 	};
 
-	auto getSkillImage = [this](int skillIndex)
+	auto makeSkillPicture = [this, getSkillPos](int skillIndex)
 	{
 		bool selected = ((stackWindow->selectedSkill == skillIndex) && stackWindow->info->levelupInfo );
-		return skillToFile(skillIndex, stackWindow->info->commander->secondarySkills[skillIndex], selected);
+		return std::make_shared<CCommanderSkillPicture>(skillIndex, stackWindow->info->commander->secondarySkills[skillIndex], selected, getSkillPos(skillIndex));
 	};
 
 	auto getSkillDescription = [this](int skillIndex) -> std::string
@@ -479,9 +508,7 @@ CStackWindow::CommanderMainSection::CommanderMainSection(CStackWindow * owner, i
 
 	for(int index = ECommander::ATTACK; index <= ECommander::SPELL_POWER; ++index)
 	{
-		Point skillPos = getSkillPos(index);
-
-		auto icon = std::make_shared<CCommanderSkillIcon>(std::make_shared<CPicture>(getSkillImage(index), skillPos.x, skillPos.y), false, [=]()
+		auto icon = std::make_shared<CCommanderSkillIcon>(makeSkillPicture(index), false, [=]()
 		{
 			GAME->interface()->showInfoDialog(getSkillDescription(index));
 		});
@@ -1212,10 +1239,11 @@ void CStackWindow::setSelection(si32 newSkill, std::shared_ptr<CCommanderSkillIc
 			return getCommanderSkillDescription(skillIndex, info->commander->secondarySkills[skillIndex]);
 	};
 
-	auto getSkillImage = [this](int skillIndex)
+	auto makeSkillPicture = [this](int skillIndex)
 	{
 		bool selected = ((selectedSkill == skillIndex) && info->levelupInfo );
-		return skillToFile(skillIndex, info->commander->secondarySkills[skillIndex], selected);
+		// setObject moves the picture to its icon
+		return std::make_shared<CCommanderSkillPicture>(skillIndex, info->commander->secondarySkills[skillIndex], selected, Point());
 	};
 
 	OBJECT_CONSTRUCTION;
@@ -1223,7 +1251,7 @@ void CStackWindow::setSelection(si32 newSkill, std::shared_ptr<CCommanderSkillIc
 	selectedSkill = newSkill;
 
 	if(selectedIcon && oldSelection < 100) // recreate image on old selection, only for skills
-		selectedIcon->setObject(std::make_shared<CPicture>(getSkillImage(oldSelection)));
+		selectedIcon->setObject(makeSkillPicture(oldSelection));
 
 	if(selectedIcon)
 	{
@@ -1237,7 +1265,7 @@ void CStackWindow::setSelection(si32 newSkill, std::shared_ptr<CCommanderSkillIc
 	selectedIcon = newIcon; // update new selection
 	if(newSkill < 100)
 	{
-		newIcon->setObject(std::make_shared<CPicture>(getSkillImage(newSkill)));
+		newIcon->setObject(makeSkillPicture(newSkill));
 		if(!newIcon->getIsMasterAbility())
 		{
 			newIcon->text = getSkillDescription(newSkill, true); //update currently selected icon's message to show upgrade description
