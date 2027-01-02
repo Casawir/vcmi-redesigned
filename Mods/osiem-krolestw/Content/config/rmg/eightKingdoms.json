@@ -75,9 +75,9 @@
 					{ "min" : 22000, "max" : 38000, "density" : 10 },
 					{ "min" : 10000, "max" : 20000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 2 } } } }
+				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "greatDragonUtopia" : { "count" : 2, "guard" : 10000 } } } }
 			},
-			"18" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 17, "treasureLikeZone" : 17, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 2 } } } } },
+			"18" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 17, "treasureLikeZone" : 17, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "greatDragonUtopia" : { "count" : 2, "guard" : 10000 } } } } },
 
 			// the treasury
 			"19" :
@@ -93,7 +93,7 @@
 					{ "min" : 38000, "max" : 55000, "density" : 10 },
 					{ "min" : 18000, "max" : 35000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 4 } } } }
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "greatDragonUtopia" : { "count" : 4, "guard" : 10000 } } } }
 			}
 		},
 		"connections" :
@@ -194,11 +194,11 @@
 					{ "min" : 30000, "max" : 50000, "density" : 10 },
 					{ "min" : 15000, "max" : 28000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } }
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "greatDragonUtopia" : { "count" : 3, "guard" : 10000 } } } }
 			},
-			"14" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } },
-			"15" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } },
-			"16" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } }
+			"14" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "greatDragonUtopia" : { "count" : 3, "guard" : 10000 } } } } },
+			"15" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "greatDragonUtopia" : { "count" : 3, "guard" : 10000 } } } } },
+			"16" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "greatDragonUtopia" : { "count" : 3, "guard" : 10000 } } } } }
 		},
 		"connections" :
 		[
