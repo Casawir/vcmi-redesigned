@@ -11,8 +11,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
-		// every guard the generator places, connections included: 150 is half again as strong. Creature banks keep their own guards.
-		"guardStrengthPercent" : 150,
+		// every guard the generator places, connections included: 300 is three times as strong. Creature banks keep their own guards.
+		"guardStrengthPercent" : 300,
 		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
 		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
@@ -20,7 +20,7 @@
 			"1" :
 			{
 				"type" : "playerStart", "size" : 14, "owner" : 1,
-				"monsters" : "strong",
+				"monsters" : "weak",
 				"playerTowns" : { "castles" : 1 },
 				"mines" : { "wood" : 2, "ore" : 2, "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 1 },
 				"treasure" :
@@ -30,13 +30,13 @@
 					{ "min" : 500, "max" : 3000, "density" : 12 }
 				]
 			},
-			"2" : { "type" : "playerStart", "size" : 14, "owner" : 2, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"3" : { "type" : "playerStart", "size" : 14, "owner" : 3, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"4" : { "type" : "playerStart", "size" : 14, "owner" : 4, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"5" : { "type" : "playerStart", "size" : 14, "owner" : 5, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"6" : { "type" : "playerStart", "size" : 14, "owner" : 6, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"7" : { "type" : "playerStart", "size" : 14, "owner" : 7, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"8" : { "type" : "playerStart", "size" : 14, "owner" : 8, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"2" : { "type" : "playerStart", "size" : 14, "owner" : 2, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"3" : { "type" : "playerStart", "size" : 14, "owner" : 3, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"4" : { "type" : "playerStart", "size" : 14, "owner" : 4, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"5" : { "type" : "playerStart", "size" : 14, "owner" : 5, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"6" : { "type" : "playerStart", "size" : 14, "owner" : 6, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"7" : { "type" : "playerStart", "size" : 14, "owner" : 7, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"8" : { "type" : "playerStart", "size" : 14, "owner" : 8, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
 
 			// intermediate zones between two players
 			"9" :
@@ -47,18 +47,19 @@
 				"mines" : { "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 1 },
 				"treasure" :
 				[
-					{ "min" : 20000, "max" : 30000, "density" : 3 },
-					{ "min" : 8000, "max" : 15000, "density" : 10 },
-					{ "min" : 3000, "max" : 8000, "density" : 12 }
-				]
+					{ "min" : 30000, "max" : 45000, "density" : 3 },
+					{ "min" : 15000, "max" : 28000, "density" : 10 },
+					{ "min" : 6000, "max" : 15000, "density" : 12 }
+				],
+				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } }
 			},
-			"10" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"11" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"12" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"13" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"14" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"15" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"16" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
+			"10" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"11" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"12" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"13" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"14" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"15" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"16" : { "type" : "treasure", "size" : 10, "monsters" : "strong", "matchTerrainToTown" : false, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
 
 			// crossroads before the treasury
 			"17" :
@@ -70,13 +71,13 @@
 				"mines" : { "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 2 },
 				"treasure" :
 				[
-					{ "min" : 25000, "max" : 35000, "density" : 4 },
-					{ "min" : 12000, "max" : 25000, "density" : 10 },
-					{ "min" : 5000, "max" : 12000, "density" : 12 }
+					{ "min" : 40000, "max" : 55000, "density" : 4 },
+					{ "min" : 22000, "max" : 38000, "density" : 10 },
+					{ "min" : 10000, "max" : 20000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } }
+				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 2 } } } }
 			},
-			"18" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 17, "treasureLikeZone" : 17, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"18" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 17, "treasureLikeZone" : 17, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 2 } } } } },
 
 			// the treasury
 			"19" :
@@ -88,39 +89,39 @@
 				"mines" : { "mercury" : 2, "sulfur" : 2, "crystal" : 2, "gems" : 2, "gold" : 5 },
 				"treasure" :
 				[
-					{ "min" : 40000, "max" : 60000, "density" : 5 },
-					{ "min" : 25000, "max" : 40000, "density" : 10 },
-					{ "min" : 10000, "max" : 25000, "density" : 12 }
+					{ "min" : 55000, "max" : 75000, "density" : 5 },
+					{ "min" : 38000, "max" : 55000, "density" : 10 },
+					{ "min" : 18000, "max" : 35000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 2 } } } }
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 4 } } } }
 			}
 		},
 		"connections" :
 		[
-			{ "a" : "1", "b" : "9", "guard" : 9000 },
-			{ "a" : "9", "b" : "4", "guard" : 9000 },
-			{ "a" : "4", "b" : "10", "guard" : 9000 },
-			{ "a" : "10", "b" : "5", "guard" : 9000 },
-			{ "a" : "5", "b" : "11", "guard" : 9000 },
-			{ "a" : "11", "b" : "2", "guard" : 9000 },
-			{ "a" : "2", "b" : "12", "guard" : 9000 },
-			{ "a" : "12", "b" : "6", "guard" : 9000 },
-			{ "a" : "6", "b" : "13", "guard" : 9000 },
-			{ "a" : "13", "b" : "3", "guard" : 9000 },
-			{ "a" : "3", "b" : "14", "guard" : 9000 },
-			{ "a" : "14", "b" : "7", "guard" : 9000 },
-			{ "a" : "7", "b" : "15", "guard" : 9000 },
-			{ "a" : "15", "b" : "8", "guard" : 9000 },
-			{ "a" : "8", "b" : "16", "guard" : 9000 },
-			{ "a" : "16", "b" : "1", "guard" : 9000 },
+			{ "a" : "1", "b" : "9", "guard" : 6000 },
+			{ "a" : "9", "b" : "4", "guard" : 6000 },
+			{ "a" : "4", "b" : "10", "guard" : 6000 },
+			{ "a" : "10", "b" : "5", "guard" : 6000 },
+			{ "a" : "5", "b" : "11", "guard" : 6000 },
+			{ "a" : "11", "b" : "2", "guard" : 6000 },
+			{ "a" : "2", "b" : "12", "guard" : 6000 },
+			{ "a" : "12", "b" : "6", "guard" : 6000 },
+			{ "a" : "6", "b" : "13", "guard" : 6000 },
+			{ "a" : "13", "b" : "3", "guard" : 6000 },
+			{ "a" : "3", "b" : "14", "guard" : 6000 },
+			{ "a" : "14", "b" : "7", "guard" : 6000 },
+			{ "a" : "7", "b" : "15", "guard" : 6000 },
+			{ "a" : "15", "b" : "8", "guard" : 6000 },
+			{ "a" : "8", "b" : "16", "guard" : 6000 },
+			{ "a" : "16", "b" : "1", "guard" : 6000 },
 
-			{ "a" : "9", "b" : "17", "guard" : 25000 },
-			{ "a" : "11", "b" : "17", "guard" : 25000 },
-			{ "a" : "13", "b" : "18", "guard" : 25000 },
-			{ "a" : "15", "b" : "18", "guard" : 25000 },
+			{ "a" : "9", "b" : "17", "guard" : 35000 },
+			{ "a" : "11", "b" : "17", "guard" : 35000 },
+			{ "a" : "13", "b" : "18", "guard" : 35000 },
+			{ "a" : "15", "b" : "18", "guard" : 35000 },
 
-			{ "a" : "17", "b" : "19", "guard" : 60000 },
-			{ "a" : "18", "b" : "19", "guard" : 60000 }
+			{ "a" : "17", "b" : "19", "guard" : 90000 },
+			{ "a" : "18", "b" : "19", "guard" : 90000 }
 		]
 	},
 
@@ -134,8 +135,8 @@
 		"minSize" : "l", "maxSize" : "g+u",
 		"players" : "8",
 		"allowedWaterContent" : ["none", "normal", "islands"],
-		// every guard the generator places, connections included: 150 is half again as strong. Creature banks keep their own guards.
-		"guardStrengthPercent" : 150,
+		// every guard the generator places, connections included: 300 is three times as strong. Creature banks keep their own guards.
+		"guardStrengthPercent" : 300,
 		// the Temple of Uriel stands once on every map, so it is left out of the random treasure
 		"customObjects" : { "bannedObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : true } } },
 		"zones" :
@@ -143,7 +144,7 @@
 			"1" :
 			{
 				"type" : "playerStart", "size" : 16, "owner" : 1,
-				"monsters" : "strong",
+				"monsters" : "weak",
 				"playerTowns" : { "castles" : 1 },
 				"mines" : { "wood" : 2, "ore" : 2, "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 1 },
 				"treasure" :
@@ -153,13 +154,13 @@
 					{ "min" : 500, "max" : 3000, "density" : 12 }
 				]
 			},
-			"2" : { "type" : "playerStart", "size" : 16, "owner" : 2, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"3" : { "type" : "playerStart", "size" : 16, "owner" : 3, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"4" : { "type" : "playerStart", "size" : 16, "owner" : 4, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"5" : { "type" : "playerStart", "size" : 16, "owner" : 5, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"6" : { "type" : "playerStart", "size" : 16, "owner" : 6, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"7" : { "type" : "playerStart", "size" : 16, "owner" : 7, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
-			"8" : { "type" : "playerStart", "size" : 16, "owner" : 8, "monsters" : "strong", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"2" : { "type" : "playerStart", "size" : 16, "owner" : 2, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"3" : { "type" : "playerStart", "size" : 16, "owner" : 3, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"4" : { "type" : "playerStart", "size" : 16, "owner" : 4, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"5" : { "type" : "playerStart", "size" : 16, "owner" : 5, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"6" : { "type" : "playerStart", "size" : 16, "owner" : 6, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"7" : { "type" : "playerStart", "size" : 16, "owner" : 7, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
+			"8" : { "type" : "playerStart", "size" : 16, "owner" : 8, "monsters" : "weak", "playerTowns" : { "castles" : 1 }, "minesLikeZone" : 1, "treasureLikeZone" : 1 },
 
 			"9" :
 			{
@@ -170,14 +171,15 @@
 				"mines" : { "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 1 },
 				"treasure" :
 				[
-					{ "min" : 20000, "max" : 30000, "density" : 3 },
-					{ "min" : 8000, "max" : 15000, "density" : 10 },
-					{ "min" : 3000, "max" : 8000, "density" : 12 }
-				]
+					{ "min" : 30000, "max" : 45000, "density" : 3 },
+					{ "min" : 15000, "max" : 28000, "density" : 10 },
+					{ "min" : 6000, "max" : 15000, "density" : 12 }
+				],
+				"customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } }
 			},
-			"10" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"11" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
-			"12" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9 },
+			"10" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"11" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
+			"12" : { "type" : "treasure", "size" : 14, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "towns" : 1 }, "minesLikeZone" : 9, "treasureLikeZone" : 9, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
 
 			"13" :
 			{
@@ -188,32 +190,32 @@
 				"mines" : { "mercury" : 1, "sulfur" : 1, "crystal" : 1, "gems" : 1, "gold" : 3 },
 				"treasure" :
 				[
-					{ "min" : 35000, "max" : 55000, "density" : 4 },
-					{ "min" : 18000, "max" : 35000, "density" : 10 },
-					{ "min" : 8000, "max" : 18000, "density" : 12 }
+					{ "min" : 50000, "max" : 70000, "density" : 4 },
+					{ "min" : 30000, "max" : 50000, "density" : 10 },
+					{ "min" : 15000, "max" : 28000, "density" : 12 }
 				],
-				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } }
+				"customObjects" : { "requiredObjects" : { "creatureBank" : { "tears-of-ashan.toa-boss-encounters:urielBossBank" : { "count" : 1, "guard" : 0 } }, "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } }
 			},
-			"14" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
-			"15" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } },
-			"16" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 1 } } } } }
+			"14" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } },
+			"15" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } },
+			"16" : { "type" : "treasure", "size" : 20, "monsters" : "strong", "matchTerrainToTown" : false, "neutralTowns" : { "castles" : 1 }, "minesLikeZone" : 13, "treasureLikeZone" : 13, "customObjects" : { "requiredObjects" : { "dragonUtopia" : { "dragonUtopia" : { "count" : 3 } } } } }
 		},
 		"connections" :
 		[
-			{ "a" : "1", "b" : "9", "guard" : 9000 },
-			{ "a" : "9", "b" : "4", "guard" : 9000 },
+			{ "a" : "1", "b" : "9", "guard" : 6000 },
+			{ "a" : "9", "b" : "4", "guard" : 6000 },
 			{ "a" : "4", "b" : "13", "guard" : 40000 },
 			{ "a" : "13", "b" : "5", "guard" : 40000 },
-			{ "a" : "5", "b" : "10", "guard" : 9000 },
-			{ "a" : "10", "b" : "2", "guard" : 9000 },
+			{ "a" : "5", "b" : "10", "guard" : 6000 },
+			{ "a" : "10", "b" : "2", "guard" : 6000 },
 			{ "a" : "2", "b" : "14", "guard" : 40000 },
 			{ "a" : "14", "b" : "6", "guard" : 40000 },
-			{ "a" : "6", "b" : "11", "guard" : 9000 },
-			{ "a" : "11", "b" : "3", "guard" : 9000 },
+			{ "a" : "6", "b" : "11", "guard" : 6000 },
+			{ "a" : "11", "b" : "3", "guard" : 6000 },
 			{ "a" : "3", "b" : "15", "guard" : 40000 },
 			{ "a" : "15", "b" : "7", "guard" : 40000 },
-			{ "a" : "7", "b" : "12", "guard" : 9000 },
-			{ "a" : "12", "b" : "8", "guard" : 9000 },
+			{ "a" : "7", "b" : "12", "guard" : 6000 },
+			{ "a" : "12", "b" : "8", "guard" : 6000 },
 			{ "a" : "8", "b" : "16", "guard" : 40000 },
 			{ "a" : "16", "b" : "1", "guard" : 40000 }
 		]
