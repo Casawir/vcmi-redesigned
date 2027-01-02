@@ -11,6 +11,7 @@
 #include "AI/Nullkiller2/AIGateway.h"
 #include "AI/Nullkiller2/Analyzers/ArmyManager.h"
 #include "AI/Nullkiller2/Engine/Nullkiller.h"
+#include "AI/Nullkiller2/Goals/StayAtTown.h"
 
 #include "mock/GameHandlerTestClient.h"
 #include "mock/TinyH3MBuilder.h"
@@ -86,7 +87,7 @@ class Nullkiller2_TownVisit : public NullkillerTest
 {
 protected:
 	/// A strong hero and a weak one, the latter is a scout as long as there is one town
-	void start(FactionID faction, const std::string & mainCreature)
+	void start(FactionID faction, const std::string & mainCreature, std::optional<int3> helmetPos = std::nullopt)
 	{
 		TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
 		builder
@@ -100,6 +101,9 @@ protected:
 			.hero(SCOUT_POS, HeroTypeID(HeroTypeID::decode("valeska")), PLAYER)
 			.heroGarrison({{CreatureID(CreatureID::decode("pikeman")), 1}})
 			.town({30, 30, 0}, FactionID::CASTLE, ENEMY);
+
+		if(helmetPos)
+			builder.artifact(*helmetPos, ArtifactID(ArtifactID::decode("hellstormHelmet")));
 
 		startWithMap(std::move(builder));
 	}
@@ -508,6 +512,126 @@ TEST_F(Nullkiller2_TownVisit, heroWithoutFirstAidDoesNotBuyATentShortOfGold)
 	const auto * hero = visitTownWith(MAIN_POS, 3000);
 
 	EXPECT_FALSE(hero->hasArt(ArtifactID::FIRST_AID_TENT));
+}
+
+TEST_F(Nullkiller2_TownVisit, heroWithTheBiggestArmyBuysTheSpellbookAlsoWhenNotTheMainOne)
+{
+	start(FactionID::CASTLE, "angel");
+	findHeroAt(MAIN_POS)->setPrimarySkill(PrimarySkill::ATTACK, 40, ChangeValueMode::ABSOLUTE);
+	findHeroAt(SCOUT_POS)->setCreature(SlotID(0), CreatureID(CreatureID::decode("angel")), 220);
+	expectAt<CGTownInstance>(TOWN_POS)->addBuilding(BuildingID::MAGES_GUILD_1);
+
+	const auto * hero = visitTownWith(SCOUT_POS, 20000);
+
+	EXPECT_TRUE(hero->hasSpellbook());
+}
+
+TEST_F(Nullkiller2_TownVisit, mainHeroAlreadyInTownBuysTheSpellbookOnItsTurn)
+{
+	start(FactionID::CASTLE, "angel");
+	// visits before the guild stands, so the visit itself buys nothing
+	const auto * hero = visitTownWith(MAIN_POS, 20000);
+	expectAt<CGTownInstance>(TOWN_POS)->addBuilding(BuildingID::MAGES_GUILD_1);
+	ASSERT_FALSE(hero->hasSpellbook());
+	SetMovePoints stopHero(hero->id, 0);
+	gameState()->apply(stopHero);
+
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_TRUE(hero->hasSpellbook());
+}
+
+TEST_F(Nullkiller2_TownVisit, mainHeroGoesBackToItsTownForNewSpells)
+{
+	start(FactionID::CASTLE, "angel");
+	auto * town = expectAt<CGTownInstance>(TOWN_POS);
+	town->addBuilding(BuildingID::MAGES_GUILD_1);
+	const auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "spellBook", ArtifactPosition::SPELLBOOK);
+	revealMap(PLAYER);
+	ASSERT_FALSE(town->spells.at(0).empty());
+	const auto spell = town->spells.at(0).front();
+	ASSERT_FALSE(hero->spellbookContainsSpell(spell));
+
+	connect();
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_TRUE(hero->spellbookContainsSpell(spell));
+}
+
+TEST_F(Nullkiller2_TownVisit, mainHeroLowOnManaGoesToStayInItsTown)
+{
+	start(FactionID::CASTLE, "angel");
+	auto * town = expectAt<CGTownInstance>(TOWN_POS);
+	town->addBuilding(BuildingID::MAGES_GUILD_1);
+	auto * hero = findHeroAt(MAIN_POS);
+	give(hero, "spellBook", ArtifactPosition::SPELLBOOK);
+	// he knows what the guild has, so only the mana leads him there
+	for(const auto spell : town->spells.at(0))
+		hero->addSpellToSpellbook(spell);
+	hero->addSpellToSpellbook(SpellID::MAGIC_ARROW);
+	hero->mana = 0;
+	revealMap(PLAYER);
+
+	connect();
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_EQ(hero->getVisitedTown(), town);
+}
+
+TEST_F(Nullkiller2_TownVisit, mainHeroLowOnManaDoesNotLeaveItsTownForAnArtifact)
+{
+	// within one day's ride of the town
+	start(FactionID::CASTLE, "angel", int3(15, 29, 0));
+	auto * town = expectAt<CGTownInstance>(TOWN_POS);
+	town->addBuilding(BuildingID::MAGES_GUILD_1);
+	auto * mainHero = findHeroAt(MAIN_POS);
+	give(mainHero, "spellBook", ArtifactPosition::SPELLBOOK);
+	for(const auto spell : town->spells.at(0))
+		mainHero->addSpellToSpellbook(spell);
+	mainHero->addSpellToSpellbook(SpellID::MAGIC_ARROW);
+	mainHero->mana = 0;
+	// the scout would take the artifact first
+	SetMovePoints stopScout(findHeroAt(SCOUT_POS)->id, 0);
+	gameState()->apply(stopScout);
+	revealMap(PLAYER);
+	ChangeObjPos moveHero;
+	moveHero.objid = mainHero->id;
+	moveHero.nPos = town->visitablePos();
+	moveHero.initiator = PLAYER;
+	gameState()->apply(moveHero);
+	HeroVisitCastle visit;
+	visit.startVisit = true;
+	visit.tid = town->id;
+	visit.hid = mainHero->id;
+	gameState()->apply(visit);
+
+	// part of the day is gone: with all of it left, the artifact is worth more than the refill
+	mainHero->setMovementPoints(1500);
+
+	connect();
+	gateway->nullkiller->makeTurn();
+
+	EXPECT_EQ(mainHero->getVisitedTown(), town);
+}
+
+TEST_F(Nullkiller2_TownVisit, heroStoppedShortOfItsTownIsNotHeldForTheDay)
+{
+	start(FactionID::CASTLE, "angel");
+	const auto * town = expectAt<CGTownInstance>(TOWN_POS);
+	const auto * hero = findHeroAt(MAIN_POS);
+	revealMap(PLAYER);
+	connect();
+	preparePlanning(*gateway);
+	std::vector<NK2AI::AIPath> paths;
+	gateway->nullkiller->pathfinder->calculatePathInfo(paths, town->visitablePos());
+	ASSERT_FALSE(paths.empty());
+	ASSERT_EQ(paths.front().targetHero, hero);
+
+	// the chain to the town can end early, and then the goal finds the hero still on the way
+	NK2AI::Goals::StayAtTown(town, paths.front()).accept(gateway.get());
+
+	EXPECT_EQ(gateway->nullkiller->getHeroLockedReason(hero), NK2AI::HeroLockedReason::NOT_LOCKED);
 }
 
 TEST_F(Nullkiller2_TownVisit, scoutDoesNotBuyWarMachines)

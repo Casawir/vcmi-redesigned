@@ -374,6 +374,9 @@ static bool changesOnlySpeed(const StackWithBonuses & changes)
 
 static constexpr int minTurnsToSkipRecast = 2;
 
+/// Above this strength ratio the fight is won: no resources and no turns of units go into bonuses
+static constexpr float WON_FIGHT_STRENGTH_RATIO = 4;
+
 static bool hasLongerLastingEffect(const battle::Unit * unit, const CSpell * spell)
 {
 	const auto effects = unit->getBonuses(Selector::source(BonusSource::SPELL_EFFECT, BonusSourceID(spell->id)));
@@ -1142,10 +1145,15 @@ bool BattleEvaluator::maySpendResources(const CGHeroInstance * hero, const CSpel
 {
 	const ResourceSet & price = hero->getSpellResourceCost(spell);
 	if(!price.nonZero())
-		return true;
+	{
+		// mana comes back slowly, so none goes into a fight against an unowned side which is won without it
+		const auto battle = cb->getBattle(battleID);
+		return strengthRatio <= WON_FIGHT_STRENGTH_RATIO
+			|| battle->sideToPlayer(battle->otherSide(side)) != PlayerColor::NEUTRAL
+			|| !battle->battleGetSpellCost(spell, hero);
+	}
 
 	// quick combat and auto-fight do not spend the resources of a human player, and a won fight needs no help
-	static constexpr float WON_FIGHT_STRENGTH_RATIO = 4;
 	if(fightsForHuman() || strengthRatio > WON_FIGHT_STRENGTH_RATIO)
 		return false;
 
@@ -1862,6 +1870,10 @@ void BattleEvaluator::addArrowCasts(std::vector<PossibleSpellcast> & casts, cons
 
 	for(const SpellID loaded : battle->battleGetImbuableSpells(hero))
 	{
+		// the order costs no mana, the spell on the arrows does
+		if(!maySpendResources(hero, loaded.toSpell()))
+			continue;
+
 		PossibleSpellcast ps;
 		ps.spell = order;
 		ps.dest = spells::Target(1);

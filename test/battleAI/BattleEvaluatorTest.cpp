@@ -326,6 +326,47 @@ TEST_F(BattleEvaluatorResourceSpellTest, HeroKeepsTheResourcesWhenTheFightIsWon)
 	EXPECT_FALSE(castsWithStrengthRatio(5.0f));
 }
 
+class BattleEvaluatorManaTest : public BattleEvaluatorTest
+{
+public:
+	/// whether a hero with Magic Arrow casts it against pikemen of a player or of no player
+	bool castsMagicArrow(float strengthRatio, bool againstNeutrals)
+	{
+		teachSpell(defenderSideHero, SpellID::MAGIC_ARROW);
+		if(againstNeutrals)
+			battle()->getSide(BattleSide::ATTACKER).color = PlayerColor::NEUTRAL;
+		auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+		addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+		battle()->activeStack = elves->unitId();
+
+		ActionRecordingClient client;
+		evaluateAsDefender();
+		callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+		callback->onBattleStarted(battle());
+		BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+			defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, strengthRatio, 2);
+		evaluator.selectStackAction(elves);
+
+		const bool cast = evaluator.attemptCastingSpell(elves);
+		return cast && client.actions.size() == 1 && client.actions[0].spell == SpellID(SpellID::MAGIC_ARROW);
+	}
+};
+
+TEST_F(BattleEvaluatorManaTest, HeroSpendsManaOnNeutralsInAnEvenFight)
+{
+	EXPECT_TRUE(castsMagicArrow(1.0f, true));
+}
+
+TEST_F(BattleEvaluatorManaTest, HeroKeepsTheManaWhenTheFightWithNeutralsIsWon)
+{
+	EXPECT_FALSE(castsMagicArrow(5.0f, true));
+}
+
+TEST_F(BattleEvaluatorManaTest, HeroSpendsManaInAWonFightWithAPlayer)
+{
+	EXPECT_TRUE(castsMagicArrow(5.0f, false));
+}
+
 class BattleEvaluatorCollateralTest : public BattleEvaluatorTest
 {
 public:
@@ -563,6 +604,31 @@ TEST_F(BattleEvaluatorOrdersTest, HeroPutsACurseOnTheArrowsOfTheShooters)
 	ASSERT_EQ(client.actions.size(), 1);
 	EXPECT_EQ(client.actions[0].spell, spellByName("core:imbueArrows"));
 	EXPECT_EQ(client.actions[0].subtype, BonusSubtypeID(SpellID(SpellID::CURSE)));
+}
+
+TEST_F(BattleEvaluatorOrdersTest, HeroPutsNoSpellOnTheArrowsWhenTheFightWithNeutralsIsWon)
+{
+	teachSpell(defenderSideHero, SpellID::CURSE);
+	defenderSideHero->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::IMBUED_ARROWS,
+		BonusSource::OTHER, 100, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::CURSE))));
+	battle()->getSide(BattleSide::ATTACKER).color = PlayerColor::NEUTRAL;
+	auto * elves = addStack(BattleSide::DEFENDER, creatureByName("core:woodElf"), BattleHex(15, 5), 30);
+	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(1, 5), 50);
+	battle()->activeStack = elves->unitId();
+
+	ActionRecordingClient client;
+	evaluateAsDefender();
+	callback = std::make_shared<CBattleCallback>(defenderSideHero->getOwner(), &client);
+	callback->onBattleStarted(battle());
+	BattleEvaluator evaluator(gameHandler, callback, hypotheticalBattle, damageCache, elves,
+		defenderSideHero->getOwner(), BattleID(0), BattleSide::DEFENDER, 5.0f, 2);
+	evaluator.selectStackAction(elves);
+	evaluator.attemptCastingSpell(elves);
+
+	EXPECT_TRUE(std::ranges::none_of(client.actions, [this](const BattleAction & action)
+		{
+			return action.spell == spellByName("core:imbueArrows");
+		}));
 }
 
 TEST_F(BattleEvaluatorOrdersTest, HeroCastsAStrongSpellBeforeLoadingTheArrows)

@@ -777,13 +777,20 @@ void Nullkiller::makeTurn()
 
 		reserveRequiredTownDefenders();
 
+		// a guild may be built, or a hero get the main role, after the visit to the town
+		for(const auto * hero : cc->getHeroesInfo())
+		{
+			if(hero->getVisitedTown())
+				aiGw->buySpellbook(hero);
+		}
+
 		tasks.clear();
 		decompose(tasks, sptr(CaptureObjectsBehavior()), 1);
 		decompose(tasks, sptr(ClusterBehavior()), MAX_DEPTH);
 		decompose(tasks, sptr(DefenceBehavior()), MAX_DEPTH);
 		decompose(tasks, sptr(EscapeBehavior()), 1);
 		decompose(tasks, sptr(GatherArmyBehavior()), MAX_DEPTH);
-		// decompose(tasks, sptr(StayAtTownBehavior()), MAX_DEPTH);
+		decompose(tasks, sptr(StayAtTownBehavior()), MAX_DEPTH);
 
 		decompose(tasks, sptr(ExplorationBehavior()), MAX_DEPTH);
 
