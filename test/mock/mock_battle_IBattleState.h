@@ -32,7 +32,7 @@ public:
 	MOCK_CONST_METHOD1(getCastSpells, int32_t(BattleSide));
 	MOCK_CONST_METHOD1(getZeal, int32_t(BattleSide));
 	MOCK_CONST_METHOD1(getMageState, MageState(BattleSide));
-	MOCK_CONST_METHOD1(getEnchanterCounter, int32_t(BattleSide));
+	MOCK_CONST_METHOD2(getEnchanterCounter, int32_t(BattleSide, const CreatureID &));
 	MOCK_CONST_METHOD0(getTacticDist, ui8());
 	MOCK_CONST_METHOD0(getTacticsSide, BattleSide());
 	MOCK_CONST_METHOD0(getRound, int32_t());

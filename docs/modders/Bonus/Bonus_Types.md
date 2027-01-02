@@ -1168,6 +1168,8 @@ Affected units can cast a spell as targeted action (Archangel, Faerie Dragon). U
 
 Affected unit will cast specified spell before his turn (Enchanter)
 
+The cooldown is shared by the stacks of one creature on a side. Different creatures wait separately.
+
 - val - spell mastery level
 - subtype - spell identifier
 - addInfo - cooldown before next cast, in number of turns. Can also be a struct with parameters `cooldown` and `weight`, where weight is relative chance to select this spell among spells that can be cast (default is 1)

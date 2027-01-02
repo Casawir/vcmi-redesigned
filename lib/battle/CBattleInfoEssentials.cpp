@@ -40,10 +40,10 @@ BattleField CBattleInfoEssentials::battleGetBattlefieldType() const
 	return getBattle()->getBattlefieldType();
 }
 
-int32_t CBattleInfoEssentials::battleGetEnchanterCounter(BattleSide side) const
+int32_t CBattleInfoEssentials::battleGetEnchanterCounter(BattleSide side, const CreatureID & creature) const
 {
 	THROW_IF_NOT_BATTLE();
-	return getBattle()->getEnchanterCounter(side);
+	return getBattle()->getEnchanterCounter(side, creature);
 }
 
 int32_t CBattleInfoEssentials::nextObstacleId() const

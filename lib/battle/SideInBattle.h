@@ -70,7 +70,7 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 
 	uint32_t castSpellsCount = 0; //how many spells each side has been cast this turn
 	std::vector<SpellID> usedSpellsHistory; //every time hero casts spell, it's inserted here -> eagle eye skill
-	int32_t enchanterCounter = 0; //tends to pass through 0, so sign is needed
+	std::map<CreatureID, int32_t> enchanterCooldowns; ///< rounds that each kind of enchanter still waits
 	int32_t zeal = 0; //pays for hero orders
 	MageState mage;
 	int32_t initialMana = 0;
@@ -89,7 +89,13 @@ struct DLL_LINKAGE SideInBattle : public GameCallbackHolder
 		h & armyObjectID;
 		h & castSpellsCount;
 		h & usedSpellsHistory;
-		h & enchanterCounter;
+		if(h.hasFeature(Handler::Version::ENCHANTER_COOLDOWN_PER_CREATURE))
+			h & enchanterCooldowns;
+		else
+		{
+			int32_t sharedEnchanterCooldown = 0;
+			h & sharedEnchanterCooldown;
+		}
 		h & initialMana;
 		h & additionalMana;
 		if(h.version >= Handler::Version::HERO_ORDERS)

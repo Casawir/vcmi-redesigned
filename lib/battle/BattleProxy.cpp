@@ -124,9 +124,9 @@ MageState BattleProxy::getMageState(BattleSide side) const
 	return subject->getBattle()->getMageState(side);
 }
 
-int32_t BattleProxy::getEnchanterCounter(BattleSide side) const
+int32_t BattleProxy::getEnchanterCounter(BattleSide side, const CreatureID & creature) const
 {
-	return subject->battleGetEnchanterCounter(side);
+	return subject->battleGetEnchanterCounter(side, creature);
 }
 
 const IBonusBearer * BattleProxy::getBonusBearer() const

@@ -726,9 +726,11 @@ MageState BattleInfo::getMageState(BattleSide side) const
 	return getSide(side).mage;
 }
 
-int32_t BattleInfo::getEnchanterCounter(BattleSide side) const
+int32_t BattleInfo::getEnchanterCounter(BattleSide side, const CreatureID & creature) const
 {
-	return getSide(side).enchanterCounter;
+	const auto & cooldowns = getSide(side).enchanterCooldowns;
+	const auto it = cooldowns.find(creature);
+	return it == cooldowns.end() ? 0 : it->second;
 }
 
 const IBonusBearer * BattleInfo::getBonusBearer() const
@@ -770,7 +772,8 @@ void BattleInfo::nextRound()
 	for(auto i : {BattleSide::ATTACKER, BattleSide::DEFENDER})
 	{
 		sides.at(i).castSpellsCount = 0;
-		vstd::amax(--sides.at(i).enchanterCounter, 0);
+		for(auto & [creature, cooldown] : sides.at(i).enchanterCooldowns)
+			vstd::amax(--cooldown, 0);
 	}
 	// first round starts right after pre-battle effects (built-in enchants, OPENING_BATTLE_SPELL)
 	// are applied, so skip the decrement here to grant them their full configured duration

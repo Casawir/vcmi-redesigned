@@ -1807,7 +1807,7 @@ void GameStatePackVisitor::visitBattleSetStackProperty(BattleSetStackProperty & 
 		}
 		case BattleSetStackProperty::ENCHANTER_COUNTER:
 		{
-			auto & counter = gs.getBattle(pack.battleID)->getSide(stack->controllingSide()).enchanterCounter;
+			auto & counter = gs.getBattle(pack.battleID)->getSide(stack->controllingSide()).enchanterCooldowns[stack->creatureId()];
 			if(pack.absolute)
 				counter = pack.val;
 			else

@@ -286,12 +286,12 @@ TEST_F(HypnotizeTest, HypnotizedEnchanterIgnoresCooldownOfItsOwner)
 	CStack * enchanter = addStack(BattleSide::DEFENDER, creatureByName("core:enchanter"), BattleHex(rightHex), 10);
 	addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(leftHex), 10);
 	hypnotize(enchanter);
-	battle()->getSide(BattleSide::DEFENDER).enchanterCounter = 3;
+	battle()->getSide(BattleSide::DEFENDER).enchanterCooldowns[enchanter->creatureId()] = 3;
 	beginCombat();
 
 	endRound();
 
-	EXPECT_GT(battle()->getSide(BattleSide::ATTACKER).enchanterCounter, 0) << "the enchanter cast for its controller, starting the controller's cooldown";
+	EXPECT_GT(battle()->getSide(BattleSide::ATTACKER).enchanterCooldowns[enchanter->creatureId()], 0) << "the enchanter cast for its controller, starting the controller's cooldown";
 }
 
 // TODO: in H3 a hypnotized unit fights with the skills, luck, morale and artifacts of the hero

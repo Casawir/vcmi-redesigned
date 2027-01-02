@@ -11,6 +11,8 @@
 
 #include "BattleTestFixture.h"
 
+#include "../../../lib/bonuses/BonusParameters.h"
+
 namespace
 {
 
@@ -105,4 +107,30 @@ TEST_F(EnchantedTest, ValueOfBonusIsMasteryLevel)
 	beginCombat();
 
 	EXPECT_EQ(enchanter->getAttack(false), baseAttack + advancedBloodlustAttack);
+}
+
+/// The enchanter ability casts a spell on the turn of its bearer and then waits out a cooldown
+class EnchanterTest : public BattleTestFixture
+{
+};
+
+TEST_F(EnchanterTest, EachKindOfEnchanterWaitsForItsOwnCooldown)
+{
+	startGame();
+	startBattle();
+	// the faster enchanter casts first and starts its cooldown
+	CStack * blesser = addStack(BattleSide::ATTACKER, creatureByName("core:enchanter"), BattleHex(leftHex), stackCount);
+	CStack * curser = addStack(BattleSide::ATTACKER, creatureByName("core:pikeman"), BattleHex(leftHex + 34), stackCount);
+	const CStack * enemy = addStack(BattleSide::DEFENDER, creatureByName("core:pikeman"), BattleHex(rightHex), 100);
+
+	curser->addNewBonus(std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::CASTS, BonusSource::OTHER, 5, BonusSourceID()));
+	auto slows = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::ENCHANTER, BonusSource::OTHER, 3, BonusSourceID(), BonusSubtypeID(SpellID(SpellID::SLOW)));
+	slows->parameters = std::make_shared<BonusParameters>(BonusParametersEnchanter{3, 1});
+	curser->addNewBonus(slows);
+
+	beginCombat();
+	endRound();
+
+	EXPECT_TRUE(enemy->hasBonusFrom(BonusSource::SPELL_EFFECT, BonusSourceID(SpellID(SpellID::SLOW))));
+	EXPECT_LT(blesser->casts.available(), blesser->casts.total()) << "the faster enchanter cast too";
 }

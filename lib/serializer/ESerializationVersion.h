@@ -100,13 +100,14 @@ enum class ESerializationVersion : int32_t
 	ALLIANCE_ANSWERS, // players store the answers to alliance offers that they are yet to be told about
 	OPENING_DAMAGE_SPELL, // sides of a battle remember a damage spell cast by a bonus of the hero at the start of battle
 	ALLIANCE_END_DAYS, // players store the days on which their alliances ended
+	ENCHANTER_COOLDOWN_PER_CREATURE, // sides of a battle store a cooldown for each kind of enchanter
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = ALLIANCE_END_DAYS,
+	CURRENT = ENCHANTER_COOLDOWN_PER_CREATURE,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");

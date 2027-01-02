@@ -66,7 +66,7 @@ public:
 	virtual int32_t getCastSpells(BattleSide side) const = 0;
 	virtual int32_t getZeal(BattleSide side) const = 0;
 	virtual MageState getMageState(BattleSide side) const = 0;
-	virtual int32_t getEnchanterCounter(BattleSide side) const = 0;
+	virtual int32_t getEnchanterCounter(BattleSide side, const CreatureID & creature) const = 0;
 
 	virtual ui8 getTacticDist() const = 0;
 	virtual BattleSide getTacticsSide() const = 0;
