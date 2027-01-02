@@ -1506,7 +1506,9 @@ void CPlayerInterface::waitWhileDialog()
 {
 	if (ENGINE->amIGuiThread())
 	{
-		logGlobal->warn("Cannot wait for dialogs in gui thread (deadlock risk)!");
+		// clicks open dialogs through here too, normally with nothing to wait for
+		if(showingDialog->isBusy())
+			logGlobal->warn("Cannot wait for dialogs in gui thread (deadlock risk)!");
 		return;
 	}
 
@@ -1977,7 +1979,8 @@ void CPlayerInterface::queueLevelUpDialog(QuestionID questionID, bool moreLevels
 	// A level-up that continues a chain goes ahead of ordinary queued dialogs, so that the
 	// chain is not interrupted. The first one of a chain does not: the reward message that
 	// granted the experience is shown before it, as in the original game.
-	if(levelUpChainPendingContinuation || (!dialogs.empty() && dialogs.front().isLevelUpDialog()))
+	// Outside the player's turn ordinary dialogs wait for the turn, so a level-up goes ahead of them too.
+	if(!makingTurn || levelUpChainPendingContinuation || (!dialogs.empty() && dialogs.front().isLevelUpDialog()))
 		dialogs.insert(firstNonLevelUpDialog(), std::move(dialog));
 	else
 		dialogs.push_back(std::move(dialog));
