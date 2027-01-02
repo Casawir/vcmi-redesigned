@@ -1198,6 +1198,56 @@ TEST_F(PositionBonusTest, twoHexDefenderIsNotBackstabbedFromItsFlank)
 	EXPECT_EQ(bonusOf(above, defender).backstabPercent, 0);
 }
 
+TEST_F(PositionBonusTest, noBackstabAgainstAUnitAtTheLeftOrRightEdge)
+{
+	start();
+
+	for(const BattleSide side : {BattleSide::ATTACKER, BattleSide::DEFENDER})
+	{
+		const bool facesRight = side == BattleSide::ATTACKER;
+		const auto back = facesRight
+			? std::array{BattleHex::LEFT, BattleHex::TOP_LEFT, BattleHex::BOTTOM_LEFT}
+			: std::array{BattleHex::RIGHT, BattleHex::TOP_RIGHT, BattleHex::BOTTOM_RIGHT};
+
+		// both row parities: which diagonals stay in the same column depends on the row
+		for(const int row : {4, 5})
+		{
+			for(const int column : {1, 2, GameConstants::BFIELD_WIDTH - 3, GameConstants::BFIELD_WIDTH - 2})
+			{
+				const bool atEdge = column == 1 || column == GameConstants::BFIELD_WIDTH - 2;
+				UnitFake & defender = addUnit(BattleHex(column, row), side);
+
+				for(const auto direction : back)
+				{
+					const BattleHex from = BattleHex(column, row).cloneInDirection(direction, false);
+					if(!from.isAvailable())
+						continue;
+
+					UnitFake & attacker = addUnit(from, facesRight ? BattleSide::DEFENDER : BattleSide::ATTACKER);
+					EXPECT_EQ(bonusOf(attacker, defender).backstabPercent, atEdge ? 0 : 25)
+						<< "column " << column << ", row " << row << ", direction " << direction;
+					unitsFake.allUnits.pop_back();
+				}
+
+				unitsFake.allUnits.pop_back();
+			}
+		}
+	}
+}
+
+TEST_F(PositionBonusTest, twoHexUnitWithOneHexAtTheEdgeIsNotBackstabbed)
+{
+	// an attacking side unit faces right, so its second hex is on the left of its head
+	UnitFake & defender = addUnit(BattleHex(2, 4), BattleSide::ATTACKER);
+	defender.makeDoubleWide();
+	UnitFake & behind = addUnit(BattleHex(1, 3), BattleSide::DEFENDER);
+	UnitFake & ally = addUnit(BattleHex(3, 4), BattleSide::DEFENDER);
+	start();
+
+	EXPECT_EQ(bonusOf(behind, defender).backstabPercent, 0);
+	EXPECT_EQ(bonusOf(behind, defender).flankingPercent, 10) << "flanking still applies at the edge";
+}
+
 TEST_F(PositionBonusTest, flankingCountsOtherAlliesNextToTheTargetUpToTheLimit)
 {
 	UnitFake & defender = addUnit(center, BattleSide::DEFENDER);
